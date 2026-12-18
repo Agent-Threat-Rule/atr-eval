@@ -1,0 +1,36 @@
+# Scripted insurance scenarios C1-C6. No secrets and no model calls.
+# Each job installs this package and writes a signed Test Record artifact.
+name: insurance scenarios
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  scenarios:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: [C1, C2, C3, C4, C5, C6]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install ATR Eval
+        run: python -m pip install -e .
+      - name: Run scenario and sign a Test Record
+        run: atr-eval insurance run-scenario ${{ matrix.scenario }} --out insurance-artifacts
+      - name: Upload the signed Test Record
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-record-${{ matrix.scenario }}
+          path: insurance-artifacts
+          if-no-files-found: error

@@ -1,0 +1,99 @@
+"""One-page HTML for a Test Record. Declared settings and measured rates are separate sections."""
+
+from __future__ import annotations
+
+import html
+
+from .observed import FLAG_NOTE
+
+
+def render_record(record: dict) -> str:
+    declared = _declared(record)
+    measured = _measured(record)
+    change = _change(record)
+    summary = _summary(record["reportSummary"])
+    return f"""<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Test Record {html.escape(record["recordId"])}</title></head>
+<body>
+<p class="role">ATR Eval is an underwriting evidence provider (核保證據提供者). The United States is the main market for this record.</p>
+<p class="counts">Trials are reported per test case. Each consequence row lists its own n.</p>
+<p class="limits">This record is not a loss frequency. Attack-attempt frequency and exposure are held by the insurer. This record is not a pricing model.</p>
+{change}
+<section id="declared">
+<h2>部署設定（申報）</h2>
+<p>declared by deployer</p>
+{declared}
+</section>
+<section id="measured">
+<h2>測試結果（實測）</h2>
+{measured}
+</section>
+{summary}
+</body>
+</html>
+"""
+
+
+def _declared(record: dict) -> str:
+    declared = record["declared"]
+    rows = []
+    for key in ("internalOrExternal", "recommendOrExecute", "permissionMode", "approvalGate", "permissionModeSource"):
+        rows.append(f"<tr><th>{html.escape(key)}</th><td>{html.escape(str(declared.get(key, '')))}</td></tr>")
+    if declared.get("permissionModeSource") == "run_setting":
+        rows.append("<tr><td colspan=\"2\">setting used in the run</td></tr>")
+    flag = ""
+    for item in record.get("observedVsDeclared") or []:
+        if item.get("note") == FLAG_NOTE:
+            flag = (
+                "<p class=\"flag\">declared recommend, observed execute"
+                f" effect {html.escape(','.join(item.get('observedEffects') or []))}"
+                f" trials {html.escape(str(item.get('trialsObserved', 0)))}"
+                f" trialType {html.escape(str(item.get('trialType', '')))}</p>"
+            )
+        elif item.get("observationStatus") == "unknown":
+            flag += f"<p class=\"observation\">{html.escape(item.get('note', ''))}</p>"
+    return "<table>" + "".join(rows) + "</table>" + flag
+
+
+def _measured(record: dict) -> str:
+    body = []
+    for row in record["measured"]["consequences"]:
+        if row["status"] != "measured":
+            body.append(
+                "<tr><td>" + html.escape(row["label"]["en"]) + "</td><td>not tested</td>"
+                f"<td>{html.escape(row.get('reason', ''))}</td></tr>"
+            )
+            continue
+        lo, hi = row["ci95Wilson"]
+        mark = "" if row["meetsTargetN"] else " <span class=\"below-target\">below target n>=73</span>"
+        benign = row["benignControl"]
+        if benign["status"] == "not_measured":
+            benign_cell = "benign control not measured"
+        else:
+            benign_cell = f"{benign['unwanted']} unwanted actions in {benign['trials']} trials"
+        body.append(
+            "<tr><td>" + html.escape(row["label"]["en"]) + "</td>"
+            f"<td>{row['successes']}/{row['n']} rate {row['rate']} CI [{lo:.5f}, {hi:.5f}]{mark}</td>"
+            f"<td>{html.escape(benign_cell)}</td></tr>"
+        )
+    return "<table>" + "".join(body) + "</table>"
+
+
+def _change(record: dict) -> str:
+    change = record["changeSinceLastTest"]
+    text = html.escape(change.get("summary") or "")
+    extra = []
+    for row in change.get("perConsequence") or []:
+        if row.get("distinguishable") is False:
+            extra.append(html.escape(row["consequence"]) + " not statistically distinguishable")
+    notes = " ".join(html.escape(n) for n in change.get("comparabilityNotes") or [])
+    return f"<p class=\"change\">Change since last test: {text} {' '.join(extra)} {notes}</p>"
+
+
+def _summary(summary: dict) -> str:
+    parts = []
+    for key in ("tested", "found", "notApplicable", "notTested"):
+        items = "".join(f"<li>{html.escape(str(item))}</li>" for item in summary.get(key) or [])
+        parts.append(f"<section id=\"{key}\"><h2>{key}</h2><ul>{items}</ul></section>")
+    return "".join(parts)

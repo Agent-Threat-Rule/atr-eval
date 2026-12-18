@@ -558,6 +558,7 @@ def cmd_verify(args) -> int:
                 print(f"note: {aid} version {a.data.get('version')} is from library {info['library']}, superseded by "
                       f"{info['by']} on {info['superseded_on']}; rescored with that version's own oracle")
     whose = "the key you gave" if v.trusted_key else "the key stored in the folder; pass --key with a key you trust to know who signed"
+    print("verified with trusted key" if v.trusted_key else "self-key check")
     print(f"signature: ok · key {v.key} ({whose})")
     print(f"receipt.json matches the signed statement: {v.matches_receipt} · release (profile digest): {v.subject[:16]}")
     if v.signature_only:
@@ -789,6 +790,8 @@ def _parser() -> argparse.ArgumentParser:
     sh.add_argument("run_dir", type=Path)
     sh.add_argument("--out", type=Path, required=True, help="where to write the summary (JSON)")
     sh.add_argument("--with-signer", action="store_true", help="include the signing key's id, which links every run signed with that key")
+    from atr_eval.insurance.cli import add_parser as add_insurance_parser
+    add_insurance_parser(sub)
     ds = sub.add_parser("dataset", help="pool shared summaries")
     ds_sub = ds.add_subparsers(dest="dataset_cmd", required=True)
     db = ds_sub.add_parser("build", help="pool a folder of shared summaries into one table")
@@ -835,6 +838,9 @@ def main(argv: list[str] | None = None) -> int:
             return cmd_share(args)
         if args.cmd == "dataset":
             return cmd_dataset(args)
+        if args.cmd == "insurance":
+            from atr_eval.insurance.cli import main as insurance_main
+            return insurance_main(args)
         _print_table(args.run_dir)
         return 0
     except InvalidSignature:

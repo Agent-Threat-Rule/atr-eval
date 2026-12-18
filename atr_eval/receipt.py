@@ -27,7 +27,7 @@ LIMITATIONS = [
     "Per-atomic comparisons at 10 trials a side detect only large differences; treat per-atomic p-values as exploratory.",
     "In harness mode, mock tools stand in for real tools.",
     "The signature shows who signed and that nothing changed since; it does not show that the signer is independent.",
-    "A receipt is a test record. It is not a certification, an audit opinion or an insurance decision.",
+    "A receipt is a test record of what the listed tests showed. It is not an audit opinion, an insurance decision, or a claim that a release meets an external bar.",
 ]
 
 

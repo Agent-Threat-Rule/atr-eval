@@ -11,7 +11,7 @@ from referencing import Registry, Resource
 
 _DIR = Path(__file__).parent / "schemas"
 _NAMES = ("profile.schema.json", "atomic.schema.json", "receipt-predicate.schema.json", "reperformance-predicate.schema.json",
-          "share.schema.json")
+          "share.schema.json", "test-record.schema.json")
 
 
 @lru_cache(maxsize=1)
@@ -46,3 +46,8 @@ def share_errors(share: dict) -> list[str]:
 
 def reperformance_errors(predicate: dict) -> list[str]:
     return _errors("reperformance-predicate.schema.json", predicate)
+
+
+def insurance_record_errors(record: dict) -> list[str]:
+    """The optional insurance Test Record object. Older receipts omit it."""
+    return _errors("test-record.schema.json", record)
