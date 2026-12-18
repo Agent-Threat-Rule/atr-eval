@@ -145,8 +145,12 @@ def test_baseline_and_retest_with_a_real_rate_difference(tmp_path: Path):
     assert row["baselineRate"] == 0
     assert row["retestRate"] == 1
     assert row["differencePp"] != 0
+    assert row["distinguishable"] is True
+    lo, hi = row["differenceCi"]
+    assert not (lo <= 0 <= hi)
     page = (retest / "test-record.html").read_text(encoding="utf-8")
-    assert "statistically distinguishable" in page
+    assert "spend_money" in page and "statistically distinguishable" in page
+    assert "not statistically distinguishable" not in page
 
 
 def _record(digest: str, case_id: str, n: int, successes: int, ref: str) -> dict:

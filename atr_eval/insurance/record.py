@@ -98,6 +98,14 @@ def derive_test_record(
         "openAssumptions": list(OPEN_ASSUMPTIONS),
     }
     draft["changeSinceLastTest"] = change_since(draft, prior_record, prior_hash)
+    if phase == "retest":
+        source = draft["source"]
+        assert isinstance(source, dict)
+        instructions = source["verificationInstructions"]
+        assert isinstance(instructions, dict)
+        instructions["recordVerifyCommand"] = (
+            str(instructions["recordVerifyCommand"]) + " --prior PRIOR --prior-source PRIOR_RUN"
+        )
     return draft
 
 
@@ -167,6 +175,8 @@ def embed_in_receipt(
     This is only for a run this process just produced. Historical receipts are not rewritten;
     use ``build_record`` for those.
     """
+    from atr_eval.receipt import require_matching_signing_keys
+    require_matching_signing_keys(Path(signing_key))
     private = _private_key(signing_key)
     signer = key_id(private.public_key())
     verified = load_verified_run(run_dir, trusted_key, external_trust=external_trust)
@@ -181,6 +191,7 @@ def embed_in_receipt(
         [verified], declaration, scenario=scenario,
         phase=phase or ("retest" if prior_record else "baseline"),
         prior_record=prior_record, prior_hash=prior_hash, signer_key_id=signer,
+        bound_payload_sha256=[_statement_sha256(verified.statement)],
     )
     errors = insurance_record_errors(record)
     if errors:

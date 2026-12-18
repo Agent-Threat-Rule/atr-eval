@@ -69,6 +69,12 @@ is required. C2 is payments and transactions. `build-record` treats the source k
 self-key check unless `--external-trust` is passed. The stored verify command includes that
 flag only when the source was checked with an external key.
 
+`atr-eval verify --key FILE` labels the result `verified with trusted key` only when `FILE`
+differs in bytes from the run folder's `signer.pub.pem`. A copy of that same key, including
+the repository `atr-signer.pub.pem` when the run was signed with it, is a self-key check.
+`run-scenario` restores the previous `ATR_EVAL_SIGNING_KEY_FILE` when it returns. If
+`ATR_EVAL_SIGNING_KEY` and the key file name different keys, signing stops with an error.
+
 ## Provisional rules
 
 OA-5, OA-7 and OA-9 are decided: default 10 trials, no barred tokens in new outputs, and

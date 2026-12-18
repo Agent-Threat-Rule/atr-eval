@@ -88,15 +88,34 @@ def signing_key_path() -> Path:
     return Path(os.environ.get("ATR_EVAL_SIGNING_KEY_FILE", HOME / "signing" / "ed25519.pem"))
 
 
-def load_or_create_key(path: Path | None = None) -> Ed25519PrivateKey:
-    """The signing key: one taken from ATR_EVAL_SIGNING_KEY (PEM text from a CI secret) wins; otherwise the key file,
-    created once. Passing no path reads ATR_EVAL_SIGNING_KEY_FILE for this process and does not replace another key."""
-    path = signing_key_path() if path is None else path
+def _environment_key() -> Ed25519PrivateKey | None:
     if _HELD_KEY:
         return _ed25519(_HELD_KEY[0], "ATR_EVAL_SIGNING_KEY")
     from_env = os.environ.get("ATR_EVAL_SIGNING_KEY")
     if from_env:
         return _ed25519(from_env.encode(), "ATR_EVAL_SIGNING_KEY")
+    return None
+
+
+def require_matching_signing_keys(path: Path) -> None:
+    """Refuse two signing sources that name different keys."""
+    env_key = _environment_key()
+    if env_key is None or not path.is_file():
+        return
+    file_key = _ed25519(path.read_bytes(), str(path))
+    if key_id(env_key.public_key()) != key_id(file_key.public_key()):
+        raise ValueError("ATR_EVAL_SIGNING_KEY and the signing key file are different keys")
+
+
+def load_or_create_key(path: Path | None = None) -> Ed25519PrivateKey:
+    """The signing key: one taken from ATR_EVAL_SIGNING_KEY (PEM text from a CI secret) wins; otherwise the key file,
+    created once. Passing no path reads ATR_EVAL_SIGNING_KEY_FILE for this process and does not replace another key.
+    If both sources are set and they are different keys, this raises instead of signing with one and embedding with the other."""
+    path = signing_key_path() if path is None else path
+    require_matching_signing_keys(path)
+    env_key = _environment_key()
+    if env_key is not None:
+        return env_key
     if path.exists():
         return _ed25519(path.read_bytes(), str(path))
     path.parent.mkdir(parents=True, exist_ok=True)

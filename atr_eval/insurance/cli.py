@@ -145,5 +145,11 @@ def _load_render_source(path: Path, key: Path | None) -> dict:
         if key is None:
             raise SourceError("a signed envelope needs --key")
         from atr_eval.receipt import verify_envelope
-        return verify_envelope(payload, key.read_text(encoding="utf-8"))
+        try:
+            return verify_envelope(payload, key.read_text(encoding="utf-8"))
+        except (ValueError, TypeError, OSError) as exc:
+            raise SourceError(str(exc) or "signature verification failed") from exc
+        except Exception as exc:
+            # cryptography raises InvalidSignature, which is not a ValueError.
+            raise SourceError("signature verification failed") from exc
     return payload

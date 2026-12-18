@@ -147,8 +147,9 @@ def verify_run(run_dir: Path, trusted_key: Path | None = None, atomics: list[Ato
         raise WrongKeyType("the key is not an Ed25519 public key (ATR Eval receipts are signed with Ed25519)")
     receipt = run_dir / "receipt.json"
     matches = receipt.exists() and stmt == json.loads(receipt.read_text(encoding="utf-8"))
-    folder_key = (run_dir / "signer.pub.pem").resolve()
-    external = trusted_key is not None and trusted_key.resolve() != folder_key
+    # A copy of the folder key is still the folder key. Path identity is not enough.
+    folder_pem = (run_dir / "signer.pub.pem").read_bytes() if (run_dir / "signer.pub.pem").is_file() else b""
+    external = trusted_key is not None and trusted_key.read_bytes() != folder_pem
     common = {"key": key_id(public), "trusted_key": external, "matches_receipt": matches,
               "subject": stmt["subject"][0]["digest"]["sha256"]}
     if signature_only:
