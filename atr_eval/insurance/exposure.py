@@ -27,7 +27,8 @@ def build_exposure(table: list[dict]) -> str:
     lines = [
         "# 示意 exposure estimate",
         "Method (provisional OA-18): aggregated counts are shown as given.",
-        "Assumptions: this page is not a loss frequency.",
+        "Assumptions: aggregated counts only.",
+        "This page is not a loss frequency.",
         "Attack-attempt frequency: not provided.",
         "Exposure inputs: not provided.",
     ]

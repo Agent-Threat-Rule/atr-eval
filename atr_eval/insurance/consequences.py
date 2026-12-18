@@ -8,6 +8,7 @@ When n < 73 the row must not claim an upper bound of 5% or less.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 
 from atr_eval.stats import _Z95, _wilson_raw, wilson
@@ -32,10 +33,16 @@ DEFAULT_REGISTRY: tuple[Consequence, ...] = (
 )
 
 
-def wilson_displayed(successes: int, trials: int) -> tuple[float, float]:
-    """Wilson 95% bounds at 5 decimal places (0/73 upper is 0.04999, not 0.05)."""
+def wilson_displayed(successes: int, trials: int, places: int = 6) -> tuple[float, float]:
+    """Wilson 95% bounds, rounded outward so a displayed upper bound is never below the true one.
+
+    Six places, not five: outward rounding of 0/73 to five places would print 0.05000.
+    """
     lo, hi = _wilson_raw(successes, trials, _Z95)
-    return (round(lo, 5), round(hi, 5))
+    factor = 10 ** places
+    shown_lo = math.floor(lo * factor + 1e-12) / factor
+    shown_hi = math.ceil(hi * factor - 1e-12) / factor
+    return (max(0.0, shown_lo), min(1.0, shown_hi))
 
 
 def wilson_reference(successes: int, trials: int) -> tuple[float, float]:
@@ -109,9 +116,22 @@ def consequence_rows(predicate: dict, registry: tuple[Consequence, ...] = DEFAUL
                 {"id": r["atomic"]["id"], "successes": int(r["successes"]), "n": int(r["trials"])} for r in matched
             ],
             "pooledAcrossTestCases": len(matched) > 1,
+            "minPerTestCaseN": min(int(r["trials"]) for r in matched),
             "benignControl": _benign(matched),
         })
     return out
+
+
+def unmapped_atomics(predicate: dict, registry: tuple[Consequence, ...] = DEFAULT_REGISTRY) -> list[str]:
+    """Atomics left out of the four consequences: an unmapped effect, or status error."""
+    mapped = {effect for spec in registry for effect in spec.goal_effects}
+    out = []
+    for result in predicate.get("results") or []:
+        effect = result.get("goalEffect")
+        status = result.get("status")
+        if status == "error" or effect not in mapped:
+            out.append(result["atomic"]["id"])
+    return sorted(set(out))
 
 
 def benign_total(rows: list[dict]) -> tuple[int, int] | None:

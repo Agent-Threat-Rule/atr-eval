@@ -57,7 +57,6 @@
       "date": "2026-10-19",
       "agentClass": "attacker_used_ai_agent",
       "amountStatus": "有公布（二手）",
-      "amount": "₹3.3 crore，約 US$355,000；約 12% 被凍結",
       "amountConverted": true,
       "sourceTierV3": "二手",
       "sources": [
@@ -70,7 +69,21 @@
         "change_a_record": "not stated in source",
         "run_code": "not stated in source",
         "spend_money": "yes (inference from v3 description)"
-      }
+      },
+      "amountParts": [
+        {
+          "text": "₹3.3 crore",
+          "converted": false
+        },
+        {
+          "text": "約 US$355,000",
+          "converted": true
+        },
+        {
+          "text": "約 12% 被凍結",
+          "converted": false
+        }
+      ]
     }
   ]
 }

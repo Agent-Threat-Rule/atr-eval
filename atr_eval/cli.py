@@ -558,11 +558,11 @@ def cmd_verify(args) -> int:
                 print(f"note: {aid} version {a.data.get('version')} is from library {info['library']}, superseded by "
                       f"{info['by']} on {info['superseded_on']}; rescored with that version's own oracle")
     whose = "the key you gave" if v.trusted_key else "the key stored in the folder; pass --key with a key you trust to know who signed"
-    print("verified with trusted key" if v.trusted_key else "self-key check")
     print(f"signature: ok · key {v.key} ({whose})")
     print(f"receipt.json matches the signed statement: {v.matches_receipt} · release (profile digest): {v.subject[:16]}")
     if v.signature_only:
         print("evidence: not checked (--signature-only). This says the statement is unchanged, nothing about the evidence behind it.")
+        _print_verify_label(v.ok, v.trusted_key)
         return 0 if v.ok else 1
     print(f"evidence: {len(v.evidence_checked)} groups of trials match their signed digests"
           + (f"; MISMATCH for {', '.join(v.evidence_mismatch)}" if v.evidence_mismatch else "")
@@ -576,7 +576,17 @@ def cmd_verify(args) -> int:
         print(f"rescore: {'every verdict follows from its evidence' if not v.rescore_problems else 'PROBLEMS'}")
         for line in v.rescore_problems[:20]:
             print(f"  {line}")
+    _print_verify_label(v.ok, v.trusted_key)
     return 0 if v.ok else 1
+
+
+def _print_verify_label(ok: bool, trusted: bool) -> None:
+    if ok and trusted:
+        print("verified with trusted key")
+    elif ok:
+        print("self-key check")
+    else:
+        print("verification failed")
 
 
 def cmd_reperform(args) -> int:

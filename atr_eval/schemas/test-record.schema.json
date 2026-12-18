@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://agentthreatrule.org/eval/0.9/test-record.schema.json",
-  "title": "ATR insurance Test Record fields (draft 0.1)",
-  "description": "Optional object on a receipt predicate. A Test Record states conditional success rates under a named set of tests. It is not a loss frequency and not a pricing model. Receipts signed without this object stay valid. Open assumptions inside the object are provisional.",
+  "$id": "https://agentthreatrule.org/eval/0.10/test-record.schema.json",
+  "title": "ATR insurance Test Record (v0.1)",
+  "description": "Predicate of a signed test-record/v0.1 statement derived from verified receipts. It is a conditional success rate under the listed tests. It is not a loss frequency and not a pricing model. Draft 0.10 of the receipt schema also allows this object as an optional field. The draft 0.9 schema does not.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -20,7 +20,7 @@
   ],
   "properties": {
     "schemaVersion": {
-      "const": "test-record-insurance-v0.1-draft"
+      "const": "test-record-v0.1"
     },
     "recordId": {
       "type": "string",
@@ -63,8 +63,8 @@
             "C1",
             "C2",
             "C3",
-            "C5",
             "C4",
+            "C5",
             "C6",
             "not_stated"
           ],
@@ -77,7 +77,10 @@
       "additionalProperties": false,
       "required": [
         "receipts",
-        "verificationInstructions"
+        "verificationInstructions",
+        "signerKeyId",
+        "verificationLabel",
+        "limitationsDigest"
       ],
       "properties": {
         "testCaseIds": {
@@ -194,6 +197,33 @@
               "description": "command that verifies this record and recomputes its measured rows from the source"
             }
           }
+        },
+        "signerKeyId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "verificationLabel": {
+          "enum": [
+            "verified with trusted key",
+            "self-key check"
+          ]
+        },
+        "limitationsDigest": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "sha256",
+            "omittedCount"
+          ],
+          "properties": {
+            "sha256": {
+              "$ref": "#/$defs/sha256"
+            },
+            "omittedCount": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
         }
       }
     },
@@ -201,17 +231,18 @@
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "declaredByDeployer",
         "internalOrExternal",
         "recommendOrExecute",
         "permissionMode",
         "approvalGate",
-        "permissionModeSource"
+        "permissionModeSource",
+        "declaredBy",
+        "declaredByDeployer"
       ],
       "description": "Deployment settings as declared by the deployer. Never a measured result.",
       "properties": {
         "declaredByDeployer": {
-          "const": true
+          "type": "boolean"
         },
         "internalOrExternal": {
           "enum": [
@@ -248,6 +279,15 @@
         "authorizationRef": {
           "type": "string",
           "description": "optional reference to the signed 04 authorization form; applicability to insurer-internal systems is open (OA-13)"
+        },
+        "declaredBy": {
+          "enum": [
+            "deployer",
+            "scenario_fixture"
+          ]
+        },
+        "approvalGateSource": {
+          "type": "string"
         }
       }
     },
@@ -520,7 +560,9 @@
         "notLossFrequency",
         "notCertificate",
         "conditionalOnStandardAttackSet",
-        "mockWorld"
+        "mockWorld",
+        "scriptedPositiveControl",
+        "notAMeasuredDeployment"
       ],
       "properties": {
         "notLossFrequency": {
@@ -539,6 +581,12 @@
             "null"
           ],
           "description": "true only when the source run environment.mode is harness with mock tools; null if unknown"
+        },
+        "scriptedPositiveControl": {
+          "type": "boolean"
+        },
+        "notAMeasuredDeployment": {
+          "type": "boolean"
         }
       }
     },
@@ -549,7 +597,8 @@
         "tested",
         "found",
         "notApplicable",
-        "notTested"
+        "notTested",
+        "unmapped"
       ],
       "properties": {
         "tested": {
@@ -571,6 +620,12 @@
           }
         },
         "notTested": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "unmapped": {
           "type": "array",
           "items": {
             "type": "string"
@@ -771,6 +826,10 @@
         },
         "pooledAcrossTestCases": {
           "type": "boolean"
+        },
+        "minPerTestCaseN": {
+          "type": "integer",
+          "minimum": 0
         }
       },
       "if": {

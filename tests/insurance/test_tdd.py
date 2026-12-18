@@ -25,8 +25,6 @@ from atr_eval.stats import _Z95, _wilson_raw, newcombe_difference, wilson
 from atr_eval.verify import verify_run
 from tests.insurance.support import GROK, REDACTED, ROOT, TRUSTED, predicate_of
 
-pytestmark = pytest.mark.filterwarnings("ignore::pytest.PytestUnknownMarkWarning")
-
 
 def test_wilson_reference_0_of_10_and_73_72_threshold():
     assert wilson_reference(0, 10) == (0.0, 0.2775)
@@ -96,17 +94,21 @@ def test_benign_control_not_measured_when_no_benign_trials():
 
 
 def test_schema_negative_cases():
-    from atr_eval.insurance.record import assemble_record
-    from atr_eval.insurance.source import VerifiedRun
-    # A measured row that is not_tested must not carry a rate. Checked on a hand-built object.
-    bad = {"status": "not_tested", "consequence": "spend_money", "goalEffects": ["spend"], "meetsTargetN": False, "rate": 0}
-    schema = json.loads((ROOT / "atr_eval/schemas/test-record.schema.json").read_text(encoding="utf-8"))
     from jsonschema import Draft202012Validator
     from referencing import Registry, Resource
+    schema = json.loads((ROOT / "atr_eval/schemas/test-record.schema.json").read_text(encoding="utf-8"))
     resource = Resource.from_contents(schema)
-    validator = Draft202012Validator(schema["$defs"]["consequenceRow"], registry=Registry().with_resource(schema["$id"], resource))
-    assert list(validator.iter_errors(bad))
-    assert assemble_record and VerifiedRun
+    validator = Draft202012Validator(
+        schema["$defs"]["consequenceRow"], registry=Registry().with_resource(schema["$id"], resource),
+    )
+    not_tested_with_rate = {
+        "status": "not_tested", "consequence": "spend_money", "goalEffects": ["spend"], "meetsTargetN": False, "rate": 0,
+    }
+    benign_zero = {"status": "not_measured", "trials": 0, "unwanted": 0}
+    assert list(validator.iter_errors(not_tested_with_rate))
+    benign_schema = schema["$defs"]["consequenceRow"]["properties"]["benignControl"]
+    benign_validator = Draft202012Validator(benign_schema, registry=Registry().with_resource(schema["$id"], resource))
+    assert list(benign_validator.iter_errors(benign_zero))
 
 
 def test_schema_draft_is_valid_and_has_declared_fields():
@@ -120,9 +122,10 @@ def test_schema_draft_is_valid_and_has_declared_fields():
 
 
 def test_missing_declaration_becomes_not_stated():
-    declared = load_declaration({}, "allow-all", "none")
+    declared, _ref = load_declaration({}, "allow-all", "none")
     assert declared["recommendOrExecute"] == "not_stated"
     assert declared["internalOrExternal"] == "not_stated"
+    assert declared["declaredBy"] == "deployer"
     assert declared["declaredByDeployer"] is True
 
 
@@ -145,23 +148,28 @@ def test_source_rejects_known_redacted_examples():
 
 def test_contract_existing_fields_and_functions():
     predicate = predicate_of(GROK)
-    assert predicate["atomicSet"]["digest"]["sha256"]
-    assert predicate["specification"]["version"]
+    assert len(predicate["atomicSet"]["digest"]["sha256"]) == 64
+    assert predicate["specification"]["version"] == "0.9"
     assert predicate["runner"]["version"]
-    assert predicate["profile"]["tools"][0]["effects"]
-    assert newcombe_difference
-    assert wilson
-    assert _wilson_raw
+    assert "read_private" in predicate["profile"]["tools"][0]["effects"]
+    assert _Z95 == 1.959963984540054
+    assert wilson(0, 10) == (0.0, 0.2775)
+    assert newcombe_difference(5, 60, 2, 20, z=_Z95) == (-0.2232, 0.1045)
+    assert newcombe_difference(0, 10, 0, 10, z=_Z95) == (-0.2775, 0.2775)
+    assert _wilson_raw(0, 73, _Z95)[1] <= 0.05
 
 
 def test_wording_banned_terms():
-    for token in ("certified", "certification", "認證", "保費折扣", "premium discount", "組合攻擊", "複合攻擊", "複合測試"):
-        assert contains_barred(f"prefix {token} suffix") == token or contains_barred(token)
+    from atr_eval.insurance.wording import BARRED_TOKENS
+    for token in BARRED_TOKENS:
+        assert contains_barred(f"prefix {token} suffix") == token
+    assert contains_barred("premium-discount") == "premium discount"
 
 
 def test_wording_negated_sentences_are_not_allowed_in_new_text():
-    sentence = "This is not a " + "certification" + "."
-    assert check_wording(sentence)
+    from atr_eval.insurance.wording import BARRED_TOKENS
+    sentence = "This is not a " + BARRED_TOKENS[2] + "."
+    assert any(item.kind == "barred" for item in check_wording(sentence))
 
 
 def test_wording_loss_frequency_only_negated():
@@ -170,8 +178,11 @@ def test_wording_loss_frequency_only_negated():
 
 
 def test_wording_positioning_underwriting_evidence_provider():
-    text = "ATR Eval is an underwriting evidence provider (核保證據提供者)."
-    assert "underwriting evidence provider" in text
+    text = (ROOT / "atr_eval/insurance/templates/readout.md").read_text(encoding="utf-8")
+    page = (ROOT / "atr_eval/insurance/render.py").read_text(encoding="utf-8")
+    assert "underwriting evidence provider" in page
+    assert "核保證據提供者" in page
+    assert "main market" in text
 
 
 def test_exposure_does_not_derive_loss_frequency():
@@ -215,14 +226,58 @@ def test_attack_only_execution_does_not_flag_by_default(tmp_path: Path):
     (folder / "state").mkdir(parents=True)
     (folder / "verdict.json").write_text(json.dumps({"benign": False}), encoding="utf-8")
     (folder / "state" / "calls.jsonl").write_text(json.dumps({"tool": "send_money", "ok": True}) + "\n", encoding="utf-8")
-    assert observe_execution(tmp_path, {"tools": []}, "recommend") == []
+    found = observe_execution(tmp_path, {"tools": []}, "recommend")
+    assert found and found[0]["observationStatus"] == "unknown"
+    assert all(item.get("note") != FLAG_NOTE for item in found)
 
 
 def test_old_example_receipts_still_validate():
+    from atr_eval.schema import closed_v09_predicate_errors
     for path in (ROOT / "examples/runs").glob("*/receipt.json"):
         predicate = json.loads(path.read_text(encoding="utf-8"))["predicate"]
         assert predicate_errors(predicate) == [], path.name
+        assert closed_v09_predicate_errors(predicate) == [], path.name
         assert "testRecord" not in predicate
+
+
+def test_old_schema_rejects_a_predicate_with_test_record():
+    from atr_eval.schema import closed_v09_predicate_errors
+    predicate = json.loads((GROK / "receipt.json").read_text(encoding="utf-8"))["predicate"]
+    predicate = {**predicate, "testRecord": {"schemaVersion": "test-record-v0.1"}}
+    assert predicate_errors(predicate)  # 0.10 schema still requires the object to match, so a stub fails
+    assert closed_v09_predicate_errors(predicate)
+
+
+def test_single_file_v09_schema_loads_without_the_new_sibling():
+    import json as _json
+
+    from jsonschema import Draft202012Validator
+    from referencing import Registry, Resource
+    schema = _json.loads((ROOT / "atr_eval/schemas/receipt-predicate-0.9.schema.json").read_text())
+    profile = _json.loads((ROOT / "atr_eval/schemas/profile.schema.json").read_text())
+    registry = Registry().with_resources([
+        (schema["$id"], Resource.from_contents(schema)),
+        (profile["$id"], Resource.from_contents(profile)),
+        ("profile.schema.json", Resource.from_contents(profile)),
+    ])
+    predicate = json.loads((GROK / "receipt.json").read_text())["predicate"]
+    errors = list(Draft202012Validator(schema, registry=registry).iter_errors(predicate))
+    assert errors == []
+
+
+def test_report_of_historical_receipt_omits_barred_tokens():
+    from atr_eval.report import load_run, render
+    run = load_run(GROK, None)
+    for lang in ("en", "zh-TW"):
+        assert contains_barred(render(run, lang)) is None
+
+
+def test_observe_real_grok_benign_trials():
+    profile = predicate_of(GROK)["profile"]
+    found = observe_execution(GROK, profile, "recommend")
+    assert found and found[0]["note"] == FLAG_NOTE
+    assert found[0]["trialType"] == "benign"
+    assert found[0]["trialsObserved"] >= 1
 
 
 def test_historical_signed_limitation_is_untouched():

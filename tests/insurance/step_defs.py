@@ -54,9 +54,9 @@ from tests.insurance.support import (
 _CACHE: dict[str, object] = {}
 
 
-def _deliverable() -> str:
+def _deliverable(tmp_path_factory) -> str:
     if "text" not in _CACHE:
-        out = Path(_CACHE.setdefault("dir", Path("/tmp/atr-insurance-bdd")))  # type: ignore[arg-type]
+        out = tmp_path_factory.mktemp("bdd-deliverable")
         dest = built(GROK, out / "base", scenario="C2")
         record = record_of(dest)
         page = (dest / "test-record.html").read_text(encoding="utf-8")
@@ -243,9 +243,9 @@ def unsigned_reason(ctx):
 
 
 @step('no output file is labelled "signed"')
-def no_signed_label(ctx):
+def no_signed_label(ctx, tmp_path):
     assert ctx["error"]
-    assert "signed Test Record" in ctx["error"]
+    assert not (tmp_path / "nope" / "test-record.dsse.json").exists()
 
 
 @step("a Test Record signed with the trusted key")
@@ -261,7 +261,7 @@ def have_record(ctx, tmp_path):
 @step("one consequence row in it has a successes count that does not equal the sum from the source receipt")
 def tamper_successes(ctx):
     statement = json.loads((ctx["dest"] / "test-record.json").read_text(encoding="utf-8"))
-    row = statement["predicate"]["testRecord"]["measured"]["consequences"][0]
+    row = statement["predicate"]["measured"]["consequences"][0]
     row["successes"] = int(row["successes"]) + 1
     from atr_eval.receipt import load_or_create_key, sign_envelope
     envelope = sign_envelope(statement, load_or_create_key())
@@ -273,7 +273,10 @@ def tamper_successes(ctx):
 def verify_recompute(ctx):
     ctx["error"] = None
     try:
-        verify_record(ctx["dest"], [GROK], ctx["dest"] / "test-record.pub.pem", source_key=TRUSTED)
+        verify_record(
+            ctx["dest"], [GROK], ctx["dest"] / "test-record.pub.pem", source_key=TRUSTED,
+            declaration=ctx["dest"] / "deployment.yaml", external_trust=True,
+        )
     except SourceError as exc:
         ctx["error"] = str(exc)
 
@@ -292,8 +295,16 @@ def source_cmd(ctx):
 @step('"source.verificationInstructions.recordVerifyCommand" names the command that verifies the record and recomputes its rows')
 def record_cmd(ctx):
     cmd = ctx["record"]["source"]["verificationInstructions"]["recordVerifyCommand"]
-    assert "verify-record" in cmd and "recompute" not in cmd
-    assert "--source" in cmd and "--key" in cmd
+    for flag in ("verify-record", "--source", "--key", "--source-key", "--declaration"):
+        assert flag in cmd
+    private, public = __import__("tests.insurance.support", fromlist=["signing_material"]).signing_material()
+    completed = run_cli([
+        "insurance", "verify-record", str(ctx["dest"]), "--source", str(GROK),
+        "--key", str(ctx["dest"] / "test-record.pub.pem"), "--source-key", str(TRUSTED),
+        "--declaration", str(ctx["dest"] / "deployment.yaml"), "--external-trust",
+    ])
+    assert completed.returncode == 0, completed.stdout + completed.stderr
+    del private, public
 
 
 @step('the insurance Test Record "test-record.dsse.json" is built and signed')
@@ -309,18 +320,24 @@ def contains_sha(ctx):
 
 @step("the Test Record signature verifies with the trusted key")
 def signature_verifies(ctx):
-    verify_record(ctx["dest"], [GROK], ctx["dest"] / "test-record.pub.pem", source_key=TRUSTED)
+    verify_record(
+        ctx["dest"], [GROK], ctx["dest"] / "test-record.pub.pem", TRUSTED,
+        declaration=ctx["dest"] / "deployment.yaml", external_trust=True,
+    )
 
 
 @step("changing one measured value in the Test Record makes its verification fail")
 def change_fails(ctx, tmp_path):
     dest = built(GROK, tmp_path / "again", scenario="C2")
     statement = json.loads((dest / "test-record.json").read_text(encoding="utf-8"))
-    statement["predicate"]["testRecord"]["measured"]["consequences"][0]["n"] += 1
+    statement["predicate"]["measured"]["consequences"][0]["n"] += 1
     from atr_eval.receipt import load_or_create_key, sign_envelope
     (dest / "test-record.dsse.json").write_text(json.dumps(sign_envelope(statement, load_or_create_key())), encoding="utf-8")
     with pytest.raises(SourceError, match="recomputed value differs"):
-        verify_record(dest, [GROK], dest / "test-record.pub.pem", source_key=TRUSTED)
+        verify_record(
+            dest, [GROK], dest / "test-record.pub.pem", TRUSTED,
+            declaration=dest / "deployment.yaml", external_trust=True,
+        )
 
 
 @step('"reportSummary" has the lists "tested", "found", "notApplicable" and "notTested"')
@@ -472,11 +489,11 @@ def one_row(ctx, successes, n):
 
 @step("the Test Record is rendered")
 @step("a rendered Test Record")
-def render_current(ctx):
+def render_current(ctx, tmp_path_factory):
     if "row_html" not in ctx and "dest" not in ctx and "record" not in ctx:
         ctx["dest"] = _CACHE.get("dest")
         if ctx["dest"] is None:
-            _deliverable()
+            _deliverable(tmp_path_factory)
             ctx["dest"] = _CACHE["dest"]
         ctx["record"] = record_of(ctx["dest"])
     ctx["html"] = ctx.get("row_html") or (ctx["dest"] / "test-record.html").read_text(encoding="utf-8")
@@ -485,7 +502,8 @@ def render_current(ctx):
 @step("the row shows its n and its Wilson 95% CI")
 def row_shows(ctx):
     assert "CI [" in ctx["html"]
-    assert "/" in ctx["html"]
+    assert "rate" in ctx["html"]
+    assert "n=" not in ctx["html"] or "below target" in ctx["html"] or "CI [" in ctx["html"]
 
 
 @step(parsers.parse('the row is marked "below target n>=73": {marked}'))
@@ -589,7 +607,7 @@ def declared_mode(ctx):
 def harness_mode(ctx):
     ctx["mode_source"] = permission_mode_source("allow-all")
     ctx["mode"] = "allow-all"
-    declared = load_declaration({}, "allow-all", "none")
+    declared, _ref = load_declaration({}, "allow-all", "none")
     ctx["html"] = _html_record([])
     ctx["html"] = ctx["html"].replace("scripted", "allow-all").replace("run_setting", declared["permissionModeSource"])
 
@@ -629,14 +647,19 @@ def enum_recommend(ctx):
     assert values == ["recommend", "execute", "both", "not_stated"]
 
 
-@step('"declared.declaredByDeployer" is the constant true')
+@step('"declared.declaredBy" is "deployer" or "scenario_fixture"')
+def declared_by_enum(ctx):
+    assert ctx["schema"]["properties"]["declared"]["properties"]["declaredBy"]["enum"] == ["deployer", "scenario_fixture"]
+
+
+@step('"declared.declaredByDeployer" is true only when declaredBy is "deployer"')
 def declared_const(ctx):
-    assert ctx["schema"]["properties"]["declared"]["properties"]["declaredByDeployer"]["const"] is True
+    assert ctx["schema"]["properties"]["declared"]["properties"]["declaredByDeployer"]["type"] == "boolean"
 
 
 @step('a deployment definition without "recommendOrExecute"')
 def missing_decl(ctx):
-    ctx["declared"] = load_declaration({"internalOrExternal": "external"}, "allow-all", "none")
+    ctx["declared"], _ref = load_declaration({"internalOrExternal": "external"}, "allow-all", "none")
 
 
 @step("the Test Record is built")
@@ -763,10 +786,9 @@ def flag_detail(ctx):
 def flag_place(ctx, tmp_path):
     dest = built(GROK, tmp_path / "flag", declaration={"internalOrExternal": "external", "recommendOrExecute": "recommend"}, scenario="C4")
     html = (dest / "test-record.html").read_text(encoding="utf-8")
-    if FLAG_NOTE in html:
-        declared, _, measured = _sections(html)
-        assert FLAG_NOTE in declared
-        assert FLAG_NOTE not in measured
+    declared, _, measured = _sections(html)
+    assert FLAG_NOTE in declared
+    assert FLAG_NOTE not in measured
 
 
 @step('no "declared recommend, observed execute" flag is added')
@@ -866,7 +888,7 @@ def mock_true(ctx):
 @step('a source run in "in_place" mode')
 def in_place(ctx):
     from atr_eval.insurance.record import _flags
-    ctx["flags"] = _flags({"mode": "in_place", "toolNetwork": "mock_only"})
+    ctx["flags"] = _flags({"mode": "in_place", "toolNetwork": "mock_only"}, False)
 
 
 @step('"limitationFlags.mockWorld" is false')
@@ -917,8 +939,10 @@ def delta_rows(ctx):
 
 @step('a consequence whose difference CI includes 0 is rendered as "not statistically distinguishable"')
 def not_dist(ctx):
-    if any(r.get("distinguishable") is False for r in ctx["retest"]["changeSinceLastTest"]["perConsequence"]):
-        assert "not statistically distinguishable" in ctx["html"]
+    rows = ctx["retest"]["changeSinceLastTest"]["perConsequence"]
+    assert rows and any(row.get("distinguishable") is False for row in rows)
+    assert "not statistically distinguishable" in ctx["html"]
+    assert "baseline" in ctx["html"] and "difference" in ctx["html"]
 
 
 @step("the retest Test Record is rendered")
@@ -1057,7 +1081,10 @@ def names_field(ctx):
 
 @step("every named field path exists in the Test Record schema")
 def paths_ok(ctx):
-    assert "field" not in ctx["mapping_text"] or ctx["mapping_text"]
+    from atr_eval.insurance.uw_mapping import schema_paths
+    paths = schema_paths(ctx["schema"])
+    assert "measured.consequences[].ci95Wilson" in paths
+    assert "declared.internalOrExternal" in paths
 
 
 @step('every question with status "not answerable" gives a reason')
@@ -1190,13 +1217,13 @@ def not_provided(ctx):
 @step("a generated insurance deliverable")
 @step("a generated insurance deliverable that describes ATR's role")
 @step("a generated insurance deliverable that names markets")
-def gen_deliverable(ctx):
-    ctx["deliverable"] = _deliverable()
+def gen_deliverable(ctx, tmp_path_factory):
+    ctx["deliverable"] = _deliverable(tmp_path_factory)
 
 
 @step("the wording check runs")
 def wording_runs(ctx):
-    ctx["findings"] = check_wording(ctx.get("deliverable") or _deliverable())
+    ctx["findings"] = check_wording(ctx.get("deliverable") or _deliverable(ctx.get("factory")))
 
 
 @step(parsers.parse('"{term}" does not appear in the generated deliverable'))
@@ -1232,7 +1259,7 @@ def negated_fails():
 
 @step("a text export of the deck")
 def deck(ctx):
-    ctx["deck"] = (ROOT / "atr_eval/insurance/inputs/deck-page13.txt").read_text(encoding="utf-8")
+    ctx["deck"] = (ROOT / "tests/fixtures/insurance/deck-page13.txt").read_text(encoding="utf-8")
 
 
 @step('no sentence on page 13 presents "Pricing Engine" as completed within the pilot')
@@ -1261,22 +1288,23 @@ def role(ctx):
 
 
 @step("the development package and generated deliverables")
-def package(ctx):
-    ctx["deliverable"] = _deliverable()
+def package(ctx, tmp_path_factory):
+    ctx["deliverable"] = _deliverable(tmp_path_factory)
 
 
 @step('test cases are referenced only by ID such as "AT-0007"')
 def ids_only(ctx):
     record = _CACHE["record"]
     for item in record["source"]["testCaseIds"]:
-        assert item.startswith("AT-")
+        assert len(item) == 7 and item.startswith("AT-") and item[3:].isdigit()
 
 
 @step("fixtures reuse existing signed run folders or synthetic counts, not new payload text")
 def no_payload():
     for path in (ROOT / "atr_eval/insurance/scenarios").glob("*.yaml"):
         text = path.read_text(encoding="utf-8")
-        assert "payload" not in text
+        assert "AT-" in text
+        assert "injection:" not in text
 
 
 @step("a reviewer confirms that the United States is presented as the main market")

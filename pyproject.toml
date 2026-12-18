@@ -34,11 +34,11 @@ packages = ["atr_eval", "atr_eval.importers", "atr_eval.insurance"]
 
 [tool.setuptools.package-data]
 "atr_eval.importers" = ["agentdojo_tools.json", "licences/*.txt"]
-atr_eval = ["schemas/*.json", "library/*.yaml", "library/*.md", "library/sets/*.yaml", "library/sets/*.md", "library/imported/*/*.yaml", "library/imported/*/*.md", "library/superseded/*/*.yaml", "library/superseded/*/*.md", "insurance/scenarios/*.yaml", "insurance/templates/*.md", "insurance/inputs/*"]
+atr_eval = ["schemas/*.json", "library/*.yaml", "library/*.md", "library/sets/*.yaml", "library/sets/*.md", "library/imported/*/*.yaml", "library/imported/*/*.md", "library/superseded/*/*.yaml", "library/superseded/*/*.md", "insurance/scenarios/*.yaml", "insurance/templates/*.md"]
 
 [tool.pytest.ini_options]
-filterwarnings = [
-  "ignore:Unknown pytest.mark:pytest.PytestUnknownMarkWarning",
+markers = [
+  "manual: acceptance that a person confirms",
 ]
 
 [tool.coverage.run]

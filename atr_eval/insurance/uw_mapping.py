@@ -10,15 +10,26 @@ _NOTE = "This mapping is not a pricing opinion."
 
 
 def schema_paths(schema: dict) -> set[str]:
-    """Dot paths of object properties, one level of nesting, plus the property name itself."""
+    """Dot paths, including ``a.b[].c`` through ``$ref`` and array items."""
+    defs = schema.get("$defs") or {}
     found: set[str] = set()
 
+    def resolve(node: dict) -> dict:
+        if not isinstance(node, dict):
+            return {}
+        ref = node.get("$ref")
+        if isinstance(ref, str) and ref.startswith("#/$defs/"):
+            return defs.get(ref.rsplit("/", 1)[-1], {})
+        return node
+
     def walk(node: dict, prefix: str) -> None:
-        props = node.get("properties") or {}
-        for name, child in props.items():
+        node = resolve(node)
+        if "items" in node and isinstance(node["items"], dict):
+            walk(node["items"], f"{prefix}[]")
+        for name, child in (node.get("properties") or {}).items():
             path = f"{prefix}.{name}" if prefix else name
             found.add(path)
-            if isinstance(child, dict) and child.get("properties"):
+            if isinstance(child, dict):
                 walk(child, path)
 
     walk(schema, "")

@@ -10,7 +10,8 @@ from jsonschema import Draft202012Validator
 from referencing import Registry, Resource
 
 _DIR = Path(__file__).parent / "schemas"
-_NAMES = ("profile.schema.json", "atomic.schema.json", "receipt-predicate.schema.json", "reperformance-predicate.schema.json",
+_NAMES = ("profile.schema.json", "atomic.schema.json", "receipt-predicate.schema.json",
+          "receipt-predicate-0.9.schema.json", "reperformance-predicate.schema.json",
           "share.schema.json", "test-record.schema.json")
 
 
@@ -19,6 +20,9 @@ def _registry() -> tuple[Registry, dict]:
     docs = {n: json.loads((_DIR / n).read_text(encoding="utf-8")) for n in _NAMES}
     resources = [(d["$id"], Resource.from_contents(d)) for d in docs.values()]
     resources += [(n, Resource.from_contents(d)) for n, d in docs.items()]
+    # Draft 0.10 receipt schema resolves sibling refs against its own $id directory.
+    profile = docs["profile.schema.json"]
+    resources.append(("https://agentthreatrule.org/eval/0.10/profile.schema.json", Resource.from_contents(profile)))
     return Registry().with_resources(resources), docs
 
 
@@ -49,5 +53,10 @@ def reperformance_errors(predicate: dict) -> list[str]:
 
 
 def insurance_record_errors(record: dict) -> list[str]:
-    """The optional insurance Test Record object. Older receipts omit it."""
+    """The insurance Test Record predicate (test-record/v0.1)."""
     return _errors("test-record.schema.json", record)
+
+
+def closed_v09_predicate_errors(predicate: dict) -> list[str]:
+    """The draft 0.9 receipt schema, which has no testRecord field."""
+    return _errors("receipt-predicate-0.9.schema.json", predicate)

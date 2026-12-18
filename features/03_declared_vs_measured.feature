@@ -20,7 +20,8 @@ Feature: Declared deployment fields shown separately from measured results
     Given the insurance Test Record schema draft
     Then it defines "declared.internalOrExternal" with values "internal", "external", "both", "not_stated"
     And it defines "declared.recommendOrExecute" with values "recommend", "execute", "both", "not_stated"
-    And "declared.declaredByDeployer" is the constant true
+    And "declared.declaredBy" is "deployer" or "scenario_fixture"
+    And "declared.declaredByDeployer" is true only when declaredBy is "deployer"
 
   @AC-P3-1
   Scenario: A missing declaration is recorded as not stated

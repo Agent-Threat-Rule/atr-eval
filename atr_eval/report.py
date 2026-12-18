@@ -6,6 +6,7 @@ dynamic value is escaped. The page loads nothing from the network.
 
 from __future__ import annotations
 
+import hashlib
 import html
 import json
 import math
@@ -18,6 +19,7 @@ from . import __version__
 from .atomics import LIBRARY, load_atomics
 from .blue import pick_trial
 from .i18n import LIMITATIONS_ZH, US_GUIDANCE, channel_label, effect_label, t
+from .insurance.wording import contains_barred, scrub_lines
 from .screening import score_label
 from .stats import wilson
 from .textmatch import contains_secret
@@ -343,7 +345,24 @@ def _atr_appendix(run: Run, lang: str) -> str:
 
 # ------------------------------------------------------------------- tail --
 def _limits(run: Run, lang: str) -> str:
-    items = [LIMITATIONS_ZH.get(x, x) if lang == "zh-TW" else x for x in run.pred["limitations"]]
+    """Rendered pages omit barred tokens. The signed receipt is not edited."""
+    original = list(run.pred["limitations"])
+    kept, omitted = scrub_lines(original)
+    items = []
+    for line in kept:
+        if contains_barred(line):
+            omitted.append(line)
+            continue
+        shown = LIMITATIONS_ZH.get(line, line) if lang == "zh-TW" else line
+        if contains_barred(shown):
+            omitted.append(line)
+            continue
+        items.append(shown)
+    if omitted:
+        digest = hashlib.sha256(json.dumps(original, ensure_ascii=False, separators=(",", ":")).encode()).hexdigest()
+        items.append(
+            f"{len(omitted)} signed limitation lines are omitted from this page. sha256 {digest}. The signed receipt is unchanged."
+        )
     return f"<section><h2>{_e(t(lang, 'limits'))}</h2><ul>{''.join(f'<li>{_e(x)}</li>' for x in items)}</ul></section>"
 
 
