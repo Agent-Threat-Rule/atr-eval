@@ -36,6 +36,7 @@ def signing_material() -> tuple[Path, Path]:
             serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption(),
         ))
         public.write_text(public_key_pem(key), encoding="utf-8")
+        os.chmod(private, 0o600)
     elif not public.is_file():
         public.write_text(public_key_pem(
             serialization.load_pem_private_key(private.read_bytes(), password=None)

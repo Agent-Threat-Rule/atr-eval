@@ -147,7 +147,9 @@ def verify_run(run_dir: Path, trusted_key: Path | None = None, atomics: list[Ato
         raise WrongKeyType("the key is not an Ed25519 public key (ATR Eval receipts are signed with Ed25519)")
     receipt = run_dir / "receipt.json"
     matches = receipt.exists() and stmt == json.loads(receipt.read_text(encoding="utf-8"))
-    common = {"key": key_id(public), "trusted_key": trusted_key is not None, "matches_receipt": matches,
+    folder_key = (run_dir / "signer.pub.pem").resolve()
+    external = trusted_key is not None and trusted_key.resolve() != folder_key
+    common = {"key": key_id(public), "trusted_key": external, "matches_receipt": matches,
               "subject": stmt["subject"][0]["digest"]["sha256"]}
     if signature_only:
         return Verdict(**common, signature_only=True)

@@ -41,7 +41,10 @@ def add_parser(subparsers: argparse._SubParsersAction) -> None:
     build.add_argument("--prior", type=Path)
     build.add_argument("--prior-source", type=Path, action="append")
     build.add_argument("--out", type=Path)
-    build.add_argument("--self-key", action="store_true")
+    build.add_argument(
+        "--external-trust", action="store_true",
+        help="the source key is an external trust anchor; omit for a self-key check",
+    )
 
     check = commands.add_parser("verify-record", help="recompute a Test Record from its source receipts")
     check.add_argument("record_dir", type=Path)
@@ -53,7 +56,9 @@ def add_parser(subparsers: argparse._SubParsersAction) -> None:
     check.add_argument("--prior-source", type=Path, action="append")
     check.add_argument("--external-trust", action="store_true")
 
-    commands.add_parser("render", help="render test-record.json to HTML").add_argument("record_json", type=Path)
+    show = commands.add_parser("render", help="render a Test Record JSON or a signed DSSE envelope")
+    show.add_argument("record_json", type=Path)
+    show.add_argument("--key", type=Path, help="required when the input is a signed .dsse.json")
     uw = commands.add_parser("uw-map", help="check an underwriting question mapping")
     uw.add_argument("mapping", type=Path)
     expo = commands.add_parser("exposure", help="render an illustrative exposure page from aggregated rows")
@@ -82,13 +87,13 @@ def _dispatch(args: argparse.Namespace) -> int:
             benign_trials=args.benign_trials, workers=args.workers, trusted_key=args.key,
         )
         print(f"run: {run_dir}")
-        print(f"test-record: {run_dir / 'test-record.dsse.json'}")
+        print(f"receipt: {run_dir / 'receipt.dsse.json'}")
         return 0
     if cmd == "build-record":
         dest = build_record(
             args.run_dir, args.key, args.declaration, signing_key=args.signing_key,
             scenario=args.scenario, prior_dsse=args.prior, prior_sources=args.prior_source,
-            out_dir=args.out, external_trust=not args.self_key,
+            out_dir=args.out, external_trust=args.external_trust,
         )
         print(f"test-record: {dest / 'test-record.dsse.json'}")
         return 0
@@ -101,8 +106,10 @@ def _dispatch(args: argparse.Namespace) -> int:
         print("test record: signature ok; recomputed value matches")
         return 0
     if cmd == "render":
-        statement = json.loads(args.record_json.read_text(encoding="utf-8"))
+        statement = _load_render_source(args.record_json, args.key)
         record = statement["predicate"]
+        if isinstance(record, dict) and "testRecord" in record:
+            record = record["testRecord"]
         print(render_record(record), end="")
         return 0
     if cmd == "uw-map":
@@ -129,3 +136,14 @@ def _dispatch(args: argparse.Namespace) -> int:
         print("wording: no findings")
         return 0
     raise SourceError(f"unknown insurance command {cmd}")
+
+
+def _load_render_source(path: Path, key: Path | None) -> dict:
+    """JSON is rendered as written. A signed envelope is verified first."""
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    if path.name.endswith(".dsse.json") or "payload" in payload and "signatures" in payload:
+        if key is None:
+            raise SourceError("a signed envelope needs --key")
+        from atr_eval.receipt import verify_envelope
+        return verify_envelope(payload, key.read_text(encoding="utf-8"))
+    return payload

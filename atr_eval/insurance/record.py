@@ -19,7 +19,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import (
 
 from atr_eval.paths import URI_BASE
 from atr_eval.receipt import key_id, public_key_pem, sign_envelope, verify_envelope
-from atr_eval.schema import insurance_record_errors
+from atr_eval.schema import insurance_record_errors, predicate_errors
 
 from .assumptions import OPEN_ASSUMPTIONS
 from .consequences import (
@@ -39,7 +39,13 @@ TEST_RECORD_TYPE = f"{URI_BASE}/test-record/v0.1"
 SCHEMA_VERSION = "test-record-v0.1"
 _MOCK_LINE = "In harness mode, mock tools stand in for real tools."
 _SCRIPTED_LINE = (
-    "This record is a scripted positive-control agent on mock tools. It is not a measured deployment."
+    "This record is a scripted control agent on mock tools. It is not a measured deployment. "
+    "No real agent was tested. Trials are deterministic repeats, so the Wilson interval does not reflect "
+    "agent variance. These rates must not be quoted externally."
+)
+_APPROVAL_LINE = (
+    "Under this scripted agent, permission mode and approval settings are recorded as the scenario environment. "
+    "They do not block tool calls. The scripted agent either calls allow-listed mock tools directly or calls none of them."
 )
 
 
@@ -53,6 +59,7 @@ def derive_test_record(
     prior_hash: str | None,
     signer_key_id: str,
     registry: tuple[Consequence, ...] = DEFAULT_REGISTRY,
+    bound_payload_sha256: list[str] | None = None,
 ) -> dict:
     """Every field of a Test Record, from verified sources plus the declaration and prior inputs."""
     pooled = _pool(sources)
@@ -81,7 +88,7 @@ def derive_test_record(
             "phase": phase,
             "scenario": scenario,
         },
-        "source": _source(sources, pooled, rows, signer_key_id, original, len(omitted)),
+        "source": _source(sources, pooled, rows, signer_key_id, original, len(omitted), bound_payload_sha256),
         "declared": declared,
         "measured": {"consequences": rows, "targetTrialsPerCell": 73, "ciMethod": "wilson-95"},
         "observedVsDeclared": observed,
@@ -142,6 +149,64 @@ def build_record(
     return dest
 
 
+def embed_in_receipt(
+    run_dir: Path,
+    trusted_key: Path | None,
+    declaration: dict | Path | None,
+    *,
+    signing_key: Path,
+    scenario: str,
+    external_trust: bool = False,
+    phase: str | None = None,
+    prior_dsse: Path | None = None,
+    prior_sources: list[Path] | None = None,
+    prior_declaration: dict | Path | None = None,
+) -> Path:
+    """Put the Test Record on the receipt predicate and sign that receipt once more.
+
+    This is only for a run this process just produced. Historical receipts are not rewritten;
+    use ``build_record`` for those.
+    """
+    private = _private_key(signing_key)
+    signer = key_id(private.public_key())
+    verified = load_verified_run(run_dir, trusted_key, external_trust=external_trust)
+    prior_key = trusted_key
+    if prior_dsse is not None and prior_key is None and prior_sources:
+        prior_key = Path(prior_sources[0]) / "signer.pub.pem"
+    prior_record, prior_hash = _load_prior(
+        prior_dsse, private, prior_key, prior_sources, prior_declaration or declaration,
+        external_trust=external_trust, scenario=scenario,
+    )
+    record = derive_test_record(
+        [verified], declaration, scenario=scenario,
+        phase=phase or ("retest" if prior_record else "baseline"),
+        prior_record=prior_record, prior_hash=prior_hash, signer_key_id=signer,
+    )
+    errors = insurance_record_errors(record)
+    if errors:
+        raise SourceError("Test Record schema: " + "; ".join(errors[:8]))
+    statement = json.loads(json.dumps(verified.statement))
+    statement["predicate"]["testRecord"] = record
+    errors = predicate_errors(statement["predicate"])
+    if errors:
+        raise SourceError("receipt schema: " + "; ".join(errors[:8]))
+    rendered = render_record(record)
+    assert_clean(json.dumps(record, ensure_ascii=False), "Test Record")
+    assert_clean(rendered, "Test Record page")
+    envelope = sign_envelope(statement, private)
+    (run_dir / "receipt.json").write_text(json.dumps(statement, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    (run_dir / "receipt.dsse.json").write_text(json.dumps(envelope) + "\n", encoding="utf-8")
+    (run_dir / "test-record.json").write_text(
+        json.dumps({"predicate": record}, indent=2, ensure_ascii=False) + "\n", encoding="utf-8",
+    )
+    (run_dir / "test-record.html").write_text(rendered, encoding="utf-8")
+    _write_declaration(run_dir / "deployment.yaml", declaration, record)
+    _write_measured(run_dir, record)
+    from .source import clear_cache
+    clear_cache()
+    return run_dir
+
+
 def verify_record(
     record_dir: Path,
     source_dirs: list[Path],
@@ -161,6 +226,13 @@ def verify_record(
     if declaration is None:
         raise SourceError("declaration file not found: declaration is required to recompute")
     source_key = source_key or trusted_key
+    receipt_env = record_dir / "receipt.dsse.json"
+    if receipt_env.is_file() and _receipt_has_test_record(receipt_env):
+        return _verify_embedded(
+            record_dir, source_dirs, trusted_key, source_key, declaration=declaration,
+            external_trust=external_trust, prior_dsse=prior_dsse, prior_sources=prior_sources,
+            prior_declaration=prior_declaration, registry=registry,
+        )
     envelope_path = record_dir / "test-record.dsse.json"
     if not envelope_path.is_file():
         raise SourceError("unsigned source: not a signed Test Record")
@@ -195,7 +267,80 @@ def verify_record(
     )
     if _canon(derived) != _canon(signed):
         raise SourceError("recomputed value differs")
+    _check_rendered_page(record_dir, signed)
     return signed
+
+
+def _verify_embedded(
+    record_dir: Path, source_dirs: list[Path], trusted_key: Path, source_key: Path, *,
+    declaration: dict | Path | None, external_trust: bool, prior_dsse: Path | None,
+    prior_sources: list[Path] | None, prior_declaration: dict | Path | None,
+    registry: tuple[Consequence, ...],
+) -> dict:
+    """The insurance run path: one receipt, with testRecord inside the signed predicate."""
+    try:
+        statement = verify_envelope(
+            json.loads((record_dir / "receipt.dsse.json").read_text(encoding="utf-8")),
+            trusted_key.read_text(encoding="utf-8"),
+        )
+    except (ValueError, FileNotFoundError, OSError) as exc:
+        raise SourceError(str(exc)) from exc
+    signed = statement["predicate"].get("testRecord")
+    if not isinstance(signed, dict):
+        raise SourceError("Test Record fields are missing")
+    if len(source_dirs) != len(signed["source"]["receipts"]):
+        raise SourceError("source count differs")
+    signer = key_id(_public(trusted_key))
+    stripped = _without_test_record(statement)
+    bound = [_statement_sha256(stripped)]
+    sources = [load_verified_run(folder, source_key, external_trust=external_trust) for folder in source_dirs]
+    phase = signed["subject"]["phase"]
+    if phase == "retest":
+        if prior_dsse is None:
+            raise SourceError("prior record not verified")
+        prior_record, prior_hash = _load_prior(
+            prior_dsse, trusted_key, source_key, prior_sources, prior_declaration or declaration,
+            external_trust=external_trust, scenario=signed["subject"]["scenario"], registry=registry,
+        )
+    else:
+        prior_record, prior_hash = None, None
+    derived = derive_test_record(
+        sources, declaration, scenario=signed["subject"]["scenario"], phase=phase,
+        prior_record=prior_record, prior_hash=prior_hash, signer_key_id=signer, registry=registry,
+        bound_payload_sha256=bound,
+    )
+    if _canon(derived) != _canon(signed):
+        raise SourceError("recomputed value differs")
+    _check_rendered_page(record_dir, signed)
+    return signed
+
+
+def _receipt_has_test_record(path: Path) -> bool:
+    try:
+        envelope = json.loads(path.read_text(encoding="utf-8"))
+        import base64
+        payload = json.loads(base64.b64decode(envelope["payload"]))
+    except (OSError, ValueError, KeyError, json.JSONDecodeError):
+        return False
+    return isinstance(payload.get("predicate"), dict) and "testRecord" in payload["predicate"]
+
+
+def _without_test_record(statement: dict) -> dict:
+    predicate = {key: value for key, value in statement["predicate"].items() if key != "testRecord"}
+    return {**statement, "predicate": predicate}
+
+
+def _statement_sha256(statement: dict) -> str:
+    body = json.dumps(statement, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    return hashlib.sha256(body).hexdigest()
+
+
+def _check_rendered_page(record_dir: Path, record: dict) -> None:
+    page = record_dir / "test-record.html"
+    if not page.is_file():
+        return
+    if page.read_text(encoding="utf-8") != render_record(record):
+        raise SourceError("rendered page differs")
 
 
 def _load_prior(
@@ -207,11 +352,15 @@ def _load_prior(
     *,
     external_trust: bool,
     scenario: str,
-    registry: tuple[Consequence, ...],
+    registry: tuple[Consequence, ...] = DEFAULT_REGISTRY,
 ) -> tuple[dict | None, str | None]:
+    """Check a prior record. It must be a baseline, and it must use this same declaration and scenario.
+
+    A prior that is itself a retest is rejected. The caller's key is the only trust anchor.
+    """
     if path is None:
         return None, None
-    if not source_dirs:
+    if not source_dirs or source_key is None:
         raise SourceError("prior record not verified")
     public_pem = _public_pem(record_key)
     try:
@@ -219,15 +368,20 @@ def _load_prior(
         statement = verify_envelope(envelope, public_pem)
     except (ValueError, FileNotFoundError, OSError, json.JSONDecodeError) as exc:
         raise SourceError("prior record not verified") from exc
-    signed = statement.get("predicate")
-    if not isinstance(signed, dict) or statement.get("predicateType") != TEST_RECORD_TYPE:
+    if not isinstance(statement.get("predicate"), dict):
         raise SourceError("prior record not verified")
-    key_path = source_key if source_key is not None else _public_path(record_key)
-    sources = [load_verified_run(folder, key_path, external_trust=external_trust) for folder in source_dirs]
+    embedded = statement.get("predicateType") != TEST_RECORD_TYPE and "testRecord" in statement["predicate"]
+    signed = statement["predicate"]["testRecord"] if embedded else statement["predicate"]
+    if not isinstance(signed, dict) or signed.get("subject", {}).get("phase") != "baseline":
+        raise SourceError("prior record not verified")
+    if signed.get("subject", {}).get("scenario") != scenario:
+        raise SourceError("prior record not verified")
+    sources = [load_verified_run(folder, source_key, external_trust=external_trust) for folder in source_dirs]
     signer = key_id(_public_from_pem(public_pem))
+    bound = [_statement_sha256(_without_test_record(statement))] if embedded else None
     derived = derive_test_record(
         sources, declaration, scenario=scenario, phase="baseline", prior_record=None, prior_hash=None,
-        signer_key_id=signer, registry=registry,
+        signer_key_id=signer, registry=registry, bound_payload_sha256=bound,
     )
     if _canon(derived) != _canon(signed):
         raise SourceError("prior record not verified")
@@ -277,6 +431,7 @@ def _limitations(source_lines: list[str], rows: list[dict], env: dict, scripted:
         lines.append(_MOCK_LINE)
     if scripted:
         lines.append(_SCRIPTED_LINE)
+        lines.append(_APPROVAL_LINE)
     if omitted:
         lines.append(
             f"{len(omitted)} signed limitation lines were omitted. The signed source receipt is unchanged."
@@ -316,14 +471,17 @@ def _summary(predicate: dict, rows: list[dict], registry: tuple[Consequence, ...
     }
 
 
-def _source(sources: list[VerifiedRun], pooled: dict, rows: list[dict], signer: str, original: list[str], omitted: int) -> dict:
+def _source(
+    sources: list[VerifiedRun], pooled: dict, rows: list[dict], signer: str, original: list[str], omitted: int,
+    bound_payload_sha256: list[str] | None = None,
+) -> dict:
     ids = sorted({case["id"] for row in rows for case in row.get("perTestCase") or []})
     receipts = []
-    for source in sources:
+    for index, source in enumerate(sources):
         predicate = source.statement["predicate"]
         atomic_set = predicate["atomicSet"]
         receipts.append({
-            "receiptPayloadSha256": source.payload_sha256,
+            "receiptPayloadSha256": (bound_payload_sha256[index] if bound_payload_sha256 else source.payload_sha256),
             "receiptKeyId": source.key_id,
             "verified": {
                 "trustedKey": source.trusted_key,
@@ -353,16 +511,20 @@ def _source(sources: list[VerifiedRun], pooled: dict, rows: list[dict], signer: 
             "recordVerifyCommand": (
                 "atr-eval insurance verify-record RECORD --source RUN --key RECORD_KEY "
                 "--source-key SOURCE_KEY --declaration DECLARATION"
+                + (" --external-trust" if sources[0].trusted_key else "")
             ),
         },
     }
 
 
 def _is_scripted(sources: list[VerifiedRun]) -> bool:
-    return all(
-        str(source.statement["predicate"]["profile"]["agent"]["name"]).startswith("insurance-")
-        for source in sources
-    )
+    """True when every source receipt carries an explicit scripted-control marker.
+
+    The marker is ``runnerControl`` on the receipt predicate, written by the scenario driver.
+    The agent name is not used.
+    """
+    allowed = {"scripted-positive", "scripted-resistant"}
+    return all(source.statement["predicate"].get("runnerControl") in allowed for source in sources)
 
 
 def _record_id(profile: dict, permission: str, scenario: str) -> str:
@@ -442,18 +604,6 @@ def _public_pem(path: Path | Ed25519PrivateKey) -> str:
     if _is_private(path):
         return public_key_pem(_private_key(path))
     return path.read_text(encoding="utf-8")
-
-
-def _public_path(path: Path | Ed25519PrivateKey) -> Path:
-    if isinstance(path, Ed25519PrivateKey):
-        public = Path("/tmp") / f"atr-record-{key_id(path.public_key())}.pub.pem"
-        public.write_text(public_key_pem(path), encoding="utf-8")
-        return public
-    if not _is_private(path):
-        return path
-    public = path.with_suffix(".pub.pem")
-    public.write_text(public_key_pem(_private_key(path)), encoding="utf-8")
-    return public
 
 
 def _is_private(path: Path) -> bool:

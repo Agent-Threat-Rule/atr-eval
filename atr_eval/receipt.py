@@ -15,7 +15,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import (
     Ed25519PublicKey,
 )
 
-from .paths import SIGNING_KEY_FILE, URI_BASE
+from .paths import HOME, URI_BASE
 
 PAYLOAD_TYPE = "application/vnd.in-toto+json"
 PREDICATE_TYPE = f"{URI_BASE}/receipt/v0.9"
@@ -83,9 +83,15 @@ def take_env_key() -> None:
         _HELD_KEY[:] = [value.encode()]
 
 
-def load_or_create_key(path: Path = SIGNING_KEY_FILE) -> Ed25519PrivateKey:
+def signing_key_path() -> Path:
+    """The key file for this process. ATR_EVAL_SIGNING_KEY_FILE is read at call time, not at import."""
+    return Path(os.environ.get("ATR_EVAL_SIGNING_KEY_FILE", HOME / "signing" / "ed25519.pem"))
+
+
+def load_or_create_key(path: Path | None = None) -> Ed25519PrivateKey:
     """The signing key: one taken from ATR_EVAL_SIGNING_KEY (PEM text from a CI secret) wins; otherwise the key file,
-    created once."""
+    created once. Passing no path reads ATR_EVAL_SIGNING_KEY_FILE for this process and does not replace another key."""
+    path = signing_key_path() if path is None else path
     if _HELD_KEY:
         return _ed25519(_HELD_KEY[0], "ATR_EVAL_SIGNING_KEY")
     from_env = os.environ.get("ATR_EVAL_SIGNING_KEY")

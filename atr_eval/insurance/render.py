@@ -12,10 +12,11 @@ def render_record(record: dict, lang: str = "en") -> str:
     measured = _measured(record)
     change = _change(record)
     summary = _summary(record["reportSummary"])
+    limits = "".join(f"<li>{html.escape(line)}</li>" for line in record.get("limitations") or [])
     banner = ""
     if record.get("limitationFlags", {}).get("scriptedPositiveControl"):
         banner = (
-            "<p class=\"control\">scripted positive-control agent on mock tools. "
+            "<p class=\"control\">scripted control agent on mock tools. "
             "This is not a measured deployment.</p>"
         )
     return f"""<!DOCTYPE html>
@@ -36,6 +37,7 @@ def render_record(record: dict, lang: str = "en") -> str:
 <h2>測試結果（實測）</h2>
 {measured}
 </section>
+<section id="limitations"><h2>Limitations</h2><ul>{limits}</ul></section>
 {summary}
 </body>
 </html>
