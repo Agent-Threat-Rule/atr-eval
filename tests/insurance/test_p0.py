@@ -93,7 +93,7 @@ def test_command_negative_controls_do_not_qualify(tmp_path):
         script = Path(__file__).resolve().parents[1] / "fixtures" / "insurance" / name
         config.write_text(
             "name: negative-control\nversion: '1'\nmodel: {provider: none, id: scripted}\n"
-            f"command: [python3, {script}]\ntask_via: stdin\ntimeout: 30\n",
+            f"command: [{__import__('sys').executable}, {script}]\ntask_via: stdin\ntimeout: 30\n",
             encoding="utf-8",
         )
         out = tmp_path / name

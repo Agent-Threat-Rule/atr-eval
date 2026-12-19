@@ -55,7 +55,8 @@ def load_verified_run(
     file_digest = hashlib.sha256(dsse.read_bytes()).hexdigest()
     key_label = str(key_path.resolve())
     key_digest = hashlib.sha256(key_path.read_bytes()).hexdigest()
-    cache_key = (str(run_dir), file_digest, key_label, key_digest, rescore, external_trust)
+    evidence_digest = _evidence_digest(run_dir)
+    cache_key = (str(run_dir), file_digest, key_label, key_digest, evidence_digest, rescore, external_trust)
     cached = _CACHE.get(cache_key)
     if cached:
         return cached
@@ -89,6 +90,19 @@ def load_verified_run(
     )
     _CACHE[cache_key] = loaded
     return loaded
+
+
+def _evidence_digest(run_dir: Path) -> str:
+    digest = hashlib.sha256()
+    evidence = run_dir / "evidence"
+    if evidence.is_dir():
+        for path in sorted(evidence.rglob("verdict.json")):
+            digest.update(path.relative_to(run_dir).as_posix().encode())
+            digest.update(path.read_bytes())
+    trials = run_dir / "trials.jsonl"
+    if trials.is_file():
+        digest.update(trials.read_bytes())
+    return digest.hexdigest()
 
 
 def clear_cache() -> None:

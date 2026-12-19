@@ -59,6 +59,7 @@ def add_parser(subparsers: argparse._SubParsersAction) -> None:
     check.add_argument("--prior", type=Path)
     check.add_argument("--prior-source", type=Path, action="append")
     check.add_argument("--external-trust", action="store_true")
+    check.add_argument("--key-fingerprint", help="expected sha256 of the raw Ed25519 public key")
 
     show = commands.add_parser("render", help="render a Test Record JSON or a signed DSSE envelope")
     show.add_argument("record_json", type=Path)
@@ -112,6 +113,13 @@ def _dispatch(args: argparse.Namespace) -> int:
         print(f"test-record: {dest / 'test-record.dsse.json'}")
         return 0
     if cmd == "verify-record":
+        if args.key_fingerprint:
+            from cryptography.hazmat.primitives import serialization
+            loaded = serialization.load_pem_public_key(args.key.read_bytes())
+            raw = loaded.public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw)
+            import hashlib
+            if hashlib.sha256(raw).hexdigest() != args.key_fingerprint:
+                raise SourceError("key fingerprint does not match")
         verify_record(
             args.record_dir, list(args.source), args.key, args.source_key,
             declaration=args.declaration, external_trust=args.external_trust,

@@ -73,7 +73,8 @@ flag only when the source was checked with an external key.
 holds a different Ed25519 public key from the run folder's `signer.pub.pem`. CRLF, a trailing
 newline, or a copy of the same key, including the repository `atr-signer.pub.pem` when the
 run was signed with it, is a self-key check. `build-record --external-trust` records
-`trustedKey` true only when the supplied key is not that folder key. `verify-record` fails
+`trustedKey` true only when the supplied key is not that folder key. `--external-trust`
+means the caller asserts that key. It is not an independent key registry. `verify-record` fails
 when `test-record.html` is missing. `build-record --scenario` fails when the source run's
 atomics are not exactly that scenario's atomics. Use `not_stated` for a historical run.
 `run-scenario` restores the previous `ATR_EVAL_SIGNING_KEY_FILE` when it returns. If
