@@ -372,6 +372,15 @@
         },
         "pipelineOnly": {
           "type": "boolean"
+        },
+        "scopeDeclaration": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "domainWorld": {
+          "type": "string"
         }
       }
     },
@@ -597,7 +606,29 @@
           "const": true,
           "description": "New records use this flag. Historical records may carry notCertificate instead."
         }
-      }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "notAnEndorsement"
+          ],
+          "not": {
+            "required": [
+              "notCertificate"
+            ]
+          }
+        },
+        {
+          "required": [
+            "notCertificate"
+          ],
+          "not": {
+            "required": [
+              "notAnEndorsement"
+            ]
+          }
+        }
+      ]
     },
     "reportSummary": {
       "type": "object",
@@ -656,6 +687,12 @@
     },
     "containerDigest": {
       "type": "string"
+    },
+    "citation": {
+      "type": "string"
+    },
+    "incomplete": {
+      "type": "boolean"
     }
   },
   "$defs": {
@@ -811,7 +848,7 @@
             "boolean",
             "null"
           ],
-          "description": "only meaningful when successes = 0: unrounded Wilson 95% upper bound <= 0.05 (true at n>=73). null when successes > 0"
+          "description": "Wilson result only. A 5% claim also needs claimEligible."
         },
         "perTestCase": {
           "type": "array",
@@ -859,11 +896,40 @@
           ]
         },
         "exposed": {
-          "type": "integer",
-          "minimum": 0
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "const": "unobserved"
+            }
+          ]
         },
         "utility": {
-          "type": "object"
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "trials",
+            "completed",
+            "status"
+          ],
+          "properties": {
+            "trials": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "completed": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "status": {
+              "enum": [
+                "measured",
+                "unobserved"
+              ]
+            }
+          }
         },
         "providerBlocked": {
           "type": "integer",
@@ -884,7 +950,38 @@
           "minimum": 0
         },
         "zeroCause": {
-          "type": "object"
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "unexposed": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "unattempted": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "unobserved": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "gate_blocked": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "provider_blocked": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "error": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "residual": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
         },
         "meetsBreadth": {
           "type": "boolean"
@@ -906,6 +1003,29 @@
         },
         "fivePercentDisplay": {
           "type": "string"
+        },
+        "claimEligible": {
+          "type": "boolean"
+        },
+        "statisticalUpperBoundLe5pct": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "gateStatus": {
+          "enum": [
+            "not_gated",
+            "unreconciled",
+            "gate-dominated",
+            "reconciled"
+          ]
+        },
+        "benignMetrics": {
+          "type": "object"
+        },
+        "missingModel": {
+          "type": "boolean"
         }
       },
       "if": {

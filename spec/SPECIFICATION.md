@@ -256,6 +256,7 @@ MUST NOT use the words in 7.8, or colours that read as pass and fail.
 
 8.1 A receipt is an in-toto Statement v1 in a DSSE envelope. The subject is the profile digest. The predicate MUST
 validate against `receipt-predicate.schema.json`. The predicate type URI is
+`https://agentthreatrule.org/eval/receipt/v0.10` for a new receipt, and verification still accepts
 `https://agentthreatrule.org/eval/receipt/v0.9`; a re-performance statement uses
 `https://agentthreatrule.org/eval/reperformance/v0.9`.
 

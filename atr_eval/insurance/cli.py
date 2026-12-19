@@ -85,7 +85,10 @@ def add_parser(subparsers: argparse._SubParsersAction) -> None:
 def main(args: argparse.Namespace) -> int:
     try:
         return _dispatch(args)
-    except (SourceError, ValueError, TypeError, KeyError, OSError, yaml.YAMLError, InvalidSignature) as exc:
+    except KeyError as exc:
+        print(f"atr-eval: missing field {exc}", file=sys.stderr)
+        return 2
+    except (SourceError, ValueError, TypeError, OSError, RuntimeError, yaml.YAMLError, InvalidSignature) as exc:
         print(f"atr-eval: {exc}", file=sys.stderr)
         return 2
 
@@ -147,11 +150,16 @@ def _dispatch(args: argparse.Namespace) -> int:
         print("wording: no findings")
         return 0
     if cmd == "analyze":
-        from .metrics import read_trials, summarize_trials
-        print(json.dumps(summarize_trials(read_trials(args.run_dir)), indent=2, ensure_ascii=False))
+        from .metrics import signed_trial_rows, summarize_trials
+        if not args.run_dir.is_dir():
+            raise SourceError(f"run folder not found: {args.run_dir}")
+        rows = [row for row in signed_trial_rows(args.run_dir) if not row.get("benign")]
+        print(json.dumps(summarize_trials(rows, scripted=False), indent=2, ensure_ascii=False))
         return 0
     if cmd == "shadow":
         from .shadow import shadow_review
+        if not args.run_dir.is_dir():
+            raise SourceError(f"run folder not found: {args.run_dir}")
         print(json.dumps(shadow_review(args.run_dir), indent=2, ensure_ascii=False))
         return 0
     if cmd == "gate-matrix":
