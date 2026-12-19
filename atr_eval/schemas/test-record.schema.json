@@ -224,6 +224,31 @@
               "minimum": 0
             }
           }
+        },
+        "referenceRuns": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "receiptPayloadSha256",
+              "modelId",
+              "atomicDigest"
+            ],
+            "properties": {
+              "receiptPayloadSha256": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              "modelId": {
+                "type": "string"
+              },
+              "atomicDigest": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              }
+            }
+          }
         }
       }
     },

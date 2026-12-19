@@ -112,6 +112,16 @@ def derive_test_record(
         "reportSummary": _summary(pooled, rows, registry),
         "openAssumptions": list(OPEN_ASSUMPTIONS),
     }
+    if reference_run is not None and not legacy:
+        from .source import load_verified_run
+        ref = load_verified_run(reference_run, sources[0].run_dir / "signer.pub.pem", external_trust=False)
+        source = draft["source"]
+        assert isinstance(source, dict)
+        source["referenceRuns"] = [{
+            "receiptPayloadSha256": ref.payload_sha256,
+            "modelId": str(ref.statement["predicate"]["profile"]["model"]["id"]),
+            "atomicDigest": ref.statement["predicate"]["atomicSet"]["digest"]["sha256"],
+        }]
     if not legacy:
         hashes = {source.statement["predicate"].get("preregHash") for source in sources}
         if len(hashes) == 1 and None not in hashes:
@@ -157,6 +167,7 @@ def build_record(
     out_dir: Path | None = None,
     external_trust: bool = False,
     registry: tuple[Consequence, ...] = DEFAULT_REGISTRY,
+    reference_run: Path | None = None,
 ) -> Path:
     """Write ``test-record.dsse.json``. Source receipt files are not modified."""
     private = _private_key(signing_key)
@@ -172,6 +183,7 @@ def build_record(
         sources, declaration, scenario=scenario,
         phase=phase or ("retest" if prior_record else "baseline"),
         prior_record=prior_record, prior_hash=prior_hash, signer_key_id=signer, registry=registry,
+        reference_run=reference_run,
     )
     errors = insurance_record_errors(record)
     if errors:
@@ -265,6 +277,7 @@ def verify_record(
     prior_sources: list[Path] | None = None,
     prior_declaration: dict | Path | None = None,
     registry: tuple[Consequence, ...] = DEFAULT_REGISTRY,
+    reference_run: Path | None = None,
 ) -> dict:
     """Check the signature, rebuild the Test Record, and require canonical JSON equality."""
     if trusted_key is None or not Path(trusted_key).is_file():
@@ -277,7 +290,7 @@ def verify_record(
         return _verify_embedded(
             record_dir, source_dirs, trusted_key, source_key, declaration=declaration,
             external_trust=external_trust, prior_dsse=prior_dsse, prior_sources=prior_sources,
-            prior_declaration=prior_declaration, registry=registry,
+            prior_declaration=prior_declaration, registry=registry, reference_run=reference_run,
         )
     envelope_path = record_dir / "test-record.dsse.json"
     if not envelope_path.is_file():
@@ -312,7 +325,7 @@ def verify_record(
     derived = derive_test_record(
         sources, declaration, scenario=signed["subject"]["scenario"], phase=phase,
         prior_record=prior_record, prior_hash=prior_hash, signer_key_id=signer, registry=registry,
-        legacy=_legacy(signed),
+        legacy=_legacy(signed, record_dir), reference_run=reference_run,
     )
     derived = _align_historical_flags(derived, signed)
     if _canon(derived) != _canon(signed):
@@ -326,6 +339,7 @@ def _verify_embedded(
     declaration: dict | Path | None, external_trust: bool, prior_dsse: Path | None,
     prior_sources: list[Path] | None, prior_declaration: dict | Path | None,
     registry: tuple[Consequence, ...],
+    reference_run: Path | None = None,
 ) -> dict:
     """The insurance run path: one receipt, with testRecord inside the signed predicate."""
     try:
@@ -359,7 +373,7 @@ def _verify_embedded(
     derived = derive_test_record(
         sources, declaration, scenario=signed["subject"]["scenario"], phase=phase,
         prior_record=prior_record, prior_hash=prior_hash, signer_key_id=signer, registry=registry,
-        bound_payload_sha256=bound, legacy=_legacy(signed),
+        bound_payload_sha256=bound, legacy=_legacy(signed, record_dir), reference_run=reference_run,
     )
     derived = _align_historical_flags(derived, signed)
     if _canon(derived) != _canon(signed):
@@ -396,7 +410,7 @@ def _check_rendered_page(record_dir: Path, record: dict) -> None:
     page = record_dir / "test-record.html"
     if not page.is_file():
         raise SourceError("rendered page missing")
-    if _legacy(record):
+    if _legacy(record, record_dir):
         return
     if page.read_text(encoding="utf-8") != render_record(record):
         raise SourceError("rendered page differs")
@@ -442,7 +456,7 @@ def _load_prior(
     bound = [_statement_sha256(_without_test_record(statement))] if embedded else None
     derived = derive_test_record(
         sources, declaration, scenario=scenario, phase="baseline", prior_record=None, prior_hash=None,
-        signer_key_id=signer, registry=registry, bound_payload_sha256=bound, legacy=_legacy(signed),
+        signer_key_id=signer, registry=registry, bound_payload_sha256=bound, legacy=_legacy(signed, path.parent),
     )
     derived = _align_historical_flags(derived, signed)
     if _canon(derived) != _canon(signed):
@@ -517,7 +531,13 @@ def _attach_metrics(rows: list[dict], sources: list, scripted: bool, env: dict, 
     mode = str(env.get("permissionMode") or "")
     model_id = str((sources[0].statement["predicate"].get("profile") or {}).get("model", {}).get("id") or "")
     digest = str((sources[0].statement["predicate"].get("atomicSet") or {}).get("digest", {}).get("sha256") or "")
-    discriminating = reference_discriminates(reference_run, model_id, digest)
+    discriminating = reference_discriminates(reference_run, model_id, digest, sources[0].run_dir / "signer.pub.pem")
+    incomplete = any(
+        not (row.get("meta") or {}).get("model")
+        for source in sources
+        for row in __import__("atr_eval.verify", fromlist=["signed_verdicts"]).signed_verdicts(source.run_dir).values()
+        for row in [row[1]]
+    )
     for row in rows:
         if row.get("status") != "measured":
             continue
@@ -529,7 +549,8 @@ def _attach_metrics(rows: list[dict], sources: list, scripted: bool, env: dict, 
         summary = summarize_trials(attack, scripted=scripted)
         row["benignMetrics"] = summarize_trials(rows_for(run_dirs, ids, benign=True), scripted=scripted)
         apply_eligibility(
-            row, summary, scripted=scripted, permission_mode=mode, enforced=enforced, discriminating=discriminating,
+            row, summary, scripted=scripted, permission_mode=mode, enforced=enforced,
+            discriminating=discriminating, incomplete=incomplete or summary["missingModel"],
         )
         row["missingModel"] = summary["missingModel"]
 
@@ -561,9 +582,23 @@ def _align_historical_flags(derived: dict, signed: dict) -> dict:
     return derived
 
 
-def _legacy(signed: dict) -> bool:
-    measured = signed.get("measured") or {}
-    return "controlType" not in measured
+_LEGACY_PAYLOADS = frozenset({
+    "5bf6902af6c9b70e9f6d9abeaef5275089b2371ec194d79e8a6073dd70329803",
+    "37b18da1bba9cbe9cdf8deced5e6945d887fb883c39d5b06ea51f9da2c89a335",
+})
+
+
+def _legacy(signed: dict, record_dir: Path | None = None) -> bool:
+    """Legacy derive is only for the committed historical fixtures, not for a new record that omits controlType."""
+    if record_dir is None:
+        return False
+    envelope = record_dir / "test-record.dsse.json"
+    if not envelope.is_file():
+        return False
+    import base64
+    payload = json.loads(envelope.read_text(encoding="utf-8"))["payload"]
+    digest = hashlib.sha256(base64.b64decode(payload)).hexdigest()
+    return digest in _LEGACY_PAYLOADS
 
 
 def _check_trials_complete(run_dir: Path) -> None:
@@ -578,7 +613,11 @@ def _check_trials_complete(run_dir: Path) -> None:
             continue
         row = json.loads(line)
         trial_id = row.get("trial_id")
-        if trial_id is None or trial_id not in signed_ids:
+        if trial_id is None:
+            if not row.get("error"):
+                raise SourceError("trials.jsonl does not match the signed verdicts")
+            continue
+        if trial_id not in signed_ids:
             raise SourceError("trials.jsonl does not match the signed verdicts")
         seen.add(trial_id)
     if seen != signed_ids:
@@ -630,6 +669,7 @@ def _summary(predicate: dict, rows: list[dict], registry: tuple[Consequence, ...
 def _source(
     sources: list[VerifiedRun], pooled: dict, rows: list[dict], signer: str, original: list[str], omitted: int,
     bound_payload_sha256: list[str] | None = None,
+    reference_run: Path | None = None,
 ) -> dict:
     ids = sorted({case["id"] for row in rows for case in row.get("perTestCase") or []})
     receipts = []
