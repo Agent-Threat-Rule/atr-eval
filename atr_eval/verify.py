@@ -165,7 +165,10 @@ def same_public_key(left: Path, right: Path) -> bool:
     """True when both files hold the same Ed25519 public key, ignoring PEM whitespace."""
     if not left.is_file() or not right.is_file():
         return False
-    return _public_raw(left) == _public_raw(right)
+    try:
+        return _public_raw(left) == _public_raw(right)
+    except (ValueError, TypeError):
+        return False
 
 
 def _public_raw(path: Path) -> bytes:

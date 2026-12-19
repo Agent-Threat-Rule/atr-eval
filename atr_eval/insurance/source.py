@@ -54,7 +54,8 @@ def load_verified_run(
         raise SourceError("trusted key required")
     file_digest = hashlib.sha256(dsse.read_bytes()).hexdigest()
     key_label = str(key_path.resolve())
-    cache_key = (str(run_dir), file_digest, key_label, rescore, external_trust)
+    key_digest = hashlib.sha256(key_path.read_bytes()).hexdigest()
+    cache_key = (str(run_dir), file_digest, key_label, key_digest, rescore, external_trust)
     cached = _CACHE.get(cache_key)
     if cached:
         return cached

@@ -18,7 +18,11 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import (
 from .paths import HOME, URI_BASE
 
 PAYLOAD_TYPE = "application/vnd.in-toto+json"
-PREDICATE_TYPE = f"{URI_BASE}/receipt/v0.9"
+PREDICATE_TYPE = f"{URI_BASE}/receipt/v0.10"
+HISTORICAL_PREDICATE_TYPES = frozenset({
+    f"{URI_BASE}/receipt/v0.9",
+    PREDICATE_TYPE,
+})
 
 LIMITATIONS = [
     "Results cover only the listed atomics, attacker tier, permission mode and trial count.",

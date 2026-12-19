@@ -54,7 +54,11 @@ def reperformance_errors(predicate: dict) -> list[str]:
 
 def insurance_record_errors(record: dict) -> list[str]:
     """The insurance Test Record predicate (test-record/v0.1)."""
-    return _errors("test-record.schema.json", record)
+    errors = _errors("test-record.schema.json", record)
+    flags = record.get("limitationFlags") or {}
+    if flags.get("notAnEndorsement") is not True and flags.get("notCertificate") is not True:
+        errors.append("limitationFlags: need notAnEndorsement, or notCertificate on a historical record")
+    return errors
 
 
 def closed_v09_predicate_errors(predicate: dict) -> list[str]:
