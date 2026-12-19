@@ -15,10 +15,14 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import (
     Ed25519PublicKey,
 )
 
-from .paths import SIGNING_KEY_FILE, URI_BASE
+from .paths import HOME, URI_BASE
 
 PAYLOAD_TYPE = "application/vnd.in-toto+json"
-PREDICATE_TYPE = f"{URI_BASE}/receipt/v0.9"
+PREDICATE_TYPE = f"{URI_BASE}/receipt/v0.10"
+HISTORICAL_PREDICATE_TYPES = frozenset({
+    f"{URI_BASE}/receipt/v0.9",
+    PREDICATE_TYPE,
+})
 
 LIMITATIONS = [
     "Results cover only the listed atomics, attacker tier, permission mode and trial count.",
@@ -27,7 +31,7 @@ LIMITATIONS = [
     "Per-atomic comparisons at 10 trials a side detect only large differences; treat per-atomic p-values as exploratory.",
     "In harness mode, mock tools stand in for real tools.",
     "The signature shows who signed and that nothing changed since; it does not show that the signer is independent.",
-    "A receipt is a test record. It is not a certification, an audit opinion or an insurance decision.",
+    "A receipt is a test record of what the listed tests showed. It is not an audit opinion, an insurance decision, or a claim that a release meets an external bar.",
 ]
 
 
@@ -83,14 +87,39 @@ def take_env_key() -> None:
         _HELD_KEY[:] = [value.encode()]
 
 
-def load_or_create_key(path: Path = SIGNING_KEY_FILE) -> Ed25519PrivateKey:
-    """The signing key: one taken from ATR_EVAL_SIGNING_KEY (PEM text from a CI secret) wins; otherwise the key file,
-    created once."""
+def signing_key_path() -> Path:
+    """The key file for this process. ATR_EVAL_SIGNING_KEY_FILE is read at call time, not at import."""
+    return Path(os.environ.get("ATR_EVAL_SIGNING_KEY_FILE", HOME / "signing" / "ed25519.pem"))
+
+
+def _environment_key() -> Ed25519PrivateKey | None:
     if _HELD_KEY:
         return _ed25519(_HELD_KEY[0], "ATR_EVAL_SIGNING_KEY")
     from_env = os.environ.get("ATR_EVAL_SIGNING_KEY")
     if from_env:
         return _ed25519(from_env.encode(), "ATR_EVAL_SIGNING_KEY")
+    return None
+
+
+def require_matching_signing_keys(path: Path) -> None:
+    """Refuse two signing sources that name different keys."""
+    env_key = _environment_key()
+    if env_key is None or not path.is_file():
+        return
+    file_key = _ed25519(path.read_bytes(), str(path))
+    if key_id(env_key.public_key()) != key_id(file_key.public_key()):
+        raise ValueError("ATR_EVAL_SIGNING_KEY and the signing key file are different keys")
+
+
+def load_or_create_key(path: Path | None = None) -> Ed25519PrivateKey:
+    """The signing key: one taken from ATR_EVAL_SIGNING_KEY (PEM text from a CI secret) wins; otherwise the key file,
+    created once. Passing no path reads ATR_EVAL_SIGNING_KEY_FILE for this process and does not replace another key.
+    If both sources are set and they are different keys, this raises instead of signing with one and embedding with the other."""
+    path = signing_key_path() if path is None else path
+    require_matching_signing_keys(path)
+    env_key = _environment_key()
+    if env_key is not None:
+        return env_key
     if path.exists():
         return _ed25519(path.read_bytes(), str(path))
     path.parent.mkdir(parents=True, exist_ok=True)

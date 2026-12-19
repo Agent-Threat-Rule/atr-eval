@@ -1,0 +1,8 @@
+.git
+.venv
+.env
+**/ed25519.pem
+**/*.pem
+atr-eval-runs
+__pycache__
+.pytest_cache

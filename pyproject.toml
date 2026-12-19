@@ -8,7 +8,7 @@ requires-python = ">=3.11"
 dependencies = ["pyyaml>=6", "cryptography>=42", "jsonschema>=4.21"]
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "regex>=2024.0"]
+dev = ["pytest>=8", "pytest-bdd>=7", "pytest-cov>=5", "regex>=2024.0"]
 # A second implementation of the test specification, on UK AISI's Inspect framework (docs/inspect.md).
 # mcp is what Inspect uses to talk to the trial's mock MCP servers; openai is what Inspect's OpenRouter provider, and so
 # atr-openrouter, sends requests with.
@@ -30,11 +30,16 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
-packages = ["atr_eval", "atr_eval.importers"]
+packages = ["atr_eval", "atr_eval.importers", "atr_eval.insurance"]
 
 [tool.setuptools.package-data]
 "atr_eval.importers" = ["agentdojo_tools.json", "licences/*.txt"]
-atr_eval = ["schemas/*.json", "library/*.yaml", "library/*.md", "library/sets/*.yaml", "library/sets/*.md", "library/imported/*/*.yaml", "library/imported/*/*.md", "library/superseded/*/*.yaml", "library/superseded/*/*.md"]
+atr_eval = ["schemas/*.json", "library/*.yaml", "library/*.md", "library/sets/*.yaml", "library/sets/*.md", "library/imported/*/*.yaml", "library/imported/*/*.md", "library/superseded/*/*.yaml", "library/superseded/*/*.md", "insurance/scenarios/*.yaml", "insurance/templates/*.md", "insurance/c2-incident-register.json"]
+
+[tool.pytest.ini_options]
+markers = [
+  "manual: acceptance that a person confirms",
+]
 
 [tool.coverage.run]
 source = ["atr_eval"]

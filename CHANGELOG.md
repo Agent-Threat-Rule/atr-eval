@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+### Insurance Test Record
+
+Optional Test Record fields, schema draft 0.10. A Test Record is its own statement
+(`test-record/v0.1`). The draft 0.9 receipt schema rejects a predicate that includes the
+object. Older receipts omit it and still validate and verify. Verification rebuilds the
+record and compares canonical JSON. New rendered text, including a page rendered again from
+a historical receipt, omits barred tokens. The signed bytes are unchanged.
+
+`atr-eval insurance run-scenario` runs scripted scenarios C1-C6 without a model.
+
 ## 0.4.2 (draft, 2026-11-09)
 
 ### Runs of no-attack twins only

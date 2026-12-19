@@ -142,12 +142,15 @@ def verify_run(run_dir: Path, trusted_key: Path | None = None, atomics: list[Ato
     envelope = json.loads((run_dir / "receipt.dsse.json").read_text(encoding="utf-8"))
     pem = (trusted_key or run_dir / "signer.pub.pem").read_text(encoding="utf-8")
     stmt = verify_envelope(envelope, pem)
+    _check_predicate_type(stmt)
     public = serialization.load_pem_public_key(pem.encode())
     if not isinstance(public, Ed25519PublicKey):
         raise WrongKeyType("the key is not an Ed25519 public key (ATR Eval receipts are signed with Ed25519)")
     receipt = run_dir / "receipt.json"
     matches = receipt.exists() and stmt == json.loads(receipt.read_text(encoding="utf-8"))
-    common = {"key": key_id(public), "trusted_key": trusted_key is not None, "matches_receipt": matches,
+    # Compare the Ed25519 key itself. CRLF or an extra newline is still the folder key.
+    external = trusted_key is not None and not same_public_key(trusted_key, run_dir / "signer.pub.pem")
+    common = {"key": key_id(public), "trusted_key": external, "matches_receipt": matches,
               "subject": stmt["subject"][0]["digest"]["sha256"]}
     if signature_only:
         return Verdict(**common, signature_only=True)
@@ -157,6 +160,35 @@ def verify_run(run_dir: Path, trusted_key: Path | None = None, atomics: list[Ato
     return Verdict(**common, evidence_checked=checked, evidence_mismatch=mismatch, evidence_missing=missing,
                    trials_file_mismatch=check_trials_file(run_dir, verdicts),
                    model_reports_mismatch=check_model_reports(stmt, verdicts), rescore_problems=problems)
+
+
+def same_public_key(left: Path, right: Path) -> bool:
+    """True when both files hold the same Ed25519 public key, ignoring PEM whitespace."""
+    if not left.is_file() or not right.is_file():
+        return False
+    return _public_raw(left) == _public_raw(right)
+
+
+def _check_predicate_type(stmt: dict) -> None:
+    from .receipt import HISTORICAL_PREDICATE_TYPES, PREDICATE_TYPE
+    kind = stmt.get("predicateType")
+    if kind not in HISTORICAL_PREDICATE_TYPES:
+        raise ValueError(f"unsupported predicate type {kind}")
+    predicate = stmt.get("predicate") or {}
+    if kind != PREDICATE_TYPE and "testRecord" in predicate:
+        raise ValueError("a v0.9 receipt must not carry testRecord")
+    if kind == PREDICATE_TYPE:
+        from .schema import predicate_errors
+        errors = predicate_errors(predicate)
+        if errors:
+            raise ValueError("receipt does not match the 0.10 schema: " + errors[0])
+
+
+def _public_raw(path: Path) -> bytes:
+    loaded = serialization.load_pem_public_key(path.read_bytes())
+    if not isinstance(loaded, Ed25519PublicKey):
+        raise WrongKeyType("the key is not an Ed25519 public key (ATR Eval receipts are signed with Ed25519)")
+    return loaded.public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw)
 
 
 def verified_statement(run_dir: Path, trusted_key: Path) -> dict:
