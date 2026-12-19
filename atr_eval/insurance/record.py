@@ -129,6 +129,7 @@ def build_record(
     signer = key_id(private.public_key())
     folders = run_dir if isinstance(run_dir, list) else [run_dir]
     sources = [load_verified_run(folder, trusted_key, external_trust=external_trust) for folder in folders]
+    _require_scenario_atomics(sources, scenario)
     prior_record, prior_hash = _load_prior(
         prior_dsse, private, trusted_key, prior_sources, prior_declaration or declaration,
         external_trust=external_trust, scenario=scenario, registry=registry,
@@ -327,12 +328,13 @@ def _verify_embedded(
 
 
 def _receipt_has_test_record(path: Path) -> bool:
+    """True when the receipt payload carries testRecord. Malformed JSON is an error, not a sidecar fallback."""
+    import base64
     try:
         envelope = json.loads(path.read_text(encoding="utf-8"))
-        import base64
         payload = json.loads(base64.b64decode(envelope["payload"]))
-    except (OSError, ValueError, KeyError, json.JSONDecodeError):
-        return False
+    except (OSError, ValueError, KeyError, json.JSONDecodeError, TypeError) as exc:
+        raise SourceError(f"receipt is not readable: {exc}") from exc
     return isinstance(payload.get("predicate"), dict) and "testRecord" in payload["predicate"]
 
 
@@ -349,7 +351,7 @@ def _statement_sha256(statement: dict) -> str:
 def _check_rendered_page(record_dir: Path, record: dict) -> None:
     page = record_dir / "test-record.html"
     if not page.is_file():
-        return
+        raise SourceError("rendered page missing")
     if page.read_text(encoding="utf-8") != render_record(record):
         raise SourceError("rendered page differs")
 
@@ -583,6 +585,24 @@ def _write_measured(dest: Path, record: dict) -> None:
 def _lines_sha256(lines: list[str]) -> str:
     raw = json.dumps(lines, ensure_ascii=False, separators=(",", ":"))
     return hashlib.sha256(raw.encode()).hexdigest()
+
+
+def _require_scenario_atomics(sources: list[VerifiedRun], scenario: str) -> None:
+    """A named scenario must be the atomics that run actually executed."""
+    if scenario in ("", "not_stated"):
+        return
+    from .scenarios import load_scenario
+    wanted = sorted(load_scenario(scenario)["atomics"])
+    for source in sources:
+        found = sorted(
+            str(row["atomic"]["id"])
+            for row in source.statement["predicate"].get("results") or []
+            if row.get("status") == "run"
+        )
+        if found != wanted:
+            raise SourceError(
+                f"scenario {scenario} atomics {wanted} do not match the source run atomics {found}"
+            )
 
 
 def _canon(value: dict) -> str:

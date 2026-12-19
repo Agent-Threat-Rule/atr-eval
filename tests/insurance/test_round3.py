@@ -105,7 +105,7 @@ def test_build_record_trust_default_and_command(tmp_path):
     plain = tmp_path / "plain"
     built = run_cli([
         "insurance", "build-record", str(GROK), "--signing-key", str(private), "--key", str(TRUSTED),
-        "--declaration", str(declaration), "--scenario", "C2", "--out", str(plain),
+        "--declaration", str(declaration), "--scenario", "not_stated", "--out", str(plain),
     ])
     assert built.returncode == 0, built.stderr
     record = json.loads((plain / "test-record.json").read_text(encoding="utf-8"))["predicate"]
@@ -115,17 +115,18 @@ def test_build_record_trust_default_and_command(tmp_path):
     trusted = tmp_path / "trusted"
     built = run_cli([
         "insurance", "build-record", str(GROK), "--signing-key", str(private), "--key", str(TRUSTED),
-        "--declaration", str(declaration), "--scenario", "C2", "--out", str(trusted), "--external-trust",
+        "--declaration", str(declaration), "--scenario", "not_stated", "--out", str(trusted), "--external-trust",
     ])
     assert built.returncode == 0, built.stderr
     record = json.loads((trusted / "test-record.json").read_text(encoding="utf-8"))["predicate"]
     command = record["source"]["verificationInstructions"]["recordVerifyCommand"]
-    assert record["source"]["receipts"][0]["verified"]["trustedKey"] is True
-    assert command.endswith("--external-trust")
+    # The published key is the same key stored in the GROK folder, so --external-trust cannot mark it trusted.
+    assert record["source"]["receipts"][0]["verified"]["trustedKey"] is False
+    assert "--external-trust" not in command
     checked = run_cli([
         "insurance", "verify-record", str(trusted), "--source", str(GROK),
         "--key", str(trusted / "test-record.pub.pem"), "--source-key", str(TRUSTED),
-        "--declaration", str(trusted / "deployment.yaml"), "--external-trust",
+        "--declaration", str(trusted / "deployment.yaml"),
     ])
     assert checked.returncode == 0, checked.stderr
 

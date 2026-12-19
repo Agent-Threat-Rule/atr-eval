@@ -7,28 +7,29 @@ Provisional OA-17: a published amount is shown as published; an estimate or a ra
 from __future__ import annotations
 
 import json
+from importlib.resources import files
 from pathlib import Path
 
 _COLUMNS = ("send data out", "change a record", "run code", "spend money")
 def load_register(path: Path | None = None) -> dict:
-    chosen = path or _default_register()
-    if not chosen.is_file():
-        raise ValueError(f"incident register not found: {chosen}")
-    data = json.loads(chosen.read_text(encoding="utf-8"))
+    if path is not None:
+        if not path.is_file():
+            raise ValueError(f"incident register not found: {path}")
+        data = json.loads(path.read_text(encoding="utf-8"))
+    else:
+        data = _default_register()
     _validate(data)
     return data
 
 
-def _default_register() -> Path:
-    here = Path(__file__).resolve()
-    candidates = [
-        here.parents[2] / "docs" / "insurance" / "c2-incident-register.json",
-        Path("docs/insurance/c2-incident-register.json"),
-    ]
-    for candidate in candidates:
-        if candidate.is_file():
-            return candidate
-    return candidates[0]
+def _default_register() -> dict:
+    packaged = files("atr_eval.insurance").joinpath("c2-incident-register.json")
+    if packaged.is_file():
+        return json.loads(packaged.read_text(encoding="utf-8"))
+    fallback = Path(__file__).resolve().parents[2] / "docs" / "insurance" / "c2-incident-register.json"
+    if fallback.is_file():
+        return json.loads(fallback.read_text(encoding="utf-8"))
+    raise ValueError("incident register not found in the package or in docs/insurance")
 
 
 def _validate(data: dict) -> None:

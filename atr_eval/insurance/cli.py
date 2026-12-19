@@ -7,6 +7,9 @@ import json
 import sys
 from pathlib import Path
 
+import yaml
+from cryptography.exceptions import InvalidSignature
+
 from .c2_page import build_c2_page, load_register
 from .consequences import DEFAULT_TRIALS
 from .exposure import build_exposure
@@ -74,7 +77,7 @@ def add_parser(subparsers: argparse._SubParsersAction) -> None:
 def main(args: argparse.Namespace) -> int:
     try:
         return _dispatch(args)
-    except (SourceError, ValueError, TypeError) as exc:
+    except (SourceError, ValueError, TypeError, KeyError, OSError, yaml.YAMLError) as exc:
         print(f"atr-eval: {exc}", file=sys.stderr)
         return 2
 
@@ -149,7 +152,6 @@ def _load_render_source(path: Path, key: Path | None) -> dict:
             return verify_envelope(payload, key.read_text(encoding="utf-8"))
         except (ValueError, TypeError, OSError) as exc:
             raise SourceError(str(exc) or "signature verification failed") from exc
-        except Exception as exc:
-            # cryptography raises InvalidSignature, which is not a ValueError.
+        except InvalidSignature as exc:
             raise SourceError("signature verification failed") from exc
     return payload

@@ -32,7 +32,7 @@ def _verify(dest):
 
 @pytest.fixture(scope="module")
 def record_dir(tmp_path_factory):
-    return built(GROK, tmp_path_factory.mktemp("base"), scenario="C2")
+    return built(GROK, tmp_path_factory.mktemp("base"), scenario="not_stated")
 
 
 @pytest.mark.parametrize("change", [

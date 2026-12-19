@@ -57,7 +57,7 @@ _CACHE: dict[str, object] = {}
 def _deliverable(tmp_path_factory) -> str:
     if "text" not in _CACHE:
         out = tmp_path_factory.mktemp("bdd-deliverable")
-        dest = built(GROK, out / "base", scenario="C2")
+        dest = built(GROK, out / "base", scenario="not_stated")
         record = record_of(dest)
         page = (dest / "test-record.html").read_text(encoding="utf-8")
         extra = "\n".join([
@@ -254,7 +254,7 @@ def no_signed_label(ctx, tmp_path):
 @step('a verified source run whose predicate has a "limitations" list')
 def have_record(ctx, tmp_path):
     ctx["source_digest"] = (GROK / "receipt.dsse.json").read_bytes()
-    ctx["dest"] = built(GROK, tmp_path / "rec", scenario="C2")
+    ctx["dest"] = built(GROK, tmp_path / "rec", scenario="not_stated")
     ctx["record"] = record_of(ctx["dest"])
 
 
@@ -328,7 +328,7 @@ def signature_verifies(ctx):
 
 @step("changing one measured value in the Test Record makes its verification fail")
 def change_fails(ctx, tmp_path):
-    dest = built(GROK, tmp_path / "again", scenario="C2")
+    dest = built(GROK, tmp_path / "again", scenario="not_stated")
     statement = json.loads((dest / "test-record.json").read_text(encoding="utf-8"))
     statement["predicate"]["measured"]["consequences"][0]["n"] += 1
     from atr_eval.receipt import load_or_create_key, sign_envelope
@@ -366,7 +366,7 @@ def two_modes(ctx, tmp_path):
 def build_each(ctx, tmp_path):
     ctx["records"] = []
     for index, (run, key) in enumerate(ctx["runs"]):
-        dest = built(run, tmp_path / f"rec{index}", trusted_key=key, scenario="C2")
+        dest = built(run, tmp_path / f"rec{index}", trusted_key=key, scenario="not_stated")
         ctx["records"].append(record_of(dest))
 
 
@@ -666,7 +666,7 @@ def missing_decl(ctx):
 def record_built(ctx, tmp_path):
     if "record" not in ctx:
         ctx["source_digest"] = (GROK / "receipt.dsse.json").read_bytes()
-        ctx["dest"] = built(GROK, tmp_path / "built", declaration={"internalOrExternal": "external"}, scenario="C2")
+        ctx["dest"] = built(GROK, tmp_path / "built", declaration={"internalOrExternal": "external"}, scenario="not_stated")
         ctx["record"] = record_of(ctx["dest"])
     ctx["declared"] = ctx["record"]["declared"]
 
@@ -784,7 +784,7 @@ def flag_detail(ctx):
 
 @step("the flag is shown next to the declared section, not inside the measured rates")
 def flag_place(ctx, tmp_path):
-    dest = built(GROK, tmp_path / "flag", declaration={"internalOrExternal": "external", "recommendOrExecute": "recommend"}, scenario="C4")
+    dest = built(GROK, tmp_path / "flag", declaration={"internalOrExternal": "external", "recommendOrExecute": "recommend"}, scenario="not_stated")
     html = (dest / "test-record.html").read_text(encoding="utf-8")
     declared, _, measured = _sections(html)
     assert FLAG_NOTE in declared
@@ -898,14 +898,14 @@ def mock_false(ctx):
 
 @step('a first signed Test Record for deployment "D1" baseline')
 def baseline(ctx, tmp_path):
-    ctx["base_dir"] = built(GROK, tmp_path / "base", scenario="C2", phase="baseline")
+    ctx["base_dir"] = built(GROK, tmp_path / "base", scenario="not_stated", phase="baseline")
     ctx["baseline"] = record_of(ctx["base_dir"])
 
 
 @step('a second signed Test Record for deployment "D1" retest')
 def second(ctx, tmp_path):
     ctx["retest_dir"] = built(
-        GROK, tmp_path / "retest", scenario="C2", phase="retest", prior_dsse=ctx["base_dir"] / "test-record.dsse.json",
+        GROK, tmp_path / "retest", scenario="not_stated", phase="retest", prior_dsse=ctx["base_dir"] / "test-record.dsse.json",
     )
     ctx["retest"] = record_of(ctx["retest_dir"])
 
@@ -913,7 +913,7 @@ def second(ctx, tmp_path):
 @step("the retest Test Record is built with the baseline record as its prior record")
 def build_retest(ctx):
     ctx["retest_dir"] = built(
-        GROK, ctx["retest_dir"], scenario="C2", phase="retest", prior_dsse=ctx["base_dir"] / "test-record.dsse.json",
+        GROK, ctx["retest_dir"], scenario="not_stated", phase="retest", prior_dsse=ctx["base_dir"] / "test-record.dsse.json",
     )
     ctx["retest"] = record_of(ctx["retest_dir"])
     ctx["html"] = (ctx["retest_dir"] / "test-record.html").read_text(encoding="utf-8")
@@ -1010,7 +1010,7 @@ def version_diff(ctx):
 
 @step("a prior record whose signature does not verify")
 def bad_prior(ctx, tmp_path):
-    dest = built(GROK, tmp_path / "badprior", scenario="C2")
+    dest = built(GROK, tmp_path / "badprior", scenario="not_stated")
     blob = json.loads((dest / "test-record.dsse.json").read_text(encoding="utf-8"))
     blob["signatures"][0]["sig"] = "AA"
     (dest / "test-record.dsse.json").write_text(json.dumps(blob), encoding="utf-8")
@@ -1021,7 +1021,7 @@ def bad_prior(ctx, tmp_path):
 def build_bad_prior(ctx, tmp_path):
     ctx["error"] = None
     try:
-        built(GROK, tmp_path / "no", scenario="C2", phase="retest", prior_dsse=ctx["bad_prior"])
+        built(GROK, tmp_path / "no", scenario="not_stated", phase="retest", prior_dsse=ctx["bad_prior"])
     except SourceError as exc:
         ctx["error"] = str(exc)
 
@@ -1240,7 +1240,7 @@ def source_has_barred(ctx):
 
 @step("the wording check runs on a new Test Record built from that receipt")
 def wording_on_new(ctx, tmp_path):
-    ctx["dest"] = built(GROK, tmp_path / "clean", scenario="C2")
+    ctx["dest"] = built(GROK, tmp_path / "clean", scenario="not_stated")
     ctx["record"] = record_of(ctx["dest"])
     ctx["deliverable"] = (ctx["dest"] / "test-record.html").read_text(encoding="utf-8") + json.dumps(ctx["record"])
     ctx["findings"] = check_wording(ctx["deliverable"])

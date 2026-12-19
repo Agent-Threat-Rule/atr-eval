@@ -73,13 +73,16 @@ def load_verified_run(
     pem = key_path.read_text(encoding="utf-8")
     envelope = json.loads(dsse.read_text(encoding="utf-8"))
     statement = verify_envelope(envelope, pem)
-    label = "verified with trusted key" if external_trust else "self-key check"
+    from atr_eval.verify import same_public_key
+    folder_key = run_dir / "signer.pub.pem"
+    external = bool(external_trust) and trusted_key is not None and not same_public_key(Path(trusted_key), folder_key)
+    label = "verified with trusted key" if external else "self-key check"
     loaded = VerifiedRun(
         run_dir=run_dir,
         statement=statement,
         payload_sha256=payload_sha256(envelope),
         key_id=verdict.key,
-        trusted_key=external_trust,
+        trusted_key=external,
         label=label,
         rescore_problems=len(verdict.rescore_problems or []),
     )
