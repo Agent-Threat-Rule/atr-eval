@@ -3,11 +3,15 @@
 from __future__ import annotations
 
 import copy
+from pathlib import Path
 
 import pytest
 
 from atr_eval.insurance import finance
 from atr_eval.insurance.c2_page import load_register
+from atr_eval.insurance.wording import check_wording
+
+FINANCE_DIR = Path(__file__).resolve().parents[2] / "atr_eval" / "insurance" / "industries" / "finance"
 
 EXPECTED_BASE = {  # published in the v4.3 path inventory (基本設定)
     "FIN-1": (80, 59, 21), "FIN-2": (63, 45, 18), "FIN-3": (55, 38, 17), "FIN-4": (30, 18, 12), "FIN-5": (34, 19, 15),
@@ -100,3 +104,17 @@ def test_cross_variant_path_needs_two_variants(data):
         path = next(p for p in c["categories"][0]["paths"] if p["section"] == "cross")
         path["requiredVariants"] = ["V2"]
     assert "needs two or more known variants" in _broken(data, mutate)
+
+
+def test_finance_industry_files_pass_wording_check():
+    for name in ("categories.yaml", "incident-register.json", "paths-v4.3.json"):
+        text = (FINANCE_DIR / name).read_text(encoding="utf-8")
+        assert "認證" not in text, name
+        assert check_wording(text) == [], name
+
+
+def test_r26_and_c06_keep_identity_and_loan_meaning(data):
+    _categories, register, _paths = data
+    by_id = {incident["id"]: incident for incident in register["incidents"]}
+    assert by_id["R-26"]["title"].endswith("繞過身分驗證")
+    assert by_id["C-06"]["consequenceText"] == "change a record（錯誤核駁與錯誤貸款條件）"

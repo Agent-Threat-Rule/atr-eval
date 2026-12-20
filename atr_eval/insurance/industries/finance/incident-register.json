@@ -1933,7 +1933,7 @@
     },
     {
       "id": "R-26",
-      "title": "FinCEN 警示 FIN-2024-Alert004：金融機構申報的 SAR 中，描述疑似深偽媒體的件數增加，主要是用假身分文件繞過身分驗證與認證",
+      "title": "FinCEN 警示 FIN-2024-Alert004：金融機構申報的 SAR 中，描述疑似深偽媒體的件數增加，主要是用假身分文件繞過身分驗證",
       "date": "2024",
       "amountStatus": "沒有公布",
       "amountText": "沒有公布金額或件數（監理警示，非單一事件）",
@@ -3011,7 +3011,7 @@
       "date": "2025（和解 2025-07-10）",
       "amountStatus": "有公布",
       "amountText": "和解金 US$2.5 million（向麻州支付，Suffolk 郡高等法院 assurance of discontinuance）",
-      "consequenceText": "change a record（錯誤核駁與錯誤定價）",
+      "consequenceText": "change a record（錯誤核駁與錯誤貸款條件）",
       "consequences": {
         "send_data_out": "not stated in source",
         "change_a_record": "yes",
