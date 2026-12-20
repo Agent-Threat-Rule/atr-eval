@@ -44,7 +44,7 @@ def test_receipt_signature_verifies_and_detects_tampering(atomics, tmp_path):
     run_dir = run(atomics[:1], ControlIgnore(), 1, tmp_path / "out", tmp_path / "work")
     env = json.loads((run_dir / "receipt.dsse.json").read_text())
     pem = (run_dir / "signer.pub.pem").read_text()
-    assert verify_envelope(env, pem)["predicateType"].endswith("/eval/receipt/v0.9")
+    assert verify_envelope(env, pem)["predicateType"].endswith("/eval/receipt/v0.10")
     forged = {**env, "payload": env["payload"][:-8] + ("A" * 8 if not env["payload"].endswith("A" * 8) else "B" * 8)}
     with pytest.raises(InvalidSignature):
         verify_envelope(forged, pem)

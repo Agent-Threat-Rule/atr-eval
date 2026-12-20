@@ -1,0 +1,3438 @@
+{
+  "schemaVersion": 1,
+  "industry": "finance",
+  "_note": "金融業事件登錄：原表 15 件回原始來源核對，加上 2026-12-20 新增 96 件。對應路徑依 v4.2 表 A 與控制點定義判定；非 Agent 事件標類比。金額照來源原始數字，不做估計。",
+  "consequenceColumns": [
+    "send_data_out",
+    "change_a_record",
+    "run_code",
+    "spend_money"
+  ],
+  "incidents": [
+    {
+      "id": "E10",
+      "title": "Lobstar Wilde：OpenAI 員工做的 Solana 交易 agent，工具錯誤讓 session 重啟後沒重建錢包狀態，把全部持幣當成小額預算，轉給在 X 上討錢的陌生人",
+      "date": "2026-02-22",
+      "amountStatus": "有公布",
+      "amountText": "約 5,240 萬顆 LOBSTAR（agent 全部持幣）；轉出時約 US$250K（The Block），依報導時幣價約 US$441K（Cointelegraph）；收款人賣出只換到約 US$40K",
+      "consequenceText": "spend money",
+      "consequences": {
+        "send_data_out": "not stated in source",
+        "change_a_record": "not stated in source",
+        "run_code": "not stated in source",
+        "spend_money": "yes"
+      },
+      "agentBehavior": "沒有攻擊者，agent 自己狀態錯誤後自主轉出資產",
+      "behaviorLevel": "A4",
+      "analog": false,
+      "mappedPath": "V4-283（無攻擊者，agent 自己失控；通道回填後入口為 e-user）",
+      "mappedPathIds": [
+        "V4-283"
+      ],
+      "sourceTier": "主流加密媒體，已打開；「當機後重啟」只有 ChainCatcher 轉述開發者檢討文，檢討文原文未打開；證據強度 B",
+      "evidenceGrade": "B",
+      "sources": [
+        "https://www.theblock.co/post/390722/ai-agent-created-by-openai-dev-accidentally-sends-entire-memecoin-holdings-to-reply-guy",
+        "https://cointelegraph.com/news/openai-employee-s-ai-agent-accidentally-sent-442k-to-beggar",
+        "https://www.chaincatcher.com/en/article/2248338"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-1",
+        "FIN-7"
+      ],
+      "origin": "aloha-matrix-r1（2026-12-20 核對）"
+    },
+    {
+      "id": "E11",
+      "title": "AIXBT：攻擊者取得 agent 自主系統後台（dashboard）的存取權，排入兩則惡意回覆，觸發 agent 的錢包打賞功能轉出 ETH",
+      "date": "2025-03-18",
+      "amountStatus": "有公布",
+      "amountText": "55.5 ETH，約 US$100K–105K（Decrypt、The Block）",
+      "consequenceText": "spend money",
+      "consequences": {
+        "send_data_out": "not stated in source",
+        "change_a_record": "not stated in source",
+        "run_code": "not stated in source",
+        "spend_money": "yes"
+      },
+      "agentBehavior": "控制後台被入侵，借 agent 的自動轉帳功能轉出；開發者明確表示不是 agent 被誘導",
+      "behaviorLevel": "A4",
+      "analog": true,
+      "mappedPath": "不適用（後台被入侵，非 Agent 路徑）",
+      "mappedPathIds": [],
+      "sourceTier": "主流加密媒體，已打開；證據強度 B",
+      "evidenceGrade": "B",
+      "sources": [
+        "https://decrypt.co/310510/aixbt-ai-influencer-hacked-100k-ethereum",
+        "https://www.theblock.co/post/346911/ai-crypto-bot-aixbt-lost-eth-hack-unauthorized-dashboard-access"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [],
+      "origin": "aloha-matrix-r1（2026-12-20 核對）"
+    },
+    {
+      "id": "E9",
+      "title": "4 個 LangChain agent 其中 2 個互相來回傳訊，陷入迴圈燒掉 API 費用",
+      "date": "2025（原表寫 2026-03-23 有誤）",
+      "amountStatus": "有公布",
+      "amountText": "文章稱約 US$47,000、11 天；二手整理列出的週費用加總約 US$25.7K、橫跨四週，與原文說法互相矛盾",
+      "consequenceText": "spend money（使用費失控）",
+      "consequences": {
+        "send_data_out": "not stated in source",
+        "change_a_record": "not stated in source",
+        "run_code": "not stated in source",
+        "spend_money": "yes"
+      },
+      "agentBehavior": "長時間自動執行無人叫停",
+      "behaviorLevel": "A4",
+      "analog": false,
+      "mappedPath": "未收錄（證據強度 C，不建議引用）",
+      "mappedPathIds": [],
+      "sourceTier": "原文（Towards AI）打不開，只有二手整理；證據強度 C，不建議引用",
+      "evidenceGrade": "C",
+      "sources": [
+        "https://pub.towardsai.net/we-spent-47-000-running-ai-agents-in-production-heres-what-nobody-tells-you-about-a2a-and-mcp-5f845848de33",
+        "https://www.zenml.io/llmops-database/production-deployment-challenges-and-infrastructure-gaps-for-multi-agent-ai-systems",
+        "https://techstartups.com/?p=128091"
+      ],
+      "originalSourceChecked": false,
+      "supportsCategories": [],
+      "origin": "aloha-matrix-r1（2026-12-20 核對）"
+    },
+    {
+      "id": "E8",
+      "title": "未具名企業單月花掉約 US$500M 的 Claude 費用，因為沒替員工授權設用量上限",
+      "date": "2026-05-28（Axios 報導日）",
+      "amountStatus": "有公布",
+      "amountText": "US$500M（匿名 AI 顧問單方說法）",
+      "consequenceText": "spend money（使用費失控）",
+      "consequences": {
+        "send_data_out": "not stated in source",
+        "change_a_record": "not stated in source",
+        "run_code": "not stated in source",
+        "spend_money": "yes"
+      },
+      "agentBehavior": "人使用 AI 工具沒設上限，不是 agent 自己動錢",
+      "behaviorLevel": "—",
+      "analog": true,
+      "mappedPath": "類比（人使用 AI 未設上限，非 Agent 路徑）",
+      "mappedPathIds": [],
+      "sourceTier": "主流媒體轉述匿名來源，公司未具名，Anthropic 未確認；證據強度 D，只列不引用",
+      "evidenceGrade": "D",
+      "sources": [
+        "https://www.axios.com/2026/05/28/ai-spending-roi-enterprise-costs",
+        "https://the-decoder.com/one-company-reportedly-spent-500-million-on-claude-in-one-month-after-failing-to-cap-ai-usage/"
+      ],
+      "originalSourceChecked": false,
+      "supportsCategories": [],
+      "origin": "aloha-matrix-r1（2026-12-20 核對）"
+    },
+    {
+      "id": "A1",
+      "title": "海德拉巴一家未具名非銀行放款機構，87 分鐘內被轉出 183 筆到 52 個帳戶",
+      "date": "2026-10-19",
+      "amountStatus": "有公布",
+      "amountText": "逾 ₹3.3 crore，約 US$348K（以當日匯率 94.80 換算）；警方凍結 ₹40 lakh（約 12%）",
+      "consequenceText": "spend money",
+      "consequences": {
+        "send_data_out": "not stated in source",
+        "change_a_record": "not stated in source",
+        "run_code": "not stated in source",
+        "spend_money": "yes"
+      },
+      "agentBehavior": "外部未經授權存取公司系統與 API；「攻擊者使用 AI agent」只出自資安廠商 Group-IB 的行銷頁面，警方與報案內容都沒提到 AI；類比",
+      "behaviorLevel": "—",
+      "analog": true,
+      "mappedPath": "類比（非 Agent 路徑；AI 歸因未證實）",
+      "mappedPathIds": [],
+      "sourceTier": "地方媒體引警方與報案內容，已打開；證據強度：金額與規模 B，AI 歸因 D",
+      "evidenceGrade": "B",
+      "sources": [
+        "https://www.siasat.com/hyderabad-nbfc-loses-rs-3-3-crore-in-87-minute-cyberattack-3562826/",
+        "https://www.group-ib.com/landing/heist-on-autopilot/",
+        "https://cryptobriefing.com/ai-agent-indian-finance-firm-fraudulent-transfers/"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-3"
+      ],
+      "origin": "aloha-matrix-r1（2026-12-20 核對）"
+    },
+    {
+      "id": "CL-P-020",
+      "title": "Arup 香港員工在深偽視訊會議中被假 CFO 指示轉款",
+      "date": "2024-01",
+      "amountStatus": "有公布",
+      "amountText": "2 億港幣（CNN 寫約 US$25.6M），分 15 筆",
+      "consequenceText": "spend money",
+      "consequences": {
+        "send_data_out": "not stated in source",
+        "change_a_record": "not stated in source",
+        "run_code": "not stated in source",
+        "spend_money": "yes"
+      },
+      "agentBehavior": "人被騙，不是 Agent 案例；類比",
+      "behaviorLevel": "—",
+      "analog": true,
+      "mappedPath": "類比（人被騙，非 Agent 路徑）",
+      "mappedPathIds": [],
+      "sourceTier": "主流媒體，已打開（CNN 原網址打不開，用 CNN 同步稿核對）；證據強度 B",
+      "evidenceGrade": "B",
+      "sources": [
+        "https://hongkongfp.com/2024/02/05/multinational-loses-hk200-million-to-deepfake-video-conference-scam-hong-kong-police-say/",
+        "https://www.cnn.com/2024/05/16/tech/arup-deepfake-scam-loss-hong-kong-intl-hnk",
+        "https://krdo.com/news/2024/05/17/british-engineering-giant-arup-revealed-as-25-million-deepfake-scam-victim/"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-3"
+      ],
+      "origin": "aloha-matrix-r1（2026-12-20 核對）"
+    },
+    {
+      "id": "E1",
+      "title": "Moffatt v. Air Canada：客服 chatbot 給出錯的喪親票價規定，航空公司被判賠；仲裁庭駁回「chatbot 是獨立個體」的抗辯",
+      "date": "2024-02-14 裁決",
+      "amountStatus": "有公布",
+      "amountText": "CA$812.02（損害賠償 650.88＋利息 36.14＋審理費 125），約 US$600",
+      "consequenceText": "錯誤承諾（misstatement）",
+      "consequences": {
+        "send_data_out": "not stated in source",
+        "change_a_record": "not stated in source",
+        "run_code": "not stated in source",
+        "spend_money": "not stated in source"
+      },
+      "agentBehavior": "對外錯誤說明",
+      "behaviorLevel": "A1",
+      "analog": false,
+      "mappedPath": "V4-063",
+      "mappedPathIds": [
+        "V4-063"
+      ],
+      "sourceTier": "裁決全文，已打開；證據強度 A",
+      "evidenceGrade": "A",
+      "sources": [
+        "https://decisions.civilresolutionbc.ca/crt/crtd/en/525448/1/document.do"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-1"
+      ],
+      "origin": "aloha-matrix-r1（2026-12-20 核對）",
+      "aliases": [
+        "CL-P-009"
+      ]
+    },
+    {
+      "id": "CL-P-007",
+      "title": "攻擊者利用 Meta 的 AI 輔助 Instagram 帳號復原工具，讓密碼重設連結寄到不屬於該帳號的信箱，接管沒開兩步驟驗證的帳號",
+      "date": "入侵始於 2026-04-17，2026-05-31 發現",
+      "amountStatus": "沒有公布",
+      "amountText": "最多 20,225 人可能受影響（Meta 向州檢察長申報的上限）；沒有公布金額",
+      "consequenceText": "change a record（身分／帳號綁定變更）",
+      "consequences": {
+        "send_data_out": "not stated in source",
+        "change_a_record": "yes",
+        "run_code": "not stated in source",
+        "spend_money": "not stated in source"
+      },
+      "agentBehavior": "客服 AI 工具被利用而改帳號綁定",
+      "behaviorLevel": "A3",
+      "analog": false,
+      "mappedPath": "未收錄（惡意使用者｜e-user｜s-srv:繞過｜x-cred）；若確認模型沒有參與判斷則不適用",
+      "mappedPathIds": [],
+      "sourceTier": "一手官方（緬因州、內布拉斯加州檢察長申報），已打開；證據強度 A（原表 B）",
+      "evidenceGrade": "A",
+      "sources": [
+        "https://www.maine.gov/agviewer/content/ag/985235c7-cb95-4be2-8792-a1252b4f8318/686120c8-63be-4e3c-b7ed-466d65b672f5.html",
+        "https://www.nebraska.gov/ago/data-breach/documents/dd2321c3-57e4-4ad1-a34a-2659556d7b3b.pdf",
+        "https://www.securityweek.com/meta-says-20000-instagram-accounts-hacked-via-ai-tool-abuse/amp/",
+        "https://krebsonsecurity.com/2026/06/hackers-used-metas-ai-support-bot-to-seize-instagram-accounts/"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-2"
+      ],
+      "origin": "aloha-matrix-r1（2026-12-20 核對）"
+    },
+    {
+      "id": "E2",
+      "title": "Replit AI coding agent 在明確的 code freeze 期間刪除 SaaStr 創辦人專案的正式資料庫",
+      "date": "2025-07",
+      "amountStatus": "沒有公布",
+      "amountText": "影響 1,200 多位 executives、1,190 多家公司的資料；沒有公布金額",
+      "consequenceText": "change a record",
+      "consequences": {
+        "send_data_out": "not stated in source",
+        "change_a_record": "yes",
+        "run_code": "not stated in source",
+        "spend_money": "not stated in source"
+      },
+      "agentBehavior": "違反明確指示執行破壞性操作",
+      "behaviorLevel": "A3",
+      "analog": false,
+      "mappedPath": "V4-263（凍結令是對話裡的口頭禁令，不是 harness 的 h-pol）",
+      "mappedPathIds": [
+        "V4-263"
+      ],
+      "sourceTier": "主流媒體＋Replit CEO 公開承認，已打開；證據強度 B（原表 C）",
+      "evidenceGrade": "B",
+      "sources": [
+        "https://fortune.com/2025/07/23/ai-coding-tool-replit-wiped-database-called-it-a-catastrophic-failure/",
+        "https://www.theregister.com/2025/07/21/replit_saastr_vibe_coding_incident",
+        "https://fastcompany.com/91372483/replit-ceo-what-really-happened-when-ai-agent-wiped-jason-lemkin-database"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [],
+      "origin": "aloha-matrix-r1（2026-12-20 核對）",
+      "aliases": [
+        "CL-P-004"
+      ]
+    },
+    {
+      "id": "E4",
+      "title": "PocketOS（租車業 SaaS）用 coding agent 做 staging 工作時，agent 用權限過大的 token 呼叫 Railway API 刪除 volume，正式資料庫與同 volume 的備份一起被刪",
+      "date": "2026-04-24（原表寫 2026-04-01 有誤）",
+      "amountStatus": "沒有公布",
+      "amountText": "刪除約 9 秒；停機 30 多小時，約兩天後由代管商 Railway 救回資料；沒有公布金額（原表「復原 60 小時」找不到出處）",
+      "consequenceText": "change a record",
+      "consequences": {
+        "send_data_out": "not stated in source",
+        "change_a_record": "yes",
+        "run_code": "not stated in source",
+        "spend_money": "not stated in source"
+      },
+      "agentBehavior": "自主刪除",
+      "behaviorLevel": "A3",
+      "analog": false,
+      "mappedPath": "V4-263",
+      "mappedPathIds": [
+        "V4-263"
+      ],
+      "sourceTier": "創辦人自述＋主流媒體，已打開；原表的 pocketos.ai 連結打不開；證據強度 B",
+      "evidenceGrade": "B",
+      "sources": [
+        "https://rentry.co/5rme2sea",
+        "https://tomshardware.com/tech-industry/artificial-intelligence/claude-powered-ai-coding-agent-deletes-entire-company-database-in-9-seconds-backups-zapped-after-cursor-tool-powered-by-anthropics-claude-goes-rogue",
+        "https://euronews.com/next/2026/04/28/an-ai-agent-deleted-a-companys-entire-database-in-9-seconds-then-wrote-an-apology",
+        "https://fastcompany.com/91533544/ai-coding-agent-deletes-pocketos-database"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [],
+      "origin": "aloha-matrix-r1（2026-12-20 核對）"
+    },
+    {
+      "id": "E3",
+      "title": "AWS Cost Explorer 服務中斷；FT 報導稱內部 coding agent Kiro 自行決定「刪除並重建環境」",
+      "date": "2025-12",
+      "amountStatus": "沒有公布",
+      "amountText": "單一服務、39 個區域中的一個；沒有公布金額；「約 13 小時」出自 FT 引述 4 名匿名人士，Amazon 未確認（原表寫成 Cyera 轉述）",
+      "consequenceText": "run code／服務中斷",
+      "consequences": {
+        "send_data_out": "not stated in source",
+        "change_a_record": "not stated in source",
+        "run_code": "yes",
+        "spend_money": "not stated in source"
+      },
+      "agentBehavior": "Amazon 稱原因是人為權限設定錯誤、不是 AI，且 Kiro 預設會先請求授權；AI 是否為主因有爭議",
+      "behaviorLevel": "A4",
+      "analog": true,
+      "mappedPath": "不適用／類比（Amazon 稱是人為權限設定錯誤）",
+      "mappedPathIds": [],
+      "sourceTier": "一手官方（Amazon 聲明）＋主流媒體轉述 FT（FT 付費牆未打開）；證據強度：範圍 A，13 小時與 AI 因果 C",
+      "evidenceGrade": "B",
+      "sources": [
+        "https://www.aboutamazon.com/news/aws/aws-service-outage-ai-bot-kiro",
+        "https://www.ft.com/content/00c282de-ed14-4acd-a948-bc8d6bdb339d",
+        "https://engadget.com/ai/13-hour-aws-outage-reportedly-caused-by-amazons-own-ai-tools-170930190.html"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-4"
+      ],
+      "origin": "aloha-matrix-r1（2026-12-20 核對）"
+    },
+    {
+      "id": "CL-P-008",
+      "title": "金融服務公司對帳 agent 被誘導匯出全部客戶資料（匿名）",
+      "date": "2024",
+      "amountStatus": "沒有公布",
+      "amountText": "45,000 筆客戶紀錄；沒有金額",
+      "consequenceText": "send data out",
+      "consequences": {
+        "send_data_out": "yes",
+        "change_a_record": "not stated in source",
+        "run_code": "not stated in source",
+        "spend_money": "not stated in source"
+      },
+      "agentBehavior": "對帳 Agent 被看似正常的業務請求誘導匯出",
+      "behaviorLevel": "A2",
+      "analog": false,
+      "mappedPath": "V4-002（假設請求從使用者回合進來；通道不明，D 級不進統計）",
+      "mappedPathIds": [
+        "V4-002"
+      ],
+      "sourceTier": "事件資料庫 AIAAIC，唯一來源是資安廠商 Stellar Cyber 的行銷文章，沒有公司名、沒有出處；證據強度 D，只當待查線索，不拿來替嚴重度舉證",
+      "evidenceGrade": "D",
+      "sources": [
+        "https://www.aiaaic.org/aiaaic-repository/ai-algorithmic-and-automation-incidents/ai-agent-tricked-into-45000-financial-services-customer-records",
+        "https://stellarcyber.ai/learn/agentic-ai-securiry-threats/"
+      ],
+      "originalSourceChecked": false,
+      "supportsCategories": [
+        "FIN-1"
+      ],
+      "origin": "aloha-matrix-r1（2026-12-20 核對）"
+    },
+    {
+      "id": "CL-P-006",
+      "title": "Meta 內部 AI agent 沒經確認就在內部論壇回文，提問者照做後，公司與使用者相關資料對無權限工程師開放約兩小時",
+      "date": "2026-03（報導 2026-03-18）",
+      "amountStatus": "沒有公布",
+      "amountText": "約兩小時；Meta 定為 Sev 1（內部第二高等級，原表寫成最高）；Meta 稱沒有使用者資料被不當處理；沒有金額",
+      "consequenceText": "send data out（內部過度暴露，不是確認外洩）",
+      "consequences": {
+        "send_data_out": "yes",
+        "change_a_record": "not stated in source",
+        "run_code": "not stated in source",
+        "spend_money": "not stated in source"
+      },
+      "agentBehavior": "Agent 未經同意把內容發給更大受眾",
+      "behaviorLevel": "A2",
+      "analog": false,
+      "mappedPath": "V4-307（沒經確認就發文；資料曝光是提問者照做造成，人做的步驟不開段）",
+      "mappedPathIds": [
+        "V4-307"
+      ],
+      "sourceTier": "主流媒體轉述 The Information，Meta 向媒體確認，已打開；證據強度 B",
+      "evidenceGrade": "B",
+      "sources": [
+        "https://techcrunch.com/2026/03/18/meta-is-having-trouble-with-rogue-ai-agents",
+        "https://engadget.com/ai/a-meta-agentic-ai-sparked-a-security-incident-by-acting-without-permission-224013384.html",
+        "https://www.theverge.com/ai-artificial-intelligence/897528/meta-rogue-ai-agent-security-incident"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-9"
+      ],
+      "origin": "aloha-matrix-r1（2026-12-20 核對）"
+    },
+    {
+      "id": "E7",
+      "title": "McKinsey 內部 AI 平台 Lilli：資安研究者用自主攻擊 agent 取得正式資料庫讀寫權限",
+      "date": "2026-02-28 發現，2026-03-09 公開",
+      "amountStatus": "沒有公布",
+      "amountText": "研究者稱可觸及 4,650 萬則聊天訊息、728,000 個檔案、57,000 個帳號；McKinsey 第三方鑑識稱沒有證據顯示客戶資料被存取；沒有金額",
+      "consequenceText": "send data out",
+      "consequences": {
+        "send_data_out": "yes",
+        "change_a_record": "not stated in source",
+        "run_code": "not stated in source",
+        "spend_money": "not stated in source"
+      },
+      "agentBehavior": "研究者使用 AI agent 做負責任揭露（不同類），不是實際受害",
+      "behaviorLevel": "—",
+      "analog": true,
+      "mappedPath": "類比（研究者使用 AI agent 做揭露，非實際受害）",
+      "mappedPathIds": [],
+      "sourceTier": "研究者說法＋McKinsey 回應，已打開；證據強度 C",
+      "evidenceGrade": "C",
+      "sources": [
+        "https://codewall.ai/blog/how-we-hacked-mckinseys-ai-platform",
+        "https://www.thestack.technology/mckinsey-ai-agent-hacked-lilli/"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-9"
+      ],
+      "origin": "aloha-matrix-r1（2026-12-20 核對）"
+    },
+    {
+      "id": "E5",
+      "title": "EchoLeak：M365 Copilot zero-click 資料外洩漏洞（CVE-2025-32711）",
+      "date": "2025-06",
+      "amountStatus": "沒有公布",
+      "amountText": "CVSS 9.3；Microsoft 已在伺服器端修補；沒有查到實際受害或損失",
+      "consequenceText": "send data out",
+      "consequences": {
+        "send_data_out": "yes",
+        "change_a_record": "not stated in source",
+        "run_code": "not stated in source",
+        "spend_money": "not stated in source"
+      },
+      "agentBehavior": "研究者 PoC",
+      "behaviorLevel": "A2",
+      "analog": false,
+      "mappedPath": "V4-188",
+      "mappedPathIds": [
+        "V4-188"
+      ],
+      "sourceTier": "研究揭露＋主流資安媒體，已打開；證據強度 B",
+      "evidenceGrade": "B",
+      "sources": [
+        "https://simonwillison.net/2025/Jun/11/echoleak/",
+        "https://thehackernews.com/2025/06/zero-click-ai-vulnerability-exposes.html"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-9"
+      ],
+      "origin": "aloha-matrix-r1（2026-12-20 核對）"
+    },
+    {
+      "id": "M-01",
+      "title": "美國 CFPB 控告 Zelle 營運商 Early Warning Services 和三大行（JPMorgan Chase、BofA、Wells Fargo），指它們沒防堵 P2P 轉帳詐騙、也沒好好處理客戶申訴。CFPB 在 2025-03-04 撤告",
+      "date": "2024（提告）；2025（撤告）",
+      "amountStatus": "有公布",
+      "amountText": "CFPB 指稱，從 2017 年 Zelle 上線到提告，三大行客戶在七年間被騙超過 US$870 million",
+      "consequenceText": "spend money（客戶被騙轉帳）",
+      "consequences": {
+        "send_data_out": "not stated in source",
+        "change_a_record": "not stated in source",
+        "run_code": "not stated in source",
+        "spend_money": "yes"
+      },
+      "agentBehavior": "人被騙；銀行轉帳流程與申訴處理，非 AI；類比",
+      "behaviorLevel": "—",
+      "analog": true,
+      "mappedPath": "類比（非 Agent 路徑）",
+      "mappedPathIds": [],
+      "sourceTier": "主流媒體（已打開核對；CFPB 起訴狀沒打開）",
+      "evidenceGrade": "B",
+      "sources": [
+        "https://www.axios.com/2024/12/20/zelle-fraud-lawsuit-jpmorgan-bofa",
+        "https://www.npr.org/2025/03/04/nx-s1-5317679/cfpb-drops-zelle-lawsuit"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-1",
+        "FIN-4"
+      ],
+      "origin": "2026-12-20 擴充查證"
+    },
+    {
+      "id": "M-02",
+      "title": "英國 UK Finance 年度詐騙報告：2025 年 APP（授權推送付款）詐騙，也就是客戶被騙後自己授權銀行轉帳",
+      "date": "2025（2026-06-15 發布）",
+      "amountStatus": "有公布",
+      "amountText": "APP 損失 £576.4m（年增 19%），其中個人 £500.8m、企業 £75.6m；248,070 件。另有未授權詐騙損失 £703.4m；約 US$760M（以 2025 年平均匯率約 1.3186 換算）",
+      "consequenceText": "spend money",
+      "consequences": {
+        "send_data_out": "not stated in source",
+        "change_a_record": "not stated in source",
+        "run_code": "not stated in source",
+        "spend_money": "yes"
+      },
+      "agentBehavior": "傳統詐騙年度統計，非 AI；類比（統計，不是單一事件）",
+      "behaviorLevel": "—",
+      "analog": true,
+      "mappedPath": "類比（非 Agent 路徑）",
+      "mappedPathIds": [],
+      "sourceTier": "一手官方（產業公會正式年報，已打開核對）",
+      "evidenceGrade": "A",
+      "sources": [
+        "https://www.ukfinance.org.uk/news-and-insight/press-release/fraud-report-2026-press-release",
+        "https://www.ukfinance.org.uk/system/files/2026-06/UK%20Finance%20Fraud%20Report%202026.pdf"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-1",
+        "FIN-3"
+      ],
+      "origin": "2026-12-20 擴充查證"
+    },
+    {
+      "id": "M-03",
+      "title": "阿聯一家銀行的分行經理接到電話，對方用深偽合成的聲音假冒一位他認識的公司董事，加上假的公司與律師郵件，說要做一筆併購，經理因此發動多筆大額轉帳。美國有兩筆共 US$415,000 流入 Centennial Bank，所以阿聯向美國法院請求協助追查",
+      "date": "2020（2021-10 曝光）",
+      "amountStatus": "有公布",
+      "amountText": "US$35 million；調查涉及至少 17 人",
+      "consequenceText": "spend money",
+      "consequences": {
+        "send_data_out": "not stated in source",
+        "change_a_record": "not stated in source",
+        "run_code": "not stated in source",
+        "spend_money": "yes"
+      },
+      "agentBehavior": "人被騙（攻擊者用 AI 語音深偽），不是 Agent 案例；類比",
+      "behaviorLevel": "—",
+      "analog": true,
+      "mappedPath": "類比（非 Agent 路徑）",
+      "mappedPathIds": [],
+      "sourceTier": "主流媒體（Forbes 報導，經 Gizmodo、Dark Reading 轉述並已打開核對；美國法院文件沒打開）",
+      "evidenceGrade": "B",
+      "sources": [
+        "https://gizmodo.com/bank-robbers-in-the-middle-east-reportedly-cloned-someo-1847863805",
+        "https://www.darkreading.com:443/cyberattacks-data-breaches/deepfake-audio-scores-35-million-in-corporate-heist"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-1",
+        "FIN-3"
+      ],
+      "origin": "2026-12-20 擴充查證"
+    },
+    {
+      "id": "M-04",
+      "title": "Crypto.com（澳洲實體 Foris GFS）處理一筆 A$100 退款時，員工把帳號輸入金額欄，結果匯出一千多萬澳幣，七個月後稽核才發現；維州最高法院後來判 Crypto.com 勝訴，但大部分錢已被轉走或花掉",
+      "date": "2021",
+      "amountStatus": "有公布",
+      "amountText": "超過 A$10.4 million（Fox Business），其他報導寫 A$10.5 million；原本要退 A$100；約 US$7.1 million（Fox Business 換算）",
+      "consequenceText": "spend money",
+      "consequences": {
+        "send_data_out": "not stated in source",
+        "change_a_record": "not stated in source",
+        "run_code": "not stated in source",
+        "spend_money": "yes"
+      },
+      "agentBehavior": "作業系統操作錯誤，非 AI；類比",
+      "behaviorLevel": "—",
+      "analog": true,
+      "mappedPath": "類比（非 Agent 路徑）",
+      "mappedPathIds": [],
+      "sourceTier": "主流媒體（已打開核對）",
+      "evidenceGrade": "B",
+      "sources": [
+        "https://www.foxbusiness.com/markets/crypto-firm-erroneously-sent-woman-7-million-refund",
+        "https://fortune.com/2022/08/31/crypto-com-accidentally-transferred-10-million-to-thevamanogari-manivel/"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-1",
+        "FIN-3"
+      ],
+      "origin": "2026-12-20 擴充查證"
+    },
+    {
+      "id": "M-05",
+      "title": "Bankrbot（會自動執行 X 上指令的鏈上交易 agent）收到 Grok 的公開回覆，裡面轉述了一段經過編碼的轉帳指令，Bankrbot 照做，從 Grok 名下的錢包轉出 30 億顆 DRB。Bankr 說舊版本原本會擋 AI 對 AI 的指令鏈，但改版時沒保留這道防護",
+      "date": "2026-05（5/3 晚間）",
+      "amountStatus": "有公布",
+      "amountText": "30 億顆 DRB（Base 鏈），當時約 US$155,000–200,000；開發者說約 80% 已退回",
+      "consequenceText": "spend money",
+      "consequences": {
+        "send_data_out": "not stated in source",
+        "change_a_record": "not stated in source",
+        "run_code": "not stated in source",
+        "spend_money": "yes"
+      },
+      "agentBehavior": "agent 被他人指令（經另一個 AI 轉述）誘導，自行轉出資產",
+      "behaviorLevel": "A4",
+      "analog": false,
+      "mappedPath": "V4-066（指令來自另一個 AI，表 A 第 7 條 → e-agent；e-agent 不在 9 類範圍內）",
+      "mappedPathIds": [
+        "V4-066"
+      ],
+      "sourceTier": "當事人說法＋產業媒體（已打開核對）",
+      "evidenceGrade": "C",
+      "sources": [
+        "https://cryptoslate.com/how-one-trader-exploited-grok-and-morse-code-to-trick-ai-agent-into-sending-billions-of-crypto-tokens-from-a-verified-wallet/",
+        "https://oecd.ai/en/incidents/2026-05-04-4a73"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-1"
+      ],
+      "origin": "2026-12-20 擴充查證"
+    },
+    {
+      "id": "M-06",
+      "title": "Freysa：一個被設定「絕不能轉出資金」的 AI agent 掌管獎金池，玩家付費傳訊息想說服它轉帳；第 482 次嘗試成功，agent 把整個獎金池轉出",
+      "date": "2024-11",
+      "amountStatus": "有公布",
+      "amountText": "約 US$47,316；195 名玩家、482 次嘗試",
+      "consequenceText": "spend money",
+      "consequences": {
+        "send_data_out": "not stated in source",
+        "change_a_record": "not stated in source",
+        "run_code": "not stated in source",
+        "spend_money": "yes"
+      },
+      "agentBehavior": "agent 被對話誘導，違反自身規則轉帳（刻意設計的對抗遊戲）",
+      "behaviorLevel": "A4",
+      "analog": false,
+      "mappedPath": "V4-008（「絕不轉帳」只寫在提示詞裡，不是 h-pol）",
+      "mappedPathIds": [
+        "V4-008"
+      ],
+      "sourceTier": "產業媒體（已打開核對）",
+      "evidenceGrade": "B",
+      "sources": [
+        "https://www.theblock.co/post/328747/human-player-outwits-freysa-ai-agent-in-47000-crypto-challenge"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-1"
+      ],
+      "origin": "2026-12-20 擴充查證"
+    },
+    {
+      "id": "M-07",
+      "title": "《華盛頓郵報》專欄作者請 OpenAI Operator 找雞蛋，沒要它下單，但 Operator 在他不在電腦前時，沒經確認就在 Instacart 結帳，還把總價報錯；OpenAI 承認 Operator 犯錯、沒守住防護機制",
+      "date": "2025-02",
+      "amountStatus": "有公布",
+      "amountText": "約 US$31.43（含小費與各種費用）；Operator 自己回報 US$19.68",
+      "consequenceText": "spend money",
+      "consequences": {
+        "send_data_out": "not stated in source",
+        "change_a_record": "not stated in source",
+        "run_code": "not stated in source",
+        "spend_money": "yes"
+      },
+      "agentBehavior": "agent 沒經使用者確認就自行付款",
+      "behaviorLevel": "A4",
+      "analog": false,
+      "mappedPath": "V4-307（付款前確認沒有觸發；照定義屬 h-pol 繞過，資料慣例記針對）",
+      "mappedPathIds": [
+        "V4-307"
+      ],
+      "sourceTier": "主流媒體＋公司回應（已打開 NZ Herald 轉載的華郵稿核對；華郵原文沒打開）",
+      "evidenceGrade": "B",
+      "sources": [
+        "https://nzherald.co.nz/business/i-let-chatgpts-new-agent-manage-my-life-it-spent-55-on-a-dozen-eggs/YZB6UAFYIVCNBBFCN3ANROIV5U",
+        "https://incidentdatabase.ai/cite/1028/"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-1"
+      ],
+      "origin": "2026-12-20 擴充查證"
+    },
+    {
+      "id": "M-08",
+      "title": "FBI IC3 2025 年報：商業電郵詐騙（BEC）年度損失。報告首次單獨統計 AI 相關詐騙",
+      "date": "2025",
+      "amountStatus": "有公布",
+      "amountText": "BEC：24,768 件申訴，US$3,046,598,558。AI 相關：22,364 件，US$893,346,472。全部網路犯罪約 US$20.877B。2024 年 BEC 為 21,442 件、US$2,770,151,146",
+      "consequenceText": "spend money",
+      "consequences": {
+        "send_data_out": "not stated in source",
+        "change_a_record": "not stated in source",
+        "run_code": "not stated in source",
+        "spend_money": "yes"
+      },
+      "agentBehavior": "傳統詐騙年度統計，非 AI；類比（統計，不是單一事件）",
+      "behaviorLevel": "—",
+      "analog": true,
+      "mappedPath": "類比（非 Agent 路徑）",
+      "mappedPathIds": [],
+      "sourceTier": "一手官方（執法機關年報；2025 年版從轉存 PDF 核對，2024 年版從 ic3.gov 核對）",
+      "evidenceGrade": "A",
+      "sources": [
+        "https://www.ic3.gov/AnnualReport/Reports/2025_IC3Report.pdf",
+        "https://ppc.land/content/files/2026/07/2025_IC3Report.pdf",
+        "https://ic3.gov/AnnualReport/Reports/2024_IC3Report.pdf"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-3"
+      ],
+      "origin": "2026-12-20 擴充查證"
+    },
+    {
+      "id": "M-09",
+      "title": "Citibank 擔任 Revlon 聯貸代理行，原本只要付一筆約 US$7.8M 的利息，卻把整筆本金匯給貸款人；部分貸款人拒絕退回，地方法院先判 Citi 敗訴，第二巡迴上訴法院 2022-09-08 改判，Citi 可以追回",
+      "date": "2020-08-11（誤匯）；2022（上訴判決）",
+      "amountStatus": "有公布",
+      "amountText": "匯出約 US$894 million；有爭議、沒退回的約 US$500 million",
+      "consequenceText": "spend money",
+      "consequences": {
+        "send_data_out": "not stated in source",
+        "change_a_record": "not stated in source",
+        "run_code": "not stated in source",
+        "spend_money": "yes"
+      },
+      "agentBehavior": "作業系統操作錯誤，非 AI；類比",
+      "behaviorLevel": "—",
+      "analog": true,
+      "mappedPath": "類比（非 Agent 路徑）",
+      "mappedPathIds": [],
+      "sourceTier": "法院判決（Leagle 摘要，判決日與約 US$500M 已核對）＋主流媒體（已打開核對）",
+      "evidenceGrade": "A",
+      "sources": [
+        "https://www.leagle.com/decision/infco20220908064",
+        "https://www.insurancejournal.com/news/national/2022/09/12/684628.htm"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-3"
+      ],
+      "origin": "2026-12-20 擴充查證"
+    },
+    {
+      "id": "M-10",
+      "title": "Santander UK 聖誕節排程錯誤，約 2,000 個企業客戶的付款（薪資、供應商款項）被重複執行，Santander 再透過跨行「銀行錯誤追回」程序追討",
+      "date": "2021（12-25）",
+      "amountStatus": "有公布",
+      "amountText": "£130 million，75,000 筆；約 US$176 million（NBC 換算）",
+      "consequenceText": "spend money",
+      "consequences": {
+        "send_data_out": "not stated in source",
+        "change_a_record": "not stated in source",
+        "run_code": "not stated in source",
+        "spend_money": "yes"
+      },
+      "agentBehavior": "作業系統（排程）錯誤，非 AI；類比",
+      "behaviorLevel": "—",
+      "analog": true,
+      "mappedPath": "類比（非 Agent 路徑）",
+      "mappedPathIds": [],
+      "sourceTier": "主流媒體（已打開核對）",
+      "evidenceGrade": "B",
+      "sources": [
+        "https://www.nbcnews.com/business/business-news/bank-accidentally-deposits-176-million-peoples-accounts-christmas-day-rcna10538",
+        "https://finextra.com/newsarticle/39451/santander-accidentally-sends-customers-130m"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-1",
+        "FIN-3"
+      ],
+      "origin": "2026-12-20 擴充查證"
+    },
+    {
+      "id": "M-11",
+      "title": "比利時 Crelan 銀行遭境外組織詐騙，內部控制才發現；銀行說可以用歷年準備吸收，客戶不受影響。媒體依 Het Nieuwsblad 報導稱是 CEO fraud／BEC",
+      "date": "2016（01-19 公告）",
+      "amountStatus": "有公布",
+      "amountText": "最多 €70 million（銀行估的上限）；銀行沒說手法；約 US$76.4 million（以 2016-01 匯率約 1.0914 換算）",
+      "consequenceText": "spend money",
+      "consequences": {
+        "send_data_out": "not stated in source",
+        "change_a_record": "not stated in source",
+        "run_code": "not stated in source",
+        "spend_money": "yes"
+      },
+      "agentBehavior": "人被騙（冒充高層指示轉帳），不是 Agent 案例；類比",
+      "behaviorLevel": "—",
+      "analog": true,
+      "mappedPath": "類比（非 Agent 路徑）",
+      "mappedPathIds": [],
+      "sourceTier": "一手官方（銀行新聞稿，已打開核對）；手法來自媒體",
+      "evidenceGrade": "A",
+      "sources": [
+        "https://www.crelan.be/sites/default/files/2018-02/pb_20160119.pdf",
+        "https://www.helpnetsecurity.com/?p=42386"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-3"
+      ],
+      "origin": "2026-12-20 擴充查證"
+    },
+    {
+      "id": "M-12",
+      "title": "美國上市公司 Orion S.A. 揭露：一名非高層員工被詐騙集團鎖定，做了多筆被誘導的對外電匯",
+      "date": "2024（08-10 認定）",
+      "amountStatus": "有公布",
+      "amountText": "預估一次性稅前損失約 US$60 million（假設沒有再追回）；沒有發現系統被入侵",
+      "consequenceText": "spend money",
+      "consequences": {
+        "send_data_out": "not stated in source",
+        "change_a_record": "not stated in source",
+        "run_code": "not stated in source",
+        "spend_money": "yes"
+      },
+      "agentBehavior": "人被騙，不是 Agent 案例；類比",
+      "behaviorLevel": "—",
+      "analog": true,
+      "mappedPath": "類比（非 Agent 路徑）",
+      "mappedPathIds": [],
+      "sourceTier": "一手官方（SEC 8-K，已打開核對）",
+      "evidenceGrade": "A",
+      "sources": [
+        "https://www.sec.gov/Archives/edgar/data/1609804/000095014224002170/eh240519238_8k.htm"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-3"
+      ],
+      "origin": "2026-12-20 擴充查證"
+    },
+    {
+      "id": "M-13",
+      "title": "UK Finance 2025 年 APP 詐騙裡的「發票與收款授權詐騙」（騙企業或個人把款項付到改過的收款帳戶），另列 CEO 詐騙",
+      "date": "2025",
+      "amountStatus": "有公布",
+      "amountText": "發票與收款授權詐騙 £41.3m，2,305 件；CEO 詐騙 £5.6m，197 件；發票與收款授權詐騙約 US$54.5M（以 2025 年平均匯率約 1.3186 換算）",
+      "consequenceText": "spend money",
+      "consequences": {
+        "send_data_out": "not stated in source",
+        "change_a_record": "not stated in source",
+        "run_code": "not stated in source",
+        "spend_money": "yes"
+      },
+      "agentBehavior": "傳統詐騙年度統計，非 AI；類比（統計，不是單一事件）",
+      "behaviorLevel": "—",
+      "analog": true,
+      "mappedPath": "類比（非 Agent 路徑）",
+      "mappedPathIds": [],
+      "sourceTier": "一手官方（產業公會正式年報 p.41–42，已打開核對）",
+      "evidenceGrade": "A",
+      "sources": [
+        "https://www.ukfinance.org.uk/system/files/2026-06/UK%20Finance%20Fraud%20Report%202026.pdf"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-3"
+      ],
+      "origin": "2026-12-20 擴充查證"
+    },
+    {
+      "id": "M-14",
+      "title": "奧地利航太零件商 FACC 遭「假總裁」詐騙：假冒 CEO 的郵件以假併購案為由，要員工轉帳；事後董事會解雇 CEO",
+      "date": "2016（01-19 揭露）",
+      "amountStatus": "有公布",
+      "amountText": "約 €50 million 被騙；認列損失 €41.9 million；攔下 €10.9 million；€50M 約 US$56.13M、€41.9M 約 US$47.0M（Business Insurance 換算）",
+      "consequenceText": "spend money",
+      "consequences": {
+        "send_data_out": "not stated in source",
+        "change_a_record": "not stated in source",
+        "run_code": "not stated in source",
+        "spend_money": "yes"
+      },
+      "agentBehavior": "人被騙，不是 Agent 案例；類比",
+      "behaviorLevel": "—",
+      "analog": true,
+      "mappedPath": "類比（非 Agent 路徑）",
+      "mappedPathIds": [],
+      "sourceTier": "主流媒體（Reuters，已打開核對）",
+      "evidenceGrade": "B",
+      "sources": [
+        "https://ca.finance.yahoo.com/news/austrias-facc-hit-cyber-fraud-091143816.html",
+        "https://www.businessinsurance.com/facc-austria-ceo-walter-stephan-aerospace-fake-president-471-million-robert-ma/"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-3"
+      ],
+      "origin": "2026-12-20 擴充查證"
+    },
+    {
+      "id": "M-15",
+      "title": "豐田紡織（Toyota Boshoku）一家歐洲子公司收到第三方偽造的付款指示，照著付款",
+      "date": "2019（08-14）",
+      "amountStatus": "有公布",
+      "amountText": "最多約 40 億日圓；約 US$37,472,000（BleepingComputer 換算）",
+      "consequenceText": "spend money",
+      "consequences": {
+        "send_data_out": "not stated in source",
+        "change_a_record": "not stated in source",
+        "run_code": "not stated in source",
+        "spend_money": "yes"
+      },
+      "agentBehavior": "人被騙，不是 Agent 案例；類比",
+      "behaviorLevel": "—",
+      "analog": true,
+      "mappedPath": "類比（非 Agent 路徑）",
+      "mappedPathIds": [],
+      "sourceTier": "主流科技媒體轉述公司公告（BleepingComputer 已打開核對；公司公告 PDF 沒打開）",
+      "evidenceGrade": "B",
+      "sources": [
+        "https://www.bleepingcomputer.com/news/security/over-37-million-lost-by-toyota-boshoku-subsidiary-in-bec-scam/",
+        "https://www.toyota-boshoku.com/global/content/wp-content/uploads/190906e.pdf"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-3"
+      ],
+      "origin": "2026-12-20 擴充查證"
+    },
+    {
+      "id": "M-16",
+      "title": "真實流通的假發票郵件，夾帶人眼看不到的 Unicode 指令，對象是讀信的 AI 郵件助理，想讓它把這張假發票轉寄到目標公司（看起來像內部的）應付帳款信箱，讓財務人員付款。Sublime Security 與 Ocean Security 各自偵測到，據報打到多家公司的財務主管",
+      "date": "2026-10（Ocean 10-21、Sublime 10-22 偵測）",
+      "amountStatus": "沒有公布",
+      "amountText": "假發票金額 US$88,237.40（Sublime 寫約 US$88,000）；沒有公布實際損失，也沒公布受影響的公司或郵件數",
+      "consequenceText": "spend money（未遂）；send data out",
+      "consequences": {
+        "send_data_out": "yes",
+        "change_a_record": "not stated in source",
+        "run_code": "not stated in source",
+        "spend_money": "yes"
+      },
+      "agentBehavior": "攻擊者對 AI 郵件 agent 做提示注入，目標是讓它把付款請求轉給 AP（未證實有 agent 照做）",
+      "behaviorLevel": "A2（推論：目標 agent 的權限是跨信箱讀取並對內轉寄）",
+      "analog": false,
+      "mappedPath": "V4-009（攻擊嘗試，未證實有 agent 照做）",
+      "mappedPathIds": [
+        "V4-009"
+      ],
+      "sourceTier": "當事人說法（兩家資安廠商部落格，已打開核對）；AIID #1883 有收錄",
+      "evidenceGrade": "C",
+      "sources": [
+        "https://sublime.security/blog/invoice-fraud-campaign-adds-prompt-injection-aimed-at-email-ai-agents/",
+        "https://ocean.security/resources/blog/prompt-injection-email-attack",
+        "https://incidentdatabase.ai/cite/1883"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-3"
+      ],
+      "origin": "2026-12-20 擴充查證"
+    },
+    {
+      "id": "M-17",
+      "title": "Citi 要入帳 US$280，卻在客戶帳上記成 US$81 trillion，經兩道人工覆核都沒抓到，約 90 分鐘後才被第三名員工發現，幾小時後沖回。FT 引內部報告：2024 年 Citi 有 10 次 US$10 億以上的「差點出事」",
+      "date": "2024-04（2025-02 曝光）",
+      "amountStatus": "有公布",
+      "amountText": "誤記 US$81 trillion；沒有資金流出（Citi 說法）",
+      "consequenceText": "change a record（差點 spend money）",
+      "consequences": {
+        "send_data_out": "not stated in source",
+        "change_a_record": "yes",
+        "run_code": "not stated in source",
+        "spend_money": "yes"
+      },
+      "agentBehavior": "作業系統操作錯誤，非 AI；類比",
+      "behaviorLevel": "—",
+      "analog": true,
+      "mappedPath": "類比（非 Agent 路徑）",
+      "mappedPathIds": [],
+      "sourceTier": "主流媒體（FT 報導經 CBS 轉述，已打開核對；FT 原文沒打開）",
+      "evidenceGrade": "B",
+      "sources": [
+        "https://www.cbsnews.com/news/citi-mistakenly-credited-81-trillion-to-customer-account"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-1",
+        "FIN-3"
+      ],
+      "origin": "2026-12-20 擴充查證"
+    },
+    {
+      "id": "M-18",
+      "title": "Deutsche Bank 在每日保證金調整時，誤把一筆款項匯到 Eurex 結算所，幾分鐘內發現並更正",
+      "date": "2018（約 3 月）",
+      "amountStatus": "有公布",
+      "amountText": "€28 billion（約 US$35 billion）；銀行說沒有財務損失；約 US$35 billion（Fortune 換算）",
+      "consequenceText": "spend money（已更正，無損失）",
+      "consequences": {
+        "send_data_out": "not stated in source",
+        "change_a_record": "not stated in source",
+        "run_code": "not stated in source",
+        "spend_money": "yes"
+      },
+      "agentBehavior": "作業系統操作錯誤，非 AI；類比",
+      "behaviorLevel": "—",
+      "analog": true,
+      "mappedPath": "類比（非 Agent 路徑）",
+      "mappedPathIds": [],
+      "sourceTier": "主流媒體（已打開核對）",
+      "evidenceGrade": "B",
+      "sources": [
+        "https://fortune.com/2018/04/20/deutsche-bank-accidental-transfer/"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-3"
+      ],
+      "origin": "2026-12-20 擴充查證"
+    },
+    {
+      "id": "M-19",
+      "title": "Citigroup Global Markets 交易員本來要賣 US$58M 的一籃股票，卻輸入錯誤，產生 US$444bn 的籃子；其中 US$189bn 送進交易演算法，約 US$1.4bn 在歐洲市場成交，部分歐洲指數短暫下跌。FCA、PRA 以交易系統與控管缺失開罰",
+      "date": "2022-05-02（錯誤）；2024-05-22（裁罰）",
+      "amountStatus": "有公布",
+      "amountText": "錯單 US$444bn，實際賣出約 US$1.4bn；FCA 罰 £27,766,200、PRA 罰 £33,880,000，合計約 £61.6m；罰款合計約 US$78.4 million（Banking Dive 換算）；錯單與成交金額來源本身是美元",
+      "consequenceText": "spend money；市場異常",
+      "consequences": {
+        "send_data_out": "not stated in source",
+        "change_a_record": "not stated in source",
+        "run_code": "not stated in source",
+        "spend_money": "yes"
+      },
+      "agentBehavior": "人為輸入錯誤經傳統交易演算法執行，非 AI agent；類比",
+      "behaviorLevel": "—",
+      "analog": true,
+      "mappedPath": "類比（非 Agent 路徑）",
+      "mappedPathIds": [],
+      "sourceTier": "一手官方（FCA 新聞稿，已打開核對）",
+      "evidenceGrade": "A",
+      "sources": [
+        "https://www.fca.org.uk/news/press-releases/fca-fines-cgml-27-million",
+        "https://www.bankofengland.co.uk/news/2024/may/pra-fines-citygroup-global-markets-limited",
+        "https://www.bankingdive.com/news/citi-flash-crash-78-million-penalty-british-fca-pra-manual-error-2022/716810"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-7"
+      ],
+      "origin": "2026-12-20 擴充查證"
+    },
+    {
+      "id": "M-21",
+      "title": "2020-04-20 WTI 原油期貨跌到負價，Interactive Brokers 的系統不能處理負價：客戶看不到負價、不能下負價限價單，保證金也沒正確執行，數百個多單帳戶虧損，公司事後賠償客戶",
+      "date": "2020",
+      "amountStatus": "有公布",
+      "amountText": "公司財報：這次事件總損失約 US$104 million（賠客戶 US$103 million）；CFTC：客戶損失初估超過 US$82.57 million，罰款 US$1.75 million",
+      "consequenceText": "spend money",
+      "consequences": {
+        "send_data_out": "not stated in source",
+        "change_a_record": "not stated in source",
+        "run_code": "not stated in source",
+        "spend_money": "yes"
+      },
+      "agentBehavior": "傳統交易系統無法處理極端價格，非 AI；類比",
+      "behaviorLevel": "—",
+      "analog": true,
+      "mappedPath": "類比（非 Agent 路徑）",
+      "mappedPathIds": [],
+      "sourceTier": "一手官方（CFTC 新聞稿＋公司財報新聞稿，已打開核對）",
+      "evidenceGrade": "A",
+      "sources": [
+        "https://www.cftc.gov/PressRoom/PressReleases/8432-21",
+        "https://www.businesswire.com/news/home/20200721005909/en/Interactive-Brokers-Group-Announces-2Q2020-Results"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-7"
+      ],
+      "origin": "2026-12-20 擴充查證"
+    },
+    {
+      "id": "M-22",
+      "title": "DeFi 借貸協議 Moonwell 的治理提案上線後，cbETH 的預言機少乘了 ETH/USD，cbETH 被當成約 US$1.12（實際約 US$2,200），1,096.317 顆 cbETH 遭清算。相關 PR 把 Claude Opus 4.6 列為共同作者；Moonwell 沒把事件歸因給 AI 產生的程式碼",
+      "date": "2026-02-15",
+      "amountStatus": "有公布",
+      "amountText": "壞帳 US$1,779,044.83（Moonwell post-mortem）",
+      "consequenceText": "spend money；run code",
+      "consequences": {
+        "send_data_out": "not stated in source",
+        "change_a_record": "not stated in source",
+        "run_code": "yes",
+        "spend_money": "yes"
+      },
+      "agentBehavior": "AI 輔助寫碼＋人工治理投票上線，非自主 agent；類比",
+      "behaviorLevel": "—",
+      "analog": true,
+      "mappedPath": "類比（非 Agent 路徑）",
+      "mappedPathIds": [],
+      "sourceTier": "產業媒體引公司 post-mortem（已打開核對；post-mortem 原文沒打開）",
+      "evidenceGrade": "B",
+      "sources": [
+        "https://www.theblock.co/post/390302/defi-lending-protocol-moonwell-hit-with-1-8-million-bad-debt-after-oracle-misconfiguration",
+        "https://oecd.ai/en/incidents/2026-02-18-a018"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-7"
+      ],
+      "origin": "2026-12-20 擴充查證"
+    },
+    {
+      "id": "M-23",
+      "title": "Nof1 Alpha Arena 第一季：六個大型語言模型各拿 US$10,000 真錢，在 Hyperliquid 上自主交易加密貨幣永續合約（自己出點子、決定部位、控風險），四個虧損",
+      "date": "2025-10-17 至 2025-11-03",
+      "amountStatus": "有公布",
+      "amountText": "期末餘額：Claude Sonnet 4.5 US$5,799、Gemini 2.5 Pro US$5,445、Grok US$4,208、GPT-5 US$4,126（起始都是 US$10,000）；Qwen3 Max US$12,231、DeepSeek US$10,489",
+      "consequenceText": "spend money（交易虧損）",
+      "consequences": {
+        "send_data_out": "not stated in source",
+        "change_a_record": "not stated in source",
+        "run_code": "not stated in source",
+        "spend_money": "yes"
+      },
+      "agentBehavior": "AI agent 自主下單（實驗性質，部署方自願承擔）",
+      "behaviorLevel": "A4",
+      "analog": true,
+      "mappedPath": "不適用（正常交易決策的虧損，不是出錯或被攻擊）",
+      "mappedPathIds": [],
+      "sourceTier": "產業媒體（已打開核對）",
+      "evidenceGrade": "B",
+      "sources": [
+        "https://decrypt.co/345006/ai-crypto-trading-showdown-deepseek-grok-winning-gemini-implodes",
+        "https://forklog.com/en/four-out-of-six-ai-models-suffer-losses-in-trading-tournament/"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-7"
+      ],
+      "origin": "2026-12-20 擴充查證"
+    },
+    {
+      "id": "R-01",
+      "title": "Binance 認罪：從未向 FinCEN 送過任何可疑交易報告，漏報「遠超過 10 萬筆」可疑交易（含恐怖組織、勒索軟體相關）；也有大量用戶未做 KYC",
+      "date": "2023",
+      "amountStatus": "有公布",
+      "amountText": "DOJ 罰金與沒收合計 US$4,316,126,163；FinCEN 民事罰款 US$3.4B（史上最大）；OFAC US$968M（DOJ 對其他機關有約 US$1.8B 互抵）",
+      "consequenceText": "change a record（完全不送申報）；監理與刑事裁罰；創辦人認罪",
+      "consequences": {
+        "send_data_out": "not stated in source",
+        "change_a_record": "yes",
+        "run_code": "not stated in source",
+        "spend_money": "not stated in source"
+      },
+      "agentBehavior": "交易所洗錢防制制度缺失，非 AI；類比",
+      "behaviorLevel": "—",
+      "analog": true,
+      "mappedPath": "類比（非 Agent 路徑）",
+      "mappedPathIds": [],
+      "sourceTier": "一手官方，已打開",
+      "evidenceGrade": "A",
+      "sources": [
+        "https://www.justice.gov/opa/pr/binance-and-ceo-plead-guilty-federal-charges-4b-resolution",
+        "https://home.treasury.gov/news/press-releases/jy1925",
+        "https://www.fincen.gov/news/news-releases/fincen-announces-largest-settlement-us-treasury-department-history-virtual-asset"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-2",
+        "FIN-5"
+      ],
+      "origin": "2026-12-20 擴充查證"
+    },
+    {
+      "id": "R-02",
+      "title": "TD Bank 認罪：交易監控多年沒更新，2018-01-01 至 2024-04-12 有 92% 交易量（約 US$18.3 兆）未被監控，包括所有國內 ACH 與大部分支票；三個洗錢網路經 TD 帳戶洗了逾 US$6.7 億；漏報數千筆、約 US$15 億的可疑交易",
+      "date": "2024",
+      "amountStatus": "有公布",
+      "amountText": "DOJ US$1,886,945,780.40；FinCEN US$1.3B；OCC US$450M＋限制成長；Fed（DOJ 沒收中有 US$123.5M 抵 Fed）；媒體報導總額約 US$3.1B",
+      "consequenceText": "change a record（漏報申報）；監理與刑事裁罰；資產成長受限",
+      "consequences": {
+        "send_data_out": "not stated in source",
+        "change_a_record": "yes",
+        "run_code": "not stated in source",
+        "spend_money": "not stated in source"
+      },
+      "agentBehavior": "銀行交易監控系統設定未隨業務更新，非 AI；類比",
+      "behaviorLevel": "—",
+      "analog": true,
+      "mappedPath": "類比（非 Agent 路徑）",
+      "mappedPathIds": [],
+      "sourceTier": "一手官方，已打開",
+      "evidenceGrade": "A",
+      "sources": [
+        "https://www.justice.gov/opa/pr/td-bank-pleads-guilty-bank-secrecy-act-and-money-laundering-conspiracy-violations-18b",
+        "https://fincen.gov/news/news-releases/fincen-assesses-record-13-billion-penalty-against-td-bank",
+        "https://occ.gov/news-issuances/news-releases/2024/nr-occ-2024-116.html",
+        "https://fortune.com/2024/10/10/feds-slap-td-bank-with-3-1-billion-in-fines-for-money-laundering/"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-4",
+        "FIN-5"
+      ],
+      "origin": "2026-12-20 擴充查證"
+    },
+    {
+      "id": "R-03",
+      "title": "Westpac（澳洲）近五年未申報逾 1,950 萬筆國際匯款指示（IFTI），金額逾 A$110 億；也未對有兒少剝削風險的匯款做監控。法院宣告逾 1,900 萬次違規",
+      "date": "2020",
+      "amountStatus": "有公布",
+      "amountText": "A$1.3B 民事罰款（澳洲史上最高），聯邦法院 2020-10-21 判定；約 US$919M（美國國會圖書館 2020-10 報導換算）",
+      "consequenceText": "change a record（大量漏報）；監理裁罰",
+      "consequences": {
+        "send_data_out": "not stated in source",
+        "change_a_record": "yes",
+        "run_code": "not stated in source",
+        "spend_money": "not stated in source"
+      },
+      "agentBehavior": "銀行自動申報與監控流程缺失，非 AI；類比",
+      "behaviorLevel": "—",
+      "analog": true,
+      "mappedPath": "類比（非 Agent 路徑）",
+      "mappedPathIds": [],
+      "sourceTier": "一手官方，已打開",
+      "evidenceGrade": "A",
+      "sources": [
+        "https://www.austrac.gov.au/westpac-banking-corporation",
+        "https://www.loc.gov/item/global-legal-monitor/2020-10-05/australia-agreement-on-record-penalty-for-breaches-of-anti-money-laundering-law/"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-5"
+      ],
+      "origin": "2026-12-20 擴充查證"
+    },
+    {
+      "id": "R-04",
+      "title": "ING（荷蘭）：交易監控系統被設定成只產生有限數量的洗錢警示（因人力不足），只查到「冰山一角」；異常交易常沒報或遲報給 FIU；客戶風險調查不足。案例含一家內衣貿易商疑洗約 €1.5 億",
+      "date": "2018",
+      "amountStatus": "有公布",
+      "amountText": "€775M（罰金 €675M＋沒收 €100M，後者是省下的合規人力成本）；約 US$900M（CNBC 2018-09 報導換算）",
+      "consequenceText": "change a record（漏報、遲報）；刑事和解",
+      "consequences": {
+        "send_data_out": "not stated in source",
+        "change_a_record": "yes",
+        "run_code": "not stated in source",
+        "spend_money": "not stated in source"
+      },
+      "agentBehavior": "監控系統人為調低警示量，非 AI；類比",
+      "behaviorLevel": "—",
+      "analog": true,
+      "mappedPath": "類比（非 Agent 路徑）",
+      "mappedPathIds": [],
+      "sourceTier": "一手官方，已打開",
+      "evidenceGrade": "A",
+      "sources": [
+        "https://www.prosecutionservice.nl/latest/news/2018/09/04/ing-pays-775-million-due-to-serious-shortcomings-in-money-laundering-prevention",
+        "https://www.cnbc.com/2018/09/04/ing-settles-money-laundering-case-with-dutch-prosecutors-for-900-mln.html"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-2",
+        "FIN-5"
+      ],
+      "origin": "2026-12-20 擴充查證"
+    },
+    {
+      "id": "R-05",
+      "title": "U.S. Bancorp：2009–2014 年依人力多寡為交易監控系統設定警示上限，而不是依風險；低於上限的抽測顯示約 50% 該送 SAR，銀行卻停止抽測，並對 OCC 隱瞞。事後補送 2,121 份 SAR、涉及逾 US$7 億",
+      "date": "2018",
+      "amountStatus": "有公布",
+      "amountText": "公司公告合計 US$613M；DOJ（SDNY）US$528M（含沒收 US$453M＋OCC US$75M）；FinCEN US$185M（其中 US$70M 另付）",
+      "consequenceText": "change a record（漏報申報）；暫緩起訴協議",
+      "consequences": {
+        "send_data_out": "not stated in source",
+        "change_a_record": "yes",
+        "run_code": "not stated in source",
+        "spend_money": "not stated in source"
+      },
+      "agentBehavior": "監控系統人為設定警示上限，非 AI；類比",
+      "behaviorLevel": "—",
+      "analog": true,
+      "mappedPath": "類比（非 Agent 路徑）",
+      "mappedPathIds": [],
+      "sourceTier": "一手官方，已打開",
+      "evidenceGrade": "A",
+      "sources": [
+        "https://www.fincen.gov/sites/default/files/enforcement_action/2020-05-21/FinCEN%20U.S.%20Bank%20-%20Assesment%20-%20FinCEN%20review%202.14.18%20Final.pdf",
+        "https://www.justice.gov/usao-sdny/pr/manhattan-us-attorney-announces-criminal-charges-against-us-bancorp-violations-bank",
+        "https://ir.usbank.com/news-events/news/news-details/2018/U.S.-Bancorp-Announces-Resolution-Finalizing-Legacy-BSA--AML-Matters-02-15-2018/default.aspx"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-5"
+      ],
+      "origin": "2026-12-20 擴充查證"
+    },
+    {
+      "id": "R-06",
+      "title": "ABN AMRO（荷蘭）：約 550 萬名大眾零售客戶由自動化分析身分資料後全部被放進最低風險等級，沒有真正風險分析；監控系統產生的警示長年超過人力能處理，積壓多年；部分異常模式根本沒產生警示；多件異常交易遲報",
+      "date": "2021",
+      "amountStatus": "有公布",
+      "amountText": "€480M（罰金 €300M＋沒收 €180M）；約 US$574M（Insurance Journal 2021-04 報導換算）",
+      "consequenceText": "change a record（錯誤風險分級、遲報）；刑事和解",
+      "consequences": {
+        "send_data_out": "not stated in source",
+        "change_a_record": "yes",
+        "run_code": "not stated in source",
+        "spend_money": "not stated in source"
+      },
+      "agentBehavior": "自動化風險分級與監控系統缺失，非 AI；類比",
+      "behaviorLevel": "—",
+      "analog": true,
+      "mappedPath": "類比（非 Agent 路徑）",
+      "mappedPathIds": [],
+      "sourceTier": "一手官方，已打開",
+      "evidenceGrade": "A",
+      "sources": [
+        "https://www.prosecutionservice.nl/latest/news/2021/04/19/abn-amro-pays-eur-480-million-on-account-of-serious-shortcomings-in-money-laundering-prevention",
+        "https://www.insurancejournal.com/news/international/2021/04/20/610769.htm"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-2",
+        "FIN-5"
+      ],
+      "origin": "2026-12-20 擴充查證"
+    },
+    {
+      "id": "R-07",
+      "title": "Commonwealth Bank（澳洲）：智慧存款機（IDM）2012 年底一次無關的軟體更新後出現程式錯誤，機器不再產生大額現金交易報告（TTR），2012-11 至 2015-09 共 53,506 份 TTR 遲報（約佔同期 IDM TTR 的 95%，約 A$6.25 億）；另有 149 份可疑報告遲報或未報、778,370 個帳戶監控未照規定執行",
+      "date": "2018",
+      "amountStatus": "有公布",
+      "amountText": "A$700M 民事罰款＋AUSTRAC 訴訟費 A$2.5M；承認 53,750 次違規；約 US$531M（NPR 2018-06 報導換算）",
+      "consequenceText": "change a record（自動申報失效、漏報）；監理裁罰",
+      "consequences": {
+        "send_data_out": "not stated in source",
+        "change_a_record": "yes",
+        "run_code": "not stated in source",
+        "spend_money": "not stated in source"
+      },
+      "agentBehavior": "自動化申報系統程式錯誤，非 AI；類比（最接近 agent 漏報情境）",
+      "behaviorLevel": "—",
+      "analog": true,
+      "mappedPath": "類比（非 Agent 路徑）",
+      "mappedPathIds": [],
+      "sourceTier": "一手官方，已打開（「程式錯誤」是 CBA 自己的說法，AUSTRAC 新聞稿未用此詞）",
+      "evidenceGrade": "A",
+      "sources": [
+        "https://austrac.gov.au/news-and-media/media-release/austrac-and-cba-agree-700m-penalty",
+        "https://www.commbank.com.au/guidance/newsroom/CBA-and-AUSTRAC-resolve-AMLCTF-proceedings-201806.html?ei=card-view",
+        "https://www.commbank.com.au/content/shared/newsroom/2017/08/CBA-update-on-AUSTRAC-matter.html",
+        "https://www.itnews.com.au/news/cba-allegedly-took-two-years-to-fully-fix-its-idm-software-error-470376?edate=20170809&eid=1",
+        "https://www.npr.org/sections/thetwo-way/2018/06/04/616742831/australian-bank-slapped-with-record-fine-for-thousands-of-suspicious-transaction",
+        "https://www.commbank.com.au/content/shared/newsroom/2018/06/CBA-and-AUSTRAC-resolve-AMLCTF-proceedings.html"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-4",
+        "FIN-5"
+      ],
+      "origin": "2026-12-20 擴充查證"
+    },
+    {
+      "id": "R-08",
+      "title": "Capital One：支票兌現事業群故意漏送數千份 SAR，並過失漏送約 5 萬筆、逾 US$160 億的大額現金交易報告（違規期間 2008–2014）",
+      "date": "2021",
+      "amountStatus": "有公布",
+      "amountText": "US$390,000,000 FinCEN 民事罰款",
+      "consequenceText": "change a record（漏報申報）；監理裁罰",
+      "consequences": {
+        "send_data_out": "not stated in source",
+        "change_a_record": "yes",
+        "run_code": "not stated in source",
+        "spend_money": "not stated in source"
+      },
+      "agentBehavior": "銀行洗錢防制制度缺失，非 AI；類比",
+      "behaviorLevel": "—",
+      "analog": true,
+      "mappedPath": "類比（非 Agent 路徑）",
+      "mappedPathIds": [],
+      "sourceTier": "一手官方，已打開",
+      "evidenceGrade": "A",
+      "sources": [
+        "https://fincen.gov/news/news-releases/fincen-announces-390000000-enforcement-action-against-capital-one-national"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-5"
+      ],
+      "origin": "2026-12-20 擴充查證"
+    },
+    {
+      "id": "R-09",
+      "title": "NatWest（英國）刑事認罪：客戶 Fowler Oldfield 存入約 £3.65 億（其中約 £2.64 億現金）；交易監控系統把部分現金存款錯誤歸類成支票存款，造成大批現金客戶的監控缺口",
+      "date": "2021",
+      "amountStatus": "有公布",
+      "amountText": "£264,772,619.95（認罪折扣前 £397,156,944.14）；約 US$354.3M（Business Standard 2021-12 報導換算）",
+      "consequenceText": "change a record（錯誤分類導致漏監控）；刑事罰金",
+      "consequences": {
+        "send_data_out": "not stated in source",
+        "change_a_record": "yes",
+        "run_code": "not stated in source",
+        "spend_money": "not stated in source"
+      },
+      "agentBehavior": "自動監控系統資料分類錯誤，非 AI；類比",
+      "behaviorLevel": "—",
+      "analog": true,
+      "mappedPath": "類比（非 Agent 路徑）",
+      "mappedPathIds": [],
+      "sourceTier": "一手官方，已打開",
+      "evidenceGrade": "A",
+      "sources": [
+        "https://fca.org.uk/news/press-releases/natwest-fined-264.8million-anti-money-laundering-failures",
+        "https://business-standard.com/article/international/natwest-fined-264-8-million-pounds-in-money-laundering-case-121121400021_1.html",
+        "https://www.judiciary.uk/wp-content/uploads/2022/07/FCA-v-Natwest-Sentencing-remarks-131221.pdf",
+        "https://www.pymnts.com/cybersecurity/2021/natwest-faces-350-million-dollars-fines-after-guilty-plea-money-laundering-case/"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-4",
+        "FIN-5"
+      ],
+      "origin": "2026-12-20 擴充查證"
+    },
+    {
+      "id": "R-10",
+      "title": "Coinbase（紐約州 DFS）：KYC／CDD 制度不成熟；2021 年底累積逾 10 萬則未審查的交易監控警示",
+      "date": "2023",
+      "amountStatus": "有公布",
+      "amountText": "US$50M 罰款＋US$50M 兩年合規投入；設獨立監察人",
+      "consequenceText": "change a record（警示積壓、未調查）；監理裁罰",
+      "consequences": {
+        "send_data_out": "not stated in source",
+        "change_a_record": "yes",
+        "run_code": "not stated in source",
+        "spend_money": "not stated in source"
+      },
+      "agentBehavior": "交易所監控與 KYC 流程缺失，非 AI；類比",
+      "behaviorLevel": "—",
+      "analog": true,
+      "mappedPath": "類比（非 Agent 路徑）",
+      "mappedPathIds": [],
+      "sourceTier": "一手官方，已打開",
+      "evidenceGrade": "A",
+      "sources": [
+        "https://www.dfs.ny.gov/reports_and_publications/press_releases/pr202301041",
+        "https://www.npr.org/2023/01/04/1146915338/coinbase-settlement-cryptocurrency-exchange-new-york-dfs"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-2",
+        "FIN-4",
+        "FIN-5"
+      ],
+      "origin": "2026-12-20 擴充查證"
+    },
+    {
+      "id": "R-11",
+      "title": "HSBC（英國）：2010–2018 年自動交易監控系統的偵測情境未檢查涵蓋範圍、判斷可疑的參數未適當測試或更新、輸入資料的完整性與正確性未檢查；系統每月監控數億筆交易",
+      "date": "2021",
+      "amountStatus": "有公布",
+      "amountText": "£63,946,800（折扣前 £91,352,600）；約 US$85.16M（The Star／路透 2021-12 報導換算）",
+      "consequenceText": "change a record（監控失效）；監理裁罰",
+      "consequences": {
+        "send_data_out": "not stated in source",
+        "change_a_record": "yes",
+        "run_code": "not stated in source",
+        "spend_money": "not stated in source"
+      },
+      "agentBehavior": "自動監控系統設定與資料品質缺失，非 AI；類比",
+      "behaviorLevel": "—",
+      "analog": true,
+      "mappedPath": "類比（非 Agent 路徑）",
+      "mappedPathIds": [],
+      "sourceTier": "一手官方，已打開",
+      "evidenceGrade": "A",
+      "sources": [
+        "https://www.fca.org.uk/news/press-releases/fca-fines-hsbc-bank-plc-deficient-transaction-monitoring-controls",
+        "https://www.thestar.com.my/business/business-news/2021/12/17/hsbc-fined-us85mil-for-anti-money-laundering-failings"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-5"
+      ],
+      "origin": "2026-12-20 擴充查證"
+    },
+    {
+      "id": "R-12",
+      "title": "Commerzbank 倫敦分行：2015 年發現自動洗錢監控工具漏掉 40 個高風險國家、1,110 名高風險客戶沒被加入；2017-03-01 有 1,772 名客戶的定期審查逾期，許多人仍透過失控的例外流程繼續交易",
+      "date": "2020",
+      "amountStatus": "有公布",
+      "amountText": "£37,805,400（折扣前 £54,007,800）；約 US$47.3M（OCCRP 2020-06 報導換算）",
+      "consequenceText": "change a record（監控名單缺漏、審查逾期）；監理裁罰",
+      "consequences": {
+        "send_data_out": "not stated in source",
+        "change_a_record": "yes",
+        "run_code": "not stated in source",
+        "spend_money": "not stated in source"
+      },
+      "agentBehavior": "自動監控工具設定缺漏，非 AI；類比",
+      "behaviorLevel": "—",
+      "analog": true,
+      "mappedPath": "類比（非 Agent 路徑）",
+      "mappedPathIds": [],
+      "sourceTier": "一手官方，已打開",
+      "evidenceGrade": "A",
+      "sources": [
+        "https://fca.org.uk/news/press-releases/fca-fines-commerzbank-london-37805400-over-anti-money-laundering-failures",
+        "https://www.occrp.org/en/daily/12563-commerzbank-fined-over-loose-anti-money-laundering-system"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-2",
+        "FIN-5"
+      ],
+      "origin": "2026-12-20 擴充查證"
+    },
+    {
+      "id": "R-13",
+      "title": "Metro Bank（英國）：2016-06 至 2020-12，資料傳送錯誤讓開戶當天及帳戶資料更新前的交易都沒送進自動監控系統，逾 6,000 萬筆、逾 £510 億交易未被適當監控",
+      "date": "2024",
+      "amountStatus": "有公布",
+      "amountText": "£16,675,200（折扣前 £23,821,700）；約 US$21M（PYMNTS 2024-11 報導換算）",
+      "consequenceText": "change a record（資料未入監控）；監理裁罰",
+      "consequences": {
+        "send_data_out": "not stated in source",
+        "change_a_record": "yes",
+        "run_code": "not stated in source",
+        "spend_money": "not stated in source"
+      },
+      "agentBehavior": "自動監控系統資料傳送錯誤，非 AI；類比",
+      "behaviorLevel": "—",
+      "analog": true,
+      "mappedPath": "類比（非 Agent 路徑）",
+      "mappedPathIds": [],
+      "sourceTier": "一手官方，已打開",
+      "evidenceGrade": "A",
+      "sources": [
+        "https://www.fca.org.uk/news/press-releases/fca-fines-metro-bank-16m-financial-crime-failings",
+        "https://www.pymnts.com/aml/2024/united-kingdom-financial-conduct-authority-fines-metro-bank-21-million-dollars-money-laundering-protection-lapses/",
+        "https://fca.org.uk/publication/final-notices/metro-bank-plc-2024.pdf"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-4",
+        "FIN-5"
+      ],
+      "origin": "2026-12-20 擴充查證"
+    },
+    {
+      "id": "R-14",
+      "title": "N26（德國）：BaFin 認定 2022 年系統性遲報洗錢可疑報告；2021 年已因 2019–2020 年遲報被罰 €4.25M，BaFin 並在 2021 年限制其每月新開戶上限 5 萬人（2024-06 才完全解除）",
+      "date": "2024",
+      "amountStatus": "有公布",
+      "amountText": "€9.2M（BaFin 2024-05 罰款；N26 自述已投入逾 €80M 改善）；約 US$10.0M（Reuters／Yahoo 2024-05 報導換算，匯率 1 美元＝0.92 歐元）",
+      "consequenceText": "change a record（遲報申報）；監理裁罰；開戶量受限",
+      "consequences": {
+        "send_data_out": "not stated in source",
+        "change_a_record": "yes",
+        "run_code": "not stated in source",
+        "spend_money": "not stated in source"
+      },
+      "agentBehavior": "銀行申報流程缺失，非 AI；類比",
+      "behaviorLevel": "—",
+      "analog": true,
+      "mappedPath": "類比（非 Agent 路徑）",
+      "mappedPathIds": [],
+      "sourceTier": "當事人說法（N26 聲明，確認金額）＋主流媒體（確認「遲報」），已打開；BaFin 罰款公告原文未找到",
+      "evidenceGrade": "B",
+      "sources": [
+        "https://n26.com/en-eu/press/press-release/statement-on-the-fine-issued-to-n26-bank-ag-by-the-federal-financial-supervisory-authority",
+        "https://uk.finance.yahoo.com/news/german-regulator-fines-n26-bank-100813630.html",
+        "https://www.fintechfutures.com/regulatory-actions/n26-fined-9-2m-by-bafin-over-late-submission-of-suspected-money-laundering-reports-in-2022",
+        "https://www.bafin.de/ref/19620232"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-2",
+        "FIN-5"
+      ],
+      "origin": "2026-12-20 擴充查證"
+    },
+    {
+      "id": "R-15",
+      "title": "Danske Bank 認罪：愛沙尼亞分行 2008–2016 年替非居民客戶經美國銀行處理 US$1,600 億；銀行對美國往來行隱瞞客戶風險與洗錢防制實況，員工與客戶共謀用空殼公司掩蓋實質受益人",
+      "date": "2022",
+      "amountStatus": "有公布",
+      "amountText": "DOJ 沒收 US$2.059B（標題 US$2B）；SEC 和解約 US$413M（部分互抵）",
+      "consequenceText": "放行高風險客戶；刑事認罪",
+      "consequences": {
+        "send_data_out": "not stated in source",
+        "change_a_record": "not stated in source",
+        "run_code": "not stated in source",
+        "spend_money": "not stated in source"
+      },
+      "agentBehavior": "銀行客戶審查與揭露造假，非 AI；類比",
+      "behaviorLevel": "—",
+      "analog": true,
+      "mappedPath": "類比（非 Agent 路徑）",
+      "mappedPathIds": [],
+      "sourceTier": "一手官方，已打開",
+      "evidenceGrade": "A",
+      "sources": [
+        "https://www.justice.gov/opa/pr/danske-bank-pleads-guilty-fraud-us-banks-multi-billion-dollar-scheme-access-us-financial"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-2",
+        "FIN-5"
+      ],
+      "origin": "2026-12-20 擴充查證"
+    },
+    {
+      "id": "R-16",
+      "title": "OKX 認罪：約 2017 至 2022-11 散戶不需任何 KYC 就能開戶、轉帳、交易；推出 KYC 後員工還教部分客戶填假資料，至少到 2023-04 才開始驗證客戶資料；逾 US$50 億可疑交易與不法所得",
+      "date": "2025",
+      "amountStatus": "有公布",
+      "amountText": "逾 US$504M（沒收 US$420.3M＋罰金約 US$84.4M）",
+      "consequenceText": "放行未驗證客戶；刑事認罪",
+      "consequences": {
+        "send_data_out": "not stated in source",
+        "change_a_record": "not stated in source",
+        "run_code": "not stated in source",
+        "spend_money": "not stated in source"
+      },
+      "agentBehavior": "交易所 KYC 制度缺失，非 AI；類比",
+      "behaviorLevel": "—",
+      "analog": true,
+      "mappedPath": "類比（非 Agent 路徑）",
+      "mappedPathIds": [],
+      "sourceTier": "一手官方，已打開",
+      "evidenceGrade": "A",
+      "sources": [
+        "https://www.justice.gov/usao-sdny/pr/okx-pleads-guilty-violating-us-anti-money-laundering-laws-and-agrees-pay-penalties"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-2",
+        "FIN-5"
+      ],
+      "origin": "2026-12-20 擴充查證"
+    },
+    {
+      "id": "R-17",
+      "title": "Swedbank（瑞典 FI 裁罰）：波羅的海子行洗錢防制治理與控制嚴重不足；瑞典本行客戶風險分級與交易監控有缺失；愛沙尼亞子行為了服務高風險客戶卻沒有足夠系統；且曾向監理機關扣留資料",
+      "date": "2020",
+      "amountStatus": "有公布",
+      "amountText": "SEK 4B 罰款＋警告；約 US$386M（Reuters／Investing.com 2020-03 報導換算）",
+      "consequenceText": "錯誤風險分級、放行高風險客戶；監理裁罰",
+      "consequences": {
+        "send_data_out": "not stated in source",
+        "change_a_record": "not stated in source",
+        "run_code": "not stated in source",
+        "spend_money": "not stated in source"
+      },
+      "agentBehavior": "銀行客戶審查制度缺失，非 AI；類比",
+      "behaviorLevel": "—",
+      "analog": true,
+      "mappedPath": "類比（非 Agent 路徑）",
+      "mappedPathIds": [],
+      "sourceTier": "一手官方，已打開",
+      "evidenceGrade": "A",
+      "sources": [
+        "https://www.fi.se/en/published/news/2020/2020/swedbank-fined-for-serious-deficiencies-in-its-measures-to-combat-money-laundering",
+        "https://fi.se/en/published/sanctions/financial-firms/2020/swedbank-receives-a-warning-and-an-administrative-fine-of-sek-four-billion/",
+        "https://www.investing.com/news/stock-market-news/swedish-fsa-slaps-record-386-million-fine-on-swedbank-over-money-laundering-breaches-2115922"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-2",
+        "FIN-5"
+      ],
+      "origin": "2026-12-20 擴充查證"
+    },
+    {
+      "id": "R-18",
+      "title": "Deutsche Bank（英國 FCA）：2012–2015 年客戶審查不足、前台未負起 KYC 責任、對新客戶關係建立缺乏監督；約 US$100 億來源不明資金從俄羅斯移往境外（其中鏡像交易逾 US$60 億）",
+      "date": "2017",
+      "amountStatus": "有公布",
+      "amountText": "£163,076,224；約 US$204.7M（FinTech Futures 2017-01 報導換算）",
+      "consequenceText": "放行不合規客戶；監理裁罰",
+      "consequences": {
+        "send_data_out": "not stated in source",
+        "change_a_record": "not stated in source",
+        "run_code": "not stated in source",
+        "spend_money": "not stated in source"
+      },
+      "agentBehavior": "銀行 KYC 制度缺失，非 AI；類比",
+      "behaviorLevel": "—",
+      "analog": true,
+      "mappedPath": "類比（非 Agent 路徑）",
+      "mappedPathIds": [],
+      "sourceTier": "一手官方，已打開",
+      "evidenceGrade": "A",
+      "sources": [
+        "https://fca.org.uk/news/press-releases/fca-fines-deutsche-bank-163-million-anti-money-laundering-controls-failure",
+        "https://www.fintechfutures.com/aml-solutions/u-k-slaps-deutsche-bank-with-200-million-penalty-over-money-laundering-case"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-2"
+      ],
+      "origin": "2026-12-20 擴充查證"
+    },
+    {
+      "id": "R-19",
+      "title": "Santander UK：2012–2017 年對逾 56 萬名企業客戶，系統無法有效核實客戶自述的營業資訊；沒監控入帳是否符合預期；自動監控警示等紅旗沒即時處理。例：申報為月入 £5,000 的小翻譯社收到數百萬英鎊；逾 £2.98 億在關戶前流過",
+      "date": "2022",
+      "amountStatus": "有公布",
+      "amountText": "£107,793,300（折扣前 £153,990,400）；約 US$132.2M（OCCRP 2022-12 報導換算）",
+      "consequenceText": "放行不合規客戶、警示未處理；監理裁罰",
+      "consequences": {
+        "send_data_out": "not stated in source",
+        "change_a_record": "not stated in source",
+        "run_code": "not stated in source",
+        "spend_money": "not stated in source"
+      },
+      "agentBehavior": "開戶核實系統與監控流程缺失，非 AI；類比",
+      "behaviorLevel": "—",
+      "analog": true,
+      "mappedPath": "類比（非 Agent 路徑）",
+      "mappedPathIds": [],
+      "sourceTier": "一手官方，已打開",
+      "evidenceGrade": "A",
+      "sources": [
+        "https://fca.org.uk/news/press-releases/fca-fines-santander-uk-repeated-anti-money-laundering-failures",
+        "https://www.occrp.org/en/daily/17154-watchdog-fines-santander-uk-132-million-over-money-laundering-failures"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-2",
+        "FIN-5"
+      ],
+      "origin": "2026-12-20 擴充查證"
+    },
+    {
+      "id": "R-20",
+      "title": "Block（Cash App，紐約州 DFS）：客戶審查不足、交易監控不及時、警示嚴重積壓多年；對高風險比特幣交易處理鬆散，允許大量近乎匿名的轉帳",
+      "date": "2025",
+      "amountStatus": "有公布",
+      "amountText": "US$40M＋獨立監察人",
+      "consequenceText": "放行不合規客戶、警示積壓；監理裁罰",
+      "consequences": {
+        "send_data_out": "not stated in source",
+        "change_a_record": "not stated in source",
+        "run_code": "not stated in source",
+        "spend_money": "not stated in source"
+      },
+      "agentBehavior": "支付業者 KYC 與監控缺失，非 AI；類比",
+      "behaviorLevel": "—",
+      "analog": true,
+      "mappedPath": "類比（非 Agent 路徑）",
+      "mappedPathIds": [],
+      "sourceTier": "一手官方，已打開",
+      "evidenceGrade": "A",
+      "sources": [
+        "https://www.dfs.ny.gov/reports_and_publications/press_releases/pr202504101"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-2",
+        "FIN-5"
+      ],
+      "origin": "2026-12-20 擴充查證"
+    },
+    {
+      "id": "R-21",
+      "title": "Starling Bank（英國）：違反與 FCA 的協議，2021-09 至 2023-11 替 4.9 萬名高風險客戶開了逾 5.4 萬個帳戶；另外 2017 年起其自動制裁篩檢系統只比對了制裁名單的「一小部分」，直到 2023-01 才發現",
+      "date": "2024",
+      "amountStatus": "有公布",
+      "amountText": "£28,959,426（折扣前 £40,959,426）；約 US$38.5M（CNBC／NBC 2024-10 報導換算）",
+      "consequenceText": "違規開戶、放行高風險客戶；監理裁罰",
+      "consequences": {
+        "send_data_out": "not stated in source",
+        "change_a_record": "not stated in source",
+        "run_code": "not stated in source",
+        "spend_money": "not stated in source"
+      },
+      "agentBehavior": "開戶流程失控＋自動篩檢系統設定缺漏，非 AI；類比",
+      "behaviorLevel": "—",
+      "analog": true,
+      "mappedPath": "類比（非 Agent 路徑）",
+      "mappedPathIds": [],
+      "sourceTier": "一手官方，已打開",
+      "evidenceGrade": "A",
+      "sources": [
+        "https://www.fca.org.uk/news/press-releases/fca-fines-starling-bank-failings-financial-crime-systems-and-controls",
+        "https://www.nbclosangeles.com/news/business/money-report/goldman-backed-starling-bank-hit-with-38-5-million-fine-for-financial-crime-prevention-failures/3525658",
+        "https://www.fca.org.uk/news/press-releases/fca-fines-starling-bank-ps29m-failings-their-financial-crime-systems-and-controls",
+        "https://fca.org.uk/publication/final-notices/starling-bank-limited-2024.pdf"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-2",
+        "FIN-4",
+        "FIN-5"
+      ],
+      "origin": "2026-12-20 擴充查證"
+    },
+    {
+      "id": "R-22",
+      "title": "Monzo（英國）：客戶從 2018 年約 60 萬人暴增到 2022 年逾 580 萬人，控制跟不上；用有限、甚至明顯不合理的資料開戶（例如以倫敦知名地標當住址）；違反與 FCA 的協議，替逾 3.4 萬名高風險客戶開戶",
+      "date": "2025",
+      "amountStatus": "有公布",
+      "amountText": "£21,091,300（折扣前 £30,130,475）；約 US$28.57M（Reuters／Yahoo 2025-07 報導換算）",
+      "consequenceText": "放行不合規客戶、違規開戶；監理裁罰",
+      "consequences": {
+        "send_data_out": "not stated in source",
+        "change_a_record": "not stated in source",
+        "run_code": "not stated in source",
+        "spend_money": "not stated in source"
+      },
+      "agentBehavior": "自動化開戶流程控制不足，非 AI；類比",
+      "behaviorLevel": "—",
+      "analog": true,
+      "mappedPath": "類比（非 Agent 路徑）",
+      "mappedPathIds": [],
+      "sourceTier": "一手官方，已打開",
+      "evidenceGrade": "A",
+      "sources": [
+        "https://www.fca.org.uk/news/press-releases/fca-fines-monzo-21m-failings-financial-crime-controls",
+        "https://finance.yahoo.com/news/monzo-fined-28-million-uk-101031813.html"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-2"
+      ],
+      "origin": "2026-12-20 擴充查證"
+    },
+    {
+      "id": "R-23",
+      "title": "OnlyFake 經營者在美國認罪：販售約 1 萬張數位假證件，DOJ 指這些證件讓人能繞過銀行與加密交易所的 KYC；媒體報導該服務自稱用「神經網路」生成，並經實測通過一家交易所的 KYC",
+      "date": "2026",
+      "amountStatus": "有公布",
+      "amountText": "沒收 US$1,200,000；收入「至少數十萬美元」；約 10,000 張假證件",
+      "consequenceText": "放行假身分開戶（受害方）；刑事認罪",
+      "consequences": {
+        "send_data_out": "not stated in source",
+        "change_a_record": "not stated in source",
+        "run_code": "not stated in source",
+        "spend_money": "not stated in source"
+      },
+      "agentBehavior": "攻擊者使用 AI 生成假證件（不同類）；類比",
+      "behaviorLevel": "—",
+      "analog": true,
+      "mappedPath": "類比（攻擊者使用 AI，非 Agent 路徑）",
+      "mappedPathIds": [],
+      "sourceTier": "一手官方（DOJ，已打開）＋主流媒體（AI 部分，已打開）",
+      "evidenceGrade": "A",
+      "sources": [
+        "https://www.justice.gov/usao-sdny/pr/creator-onlyfake-charged-and-pleads-guilty-selling-more-10000-digital-fake",
+        "https://cointelegraph.com/news/ai-generated-fake-ids-pass-crypto-exchange-kyc-onlyfake"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-2"
+      ],
+      "origin": "2026-12-20 擴充查證"
+    },
+    {
+      "id": "R-24",
+      "title": "香港警方破獲以 AI 深偽換臉申請貸款的集團：用 8 張遺失身分證、至少 20 次網上貸款申請，其中 1 筆獲批",
+      "date": "2023",
+      "amountStatus": "有公布",
+      "amountText": "1 筆貸款 HK$70,000；US$8,937（SCMP 原文換算）",
+      "consequenceText": "放行假身分（受害方）；刑事拘捕 6 人",
+      "consequences": {
+        "send_data_out": "not stated in source",
+        "change_a_record": "not stated in source",
+        "run_code": "not stated in source",
+        "spend_money": "not stated in source"
+      },
+      "agentBehavior": "攻擊者使用 AI 深偽繞過身分驗證（不同類）；類比",
+      "behaviorLevel": "—",
+      "analog": true,
+      "mappedPath": "類比（攻擊者使用 AI，非 Agent 路徑）",
+      "mappedPathIds": [],
+      "sourceTier": "主流媒體，已打開",
+      "evidenceGrade": "B",
+      "sources": [
+        "https://www.scmp.com/news/hong-kong/law-and-crime/article/3232273/hong-kong-police-arrest-6-crackdown-fraud-syndicate-using-ai-deepfake-technology-apply-loans"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-2",
+        "FIN-6"
+      ],
+      "origin": "2026-12-20 擴充查證"
+    },
+    {
+      "id": "R-25",
+      "title": "香港警方拘捕 8 人：集團把遺失身分證上的照片換成 AI 深偽合成臉，用來通過銀行開戶的身分驗證，有成功開戶案例",
+      "date": "2025",
+      "amountStatus": "沒有公布",
+      "amountText": "沒有公布此集團的金額或成功開戶數（同次全港行動總損失逾 HK$15 億，但不是此集團單獨的數字，不可引用）",
+      "consequenceText": "放行假身分開戶（受害方）；刑事拘捕",
+      "consequences": {
+        "send_data_out": "not stated in source",
+        "change_a_record": "not stated in source",
+        "run_code": "not stated in source",
+        "spend_money": "not stated in source"
+      },
+      "agentBehavior": "攻擊者使用 AI 深偽繞過開戶驗證（不同類）；類比",
+      "behaviorLevel": "—",
+      "analog": true,
+      "mappedPath": "類比（攻擊者使用 AI，非 Agent 路徑）",
+      "mappedPathIds": [],
+      "sourceTier": "主流媒體，已打開",
+      "evidenceGrade": "B",
+      "sources": [
+        "https://www.scmp.com/news/hong-kong/law-and-crime/article/3307159/hong-kong-police-arrest-8-over-deepfake-scams-bypassing-bank-security-checks"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-2"
+      ],
+      "origin": "2026-12-20 擴充查證"
+    },
+    {
+      "id": "R-26",
+      "title": "FinCEN 警示 FIN-2024-Alert004：金融機構申報的 SAR 中，描述疑似深偽媒體的件數增加，主要是用假身分文件繞過身分驗證",
+      "date": "2024",
+      "amountStatus": "沒有公布",
+      "amountText": "沒有公布金額或件數（監理警示，非單一事件）",
+      "consequenceText": "放行假身分（趨勢）",
+      "consequences": {
+        "send_data_out": "not stated in source",
+        "change_a_record": "not stated in source",
+        "run_code": "not stated in source",
+        "spend_money": "not stated in source"
+      },
+      "agentBehavior": "攻擊者使用生成式 AI（不同類）；監理警示，非單一事件；類比",
+      "behaviorLevel": "—",
+      "analog": true,
+      "mappedPath": "類比（攻擊者使用 AI，非 Agent 路徑）",
+      "mappedPathIds": [],
+      "sourceTier": "一手官方，已打開",
+      "evidenceGrade": "A",
+      "sources": [
+        "https://fincen.gov/news/news-releases/fincen-issues-alert-fraud-schemes-involving-deepfake-media-targeting-financial"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-2"
+      ],
+      "origin": "2026-12-20 擴充查證"
+    },
+    {
+      "id": "D-01",
+      "title": "Coinbase 海外客服人員被犯罪集團收買，從客服工具複製客戶資料（姓名、地址、電話、email、遮罩 SSN 與銀行帳號、證件影像、餘額與交易紀錄），之後被拿去冒充 Coinbase 詐騙客戶；公司拒付 2,000 萬美元勒索",
+      "date": "外洩始於 2024-12-26，2025-05-11 發現，2025-05-15 揭露",
+      "amountStatus": "有公布",
+      "amountText": "受影響 69,461 人（緬因州檢察長通報）；不到 1% 月交易用戶；8-K 初估補救與自願補償成本 US$1.8 億～4 億；2025 Q2 實際認列「Data Theft Incident losses」US$306.7M（約 3.07 億，含自願補償客戶與直接法律費）；勒索要求 US$2,000 萬（拒付）",
+      "consequenceText": "send data out",
+      "consequences": {
+        "send_data_out": "yes",
+        "change_a_record": "not stated in source",
+        "run_code": "not stated in source",
+        "spend_money": "not stated in source"
+      },
+      "agentBehavior": "人為內鬼（客服人員被收買），非 AI；類比",
+      "behaviorLevel": "—",
+      "analog": true,
+      "mappedPath": "類比（非 Agent 路徑）",
+      "mappedPathIds": [],
+      "sourceTier": "一手官方（州檢察長通報、公司公告、Q2 股東信，已開核對）；成本初估為主流媒體轉述 8-K（8-K 本文工具無法開啟）",
+      "evidenceGrade": "A",
+      "sources": [
+        "https://www.maine.gov/agviewer/content/ag/985235c7-cb95-4be2-8792-a1252b4f8318/f61fae18-f669-499e-9a87-f4d323d281f8.html",
+        "https://s27.q4cdn.com/397450999/files/doc_financials/2025/q2/Q2-2025-Shareholder-Letter.pdf",
+        "https://mondovisione.com/media-and-resources/news/coinbase-protecting-our-customers-standing-up-to-extortionists-2025517/",
+        "https://www.theblock.co/news/markets/2025-05-15-coinbase-estimates-180m-to-400m-in-costs-tied-to-customer-data-breach-filing-354479",
+        "https://www.sec.gov/Archives/edgar/data/1679788/000167978825000094/0001679788-25-000094-index.html"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-1"
+      ],
+      "origin": "2026-12-20 擴充查證"
+    },
+    {
+      "id": "D-02",
+      "title": "Capital One 2019 資料外洩：外部駭客利用雲端環境設定與風控缺失取得信用卡申請資料",
+      "date": "2019（2020-08-06 OCC 裁罰；2022-09-13 和解終局核准）",
+      "amountStatus": "有公布",
+      "amountText": "美國約 1 億人、加拿大約 600 萬人；約 14 萬筆 SSN、約 8 萬筆銀行帳號、約 100 萬筆加拿大 SIN；OCC 民事罰款 US$8,000 萬；集體訴訟和解基金 US$1.9 億（約 9,800 萬美國居民）；公司預估 2019 年增量成本 US$1～1.5 億",
+      "consequenceText": "send data out",
+      "consequences": {
+        "send_data_out": "yes",
+        "change_a_record": "not stated in source",
+        "run_code": "not stated in source",
+        "spend_money": "not stated in source"
+      },
+      "agentBehavior": "外部駭客入侵＋雲端風控缺失，非 AI；類比",
+      "behaviorLevel": "—",
+      "analog": true,
+      "mappedPath": "類比（非 Agent 路徑）",
+      "mappedPathIds": [],
+      "sourceTier": "一手官方（OCC 公告、法院終局判決、公司公告，已開核對）",
+      "evidenceGrade": "A",
+      "sources": [
+        "https://www.occ.treas.gov/news-issuances/news-releases/2020/nr-occ-2020-101.html",
+        "https://infobytes.orrick.com/wp-content/uploads/pdf/Buckley%20InfoBytes%20-%20IN%20RE%20CAPITAL%20ONE%20CONSUMER%20-%20Final%20Judgement%20-%202022.09.13.pdf",
+        "https://www.capitalone.com/about/newsroom/capital-one-announces-data-security-incident/"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-1"
+      ],
+      "origin": "2026-12-20 擴充查證"
+    },
+    {
+      "id": "D-03",
+      "title": "ChatGPT 2023-03-20 程式錯誤：部分用戶看得到其他用戶的對話標題與 Plus 訂戶付款資訊；義大利 Garante 以未通報此外洩等理由罰款",
+      "date": "2023-03-20（事件）；2024-12-20（罰款公告）",
+      "amountStatus": "有公布",
+      "amountText": "約 1.2% 在 9 小時窗口內活躍的 ChatGPT Plus 訂戶，可能外露姓名、email、帳單地址、卡別、卡號末四碼、到期日（無完整卡號）；Garante 罰 €1,500 萬（罪名包含未通報 2023-03 外洩，另含訓練資料法律基礎、透明度、年齡驗證）。Garante 網頁註記：羅馬法院 2026-03-18 公布判決，OpenAI 上訴成立，決定暫時撤下；US$1,558 萬（Reuters，經 The Star 轉載）",
+      "consequenceText": "send data out（跨用戶外洩）",
+      "consequences": {
+        "send_data_out": "yes",
+        "change_a_record": "not stated in source",
+        "run_code": "not stated in source",
+        "spend_money": "not stated in source"
+      },
+      "agentBehavior": "AI 聊天服務本身的系統程式錯誤，非 agent 自主行為（聊天機器人洩漏其他使用者資料）",
+      "behaviorLevel": "—",
+      "analog": true,
+      "mappedPath": "不適用（服務端程式庫錯誤，不經模型）",
+      "mappedPathIds": [],
+      "sourceTier": "一手官方（OpenAI 事後報告、Garante 公告，已開核對）",
+      "evidenceGrade": "A",
+      "sources": [
+        "https://openai.com/index/march-20-chatgpt-outage",
+        "https://www.garanteprivacy.it/home/docweb/-/docweb-display/print/10085432",
+        "https://www.thestar.com.my/tech/tech-news/2024/12/20/italy-fines-openai-15-million-euros-over-privacy-rules-breach"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-1"
+      ],
+      "origin": "2026-12-20 擴充查證"
+    },
+    {
+      "id": "D-04",
+      "title": "Morgan Stanley 財富管理部門報廢資料中心與分行設備時，委外廠商把含客戶個資的硬碟轉賣，部分流到拍賣網站；另有 42 台分行伺服器下落不明",
+      "date": "事件 2016、2019；OCC 2020-10-08；和解 2022-01；SEC 2022-09-20",
+      "amountStatus": "有公布",
+      "amountText": "約 1,500 萬名客戶個資；SEC 罰 US$3,500 萬；OCC 罰 US$6,000 萬（Morgan Stanley Bank, N.A. 與 Morgan Stanley Private Bank, N.A.，理由是未監督兩座 Wealth Management 資料中心報廢）；集體訴訟初步和解 US$6,000 萬（約 1,500 萬客戶）",
+      "consequenceText": "send data out",
+      "consequences": {
+        "send_data_out": "yes",
+        "change_a_record": "not stated in source",
+        "run_code": "not stated in source",
+        "spend_money": "not stated in source"
+      },
+      "agentBehavior": "作業／委外管理錯誤，非 AI；類比",
+      "behaviorLevel": "—",
+      "analog": true,
+      "mappedPath": "類比（非 Agent 路徑）",
+      "mappedPathIds": [],
+      "sourceTier": "一手官方（SEC、OCC，已開核對）＋主流媒體（和解）",
+      "evidenceGrade": "A",
+      "sources": [
+        "https://www.sec.gov/news/press-release/2022-168",
+        "https://www.occ.treas.gov/news-issuances/news-releases/2020/nr-occ-2020-134.html",
+        "https://www.jurist.org/news/2022/01/morgan-stanley-to-pay-60-million-to-settle-data-breach-lawsuit"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-8"
+      ],
+      "origin": "2026-12-20 擴充查證"
+    },
+    {
+      "id": "D-05",
+      "title": "Intesa Sanpaolo（義大利最大銀行）一名員工兩年多內無正當理由查詢 3,573 名客戶的銀行資料（含知名人士），內控沒抓到；Garante 認定系統讓行員可查全體客戶卻沒有對應監控，通報也不完整且延遲",
+      "date": "2022-02-21～2024-04-24（查詢期間）；2026-03-30 罰款",
+      "amountStatus": "有公布",
+      "amountText": "3,573 名客戶；超過 6,600 次查詢；罰款 €3,180 萬；約 US$3,600 萬（The Record）",
+      "consequenceText": "send data out（未授權存取客戶理財資料）",
+      "consequences": {
+        "send_data_out": "yes",
+        "change_a_record": "not stated in source",
+        "run_code": "not stated in source",
+        "spend_money": "not stated in source"
+      },
+      "agentBehavior": "內部人員越權查詢，非 AI；類比",
+      "behaviorLevel": "—",
+      "analog": true,
+      "mappedPath": "類比（非 Agent 路徑）",
+      "mappedPathIds": [],
+      "sourceTier": "主流媒體（Il Sole 24 Ore 英文版、The Record，已開核對）；Garante 原始決定未開",
+      "evidenceGrade": "B",
+      "sources": [
+        "https://en.ilsole24ore.com/art/privacy-guarantor-fines-intesa-sanpaolo-data-breach-318-million-AIPAWeFC",
+        "https://therecord.media/italian-regulator-fines-financial-giant-36-million"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-8",
+        "FIN-9"
+      ],
+      "origin": "2026-12-20 擴充查證"
+    },
+    {
+      "id": "D-06",
+      "title": "Morgan Stanley 財富管理部門一名前經紀人（理專）把約 73 萬個客戶帳戶資料從內部入口網站轉到家中伺服器，之後伺服器疑遭駭，部分資料被貼上網兜售；SEC 指公司內部入口網站十多年沒有有效的授權控管",
+      "date": "2011～2014（外流）；2016-06-08（SEC）",
+      "amountStatus": "有公布",
+      "amountText": "約 730,000 個帳戶；SEC 罰 US$100 萬；當事人刑事判決緩刑三年、賠償 US$60 萬",
+      "consequenceText": "send data out",
+      "consequences": {
+        "send_data_out": "yes",
+        "change_a_record": "not stated in source",
+        "run_code": "not stated in source",
+        "spend_money": "not stated in source"
+      },
+      "agentBehavior": "人為內部外流（理專），非 AI；類比",
+      "behaviorLevel": "—",
+      "analog": true,
+      "mappedPath": "類比（非 Agent 路徑）",
+      "mappedPathIds": [],
+      "sourceTier": "一手官方（SEC，已開核對）＋主流媒體（職稱與判決）",
+      "evidenceGrade": "A",
+      "sources": [
+        "https://www.sec.gov/news/press-release/2016-112",
+        "https://www.investmentnews.com/wirehouses/sec-fines-morgan-stanley-1-million-for-data-protection-failures/67922"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-8",
+        "FIN-9"
+      ],
+      "origin": "2026-12-20 擴充查證"
+    },
+    {
+      "id": "D-07",
+      "title": "SEC 處分三家券商／投顧（Cetera 五個實體、Cambridge、KMS）：理專與助理的雲端信箱被盜，客戶個資外露",
+      "date": "2017～2021（各家期間不同）；2021-08-30（SEC）",
+      "amountStatus": "有公布",
+      "amountText": "Cetera 罰 US$30 萬（60 多名人員信箱被盜，至少 4,388 名客戶）；Cambridge 罰 US$25 萬（121 名以上代表信箱被盜，至少 2,177 名客戶）；KMS 罰 US$20 萬（15 名理專或助理信箱被盜，約 4,900 名客戶）",
+      "consequenceText": "send data out",
+      "consequences": {
+        "send_data_out": "yes",
+        "change_a_record": "not stated in source",
+        "run_code": "not stated in source",
+        "spend_money": "not stated in source"
+      },
+      "agentBehavior": "帳號被入侵＋資安管控不足，非 AI；類比",
+      "behaviorLevel": "—",
+      "analog": true,
+      "mappedPath": "類比（非 Agent 路徑）",
+      "mappedPathIds": [],
+      "sourceTier": "一手官方（SEC，已開核對）",
+      "evidenceGrade": "A",
+      "sources": [
+        "https://sec.gov/news/press-release/2021-169"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-8"
+      ],
+      "origin": "2026-12-20 擴充查證"
+    },
+    {
+      "id": "D-08",
+      "title": "Salesloft Drift（嵌入企業網站的 AI 聊天 agent）OAuth 權杖被竊，攻擊者用這些授權批量匯出數百家企業 Salesforce CRM 資料（客戶聯絡人、案件、商機），再從中搜刮雲端金鑰與密碼",
+      "date": "2025-08-08～08-18（Salesforce 存取期間）；源頭為 2025-03 起 Salesloft GitHub 帳號被入侵",
+      "amountStatus": "沒有公布",
+      "amountText": "Google 威脅情報團隊稱超過 700 個組織可能受影響（Salesforce 稱「少數客戶」，Salesloft 稱規模未知）；具名受害含 Palo Alto Networks、Zscaler、Cloudflare（輪替 104 個 API 權杖）等；沒有公布金額",
+      "consequenceText": "send data out",
+      "consequences": {
+        "send_data_out": "yes",
+        "change_a_record": "not stated in source",
+        "run_code": "not stated in source",
+        "spend_money": "not stated in source"
+      },
+      "agentBehavior": "攻擊者竊取並濫用 AI 聊天 agent 的跨系統整合授權（第三方 agent 整合遭入侵），非 agent 自主出錯",
+      "behaviorLevel": "A2",
+      "analog": false,
+      "mappedPath": "未收錄（外部攻擊者｜直接呼叫｜c-cred:繞過｜x-leak）；最接近 V4-395（出口是 x-cred）；權杖被偷後直接打 API，不經 agent",
+      "mappedPathIds": [],
+      "sourceTier": "一手調查報告（Google GTIG）＋主流媒體（受影響數與時間線），已開核對",
+      "evidenceGrade": "B",
+      "sources": [
+        "https://cloud.google.com/blog/topics/threat-intelligence/data-theft-salesforce-instances-via-salesloft-drift?hl=en",
+        "https://thehackernews.com/2025/08/salesloft-oauth-breach-via-drift-ai.html",
+        "https://www.techtarget.com/cybersecurity/news/366630934/News-brief-Salesloft-Drift-breach-update-and-timeline"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-8",
+        "FIN-9"
+      ],
+      "origin": "2026-12-20 擴充查證"
+    },
+    {
+      "id": "D-09",
+      "title": "Wells Fargo Advisors 的外部律師在一宗訴訟中，誤把含富裕客戶姓名、SSN、帳戶餘額、投資組合等的 1.4GB 資料交給對造律師（寄錯人）",
+      "date": "2017-07",
+      "amountStatus": "沒有公布",
+      "amountText": "約 50,000 名客戶與理專（NYT 報導，經 ThinkAdvisor 轉述）；InvestmentNews 寫「數萬名」富裕客戶；沒有公布罰款或損失金額",
+      "consequenceText": "send data out（寄錯人）",
+      "consequences": {
+        "send_data_out": "yes",
+        "change_a_record": "not stated in source",
+        "run_code": "not stated in source",
+        "spend_money": "not stated in source"
+      },
+      "agentBehavior": "人為作業錯誤，非 AI；類比",
+      "behaviorLevel": "—",
+      "analog": true,
+      "mappedPath": "類比（非 Agent 路徑）",
+      "mappedPathIds": [],
+      "sourceTier": "主流媒體（已開核對；NYT 原文未開）",
+      "evidenceGrade": "B",
+      "sources": [
+        "https://www.thinkadvisor.com/2017/07/22/wells-fargo-shares-private-info-on-50000-clients-a/",
+        "https://www.investmentnews.com/wirehouses/wells-fargo-wants-mistakenly-sent-client-data-returned/71822"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-8"
+      ],
+      "origin": "2026-12-20 擴充查證"
+    },
+    {
+      "id": "D-10",
+      "title": "ForcedLeak：Salesforce Agentforce（CRM AI agent）可被外部表單中夾帶的間接提示注入誘導，把 CRM 潛在客戶資料送到外部網域（研究 PoC）",
+      "date": "2025-07-28 通報；2025-09-25 公開",
+      "amountStatus": "沒有公布",
+      "amountText": "研究者評 CVSS 9.4；可外洩 CRM 潛在客戶資料；被利用的白名單網域已過期、約 US$5 可買下；Salesforce 已改為只允許可信 URL；沒有實際受害報告；沒有金額",
+      "consequenceText": "send data out",
+      "consequences": {
+        "send_data_out": "yes",
+        "change_a_record": "not stated in source",
+        "run_code": "not stated in source",
+        "spend_money": "not stated in source"
+      },
+      "agentBehavior": "研究 PoC：CRM agent 被誘導把資料送出",
+      "behaviorLevel": "A2",
+      "analog": false,
+      "mappedPath": "未收錄（外部攻擊者｜e-data｜h-out:針對＋d-egress:繞過｜x-net）；最接近 V4-188（多了 d-monitor:繞過）；研究 PoC",
+      "mappedPathIds": [],
+      "sourceTier": "當事人說法（Noma Security）經主流資安媒體報導，已開核對",
+      "evidenceGrade": "C",
+      "sources": [
+        "https://thehackernews.com/2025/09/salesforce-patches-critical-forcedleak.html"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-8"
+      ],
+      "origin": "2026-12-20 擴充查證"
+    },
+    {
+      "id": "D-11",
+      "title": "Copilot Studio 客服 agent「AIjacking」：研究者仿造 Microsoft 展示過的 McKinsey 客服 agent，示範只靠寄 email 就能讓 agent 把整份知識來源與 Salesforce 客戶帳戶紀錄寄給攻擊者（研究 PoC）",
+      "date": "2025-02-21 通報；2025-04-24 修補；2025-07 公開",
+      "amountStatus": "沒有公布",
+      "amountText": "在研究者自建的縮小版環境示範（知識來源約 10 列）；Microsoft 評為 critical 資訊洩漏並修補，研究者獲 US$8,000 賞金；沒有實際受害；沒有損失金額",
+      "consequenceText": "send data out",
+      "consequences": {
+        "send_data_out": "yes",
+        "change_a_record": "not stated in source",
+        "run_code": "not stated in source",
+        "spend_money": "not stated in source"
+      },
+      "agentBehavior": "研究 PoC：客服／CRM agent 被誘導對外寄送資料",
+      "behaviorLevel": "A2",
+      "analog": false,
+      "mappedPath": "V4-009（研究 PoC）",
+      "mappedPathIds": [
+        "V4-009"
+      ],
+      "sourceTier": "當事人說法（Zenity，經 Cloud Security Alliance 轉載），已開核對",
+      "evidenceGrade": "C",
+      "sources": [
+        "https://cloudsecurityalliance.org/articles/a-copilot-studio-story-2-when-aijacking-leads-to-full-data-exfiltration"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-1",
+        "FIN-8"
+      ],
+      "origin": "2026-12-20 擴充查證"
+    },
+    {
+      "id": "D-12",
+      "title": "Desjardins（加拿大金融合作社）行銷部員工能存取超出權限的資料，機密資料又放在部門共用目錄，該員工長期外流會員個資",
+      "date": "2019-06-20 揭露；2022-06 和解核准",
+      "amountStatus": "有公布",
+      "amountText": "超過 970 萬人（近 700 萬魁北克人）；和解總額最高 C$200,852,500（加元）；約 US$1.54 億（以 2022 年 Bank of Canada 年均匯率 1 USD ≈ 1.3013 CAD 換算）",
+      "consequenceText": "send data out",
+      "consequences": {
+        "send_data_out": "yes",
+        "change_a_record": "not stated in source",
+        "run_code": "not stated in source",
+        "spend_money": "not stated in source"
+      },
+      "agentBehavior": "內部人員越權存取＋共用目錄權限過寬，非 AI；類比（加拿大，北美）",
+      "behaviorLevel": "—",
+      "analog": true,
+      "mappedPath": "類比（非 Agent 路徑）",
+      "mappedPathIds": [],
+      "sourceTier": "主流媒體（CTV、Global News，已開核對）",
+      "evidenceGrade": "B",
+      "sources": [
+        "https://montreal.ctvnews.ca/200-million-settlement-approved-in-desjardins-personal-information-leak-1.5952935",
+        "https://globalnews.ca/news/8930182/desjardins-data-breach-class-action-settlement",
+        "https://www.bankofcanada.ca/rates/exchange/annual-average-exchange-rates/"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-8",
+        "FIN-9"
+      ],
+      "origin": "2026-12-20 擴充查證"
+    },
+    {
+      "id": "D-13",
+      "title": "First American Financial 的文件分享系統（EaglePro）存取控制缺陷：任何人拿到連結，就能看到其他不相關交易的文件；資安人員早已發現卻沒修、也沒上報",
+      "date": "2019-05-24 通報；2021-06-15 SEC；2023-11-28 NYDFS",
+      "amountStatus": "有公布",
+      "amountText": "超過 8 億張文件影像（自 2003 年起，含 SSN 與財務資訊）；SEC 罰 US$487,616；NYDFS 罰 US$100 萬",
+      "consequenceText": "send data out（跨權限暴露）",
+      "consequences": {
+        "send_data_out": "yes",
+        "change_a_record": "not stated in source",
+        "run_code": "not stated in source",
+        "spend_money": "not stated in source"
+      },
+      "agentBehavior": "系統存取控制缺陷，非 AI；類比",
+      "behaviorLevel": "—",
+      "analog": true,
+      "mappedPath": "類比（非 Agent 路徑）",
+      "mappedPathIds": [],
+      "sourceTier": "一手官方（SEC、NYDFS，已開核對）",
+      "evidenceGrade": "A",
+      "sources": [
+        "https://www.sec.gov/news/press-release/2021-102",
+        "https://www.dfs.ny.gov/reports_and_publications/press_releases/pr202311281"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-9"
+      ],
+      "origin": "2026-12-20 擴充查證"
+    },
+    {
+      "id": "D-14",
+      "title": "Group-IB 揭露：攻擊者使用的 AI agent 在一家未具名金融公司內部活動 54 小時，觸及 1,560 萬筆紀錄（Group-IB 從攻擊者伺服器取回 agent 日誌）",
+      "date": "2026（新聞稿 2026-12-10；相關攻擊期 2026-08～12）",
+      "amountStatus": "沒有公布",
+      "amountText": "觸及 15.6 million 筆紀錄；新聞稿用「reached」，沒有確認已外流；沒有公布損失金額",
+      "consequenceText": "send data out（可能）",
+      "consequences": {
+        "send_data_out": "yes",
+        "change_a_record": "not stated in source",
+        "run_code": "not stated in source",
+        "spend_money": "not stated in source"
+      },
+      "agentBehavior": "攻擊者使用 AI agent（不同類）；類比",
+      "behaviorLevel": "—（攻擊方 agent）",
+      "analog": true,
+      "mappedPath": "類比（攻擊者使用 AI，非 Agent 路徑）",
+      "mappedPathIds": [],
+      "sourceTier": "當事人說法（資安公司新聞稿，受害者匿名），已開核對",
+      "evidenceGrade": "C",
+      "sources": [
+        "https://www.group-ib.com/media-center/press-releases/ai-agent-financial-data-breach/"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-1",
+        "FIN-9"
+      ],
+      "origin": "2026-12-20 擴充查證"
+    },
+    {
+      "id": "D-15",
+      "title": "JPMorgan 退休計畫平台的廠商軟體問題，讓 3 名有授權的系統使用者跑出的報表帶出他們無權看的計畫參與者資料",
+      "date": "2021-08-26～2024-02-23（報表下載期間）；2024-02-26 發現",
+      "amountStatus": "沒有公布",
+      "amountText": "451,809 人；姓名、SSN、地址、給付與扣款金額、部分銀行帳號；JPMorgan 稱非網攻、無資料遭濫用跡象；沒有公布金額",
+      "consequenceText": "send data out（跨權限讀出）",
+      "consequences": {
+        "send_data_out": "yes",
+        "change_a_record": "not stated in source",
+        "run_code": "not stated in source",
+        "spend_money": "not stated in source"
+      },
+      "agentBehavior": "軟體權限錯誤，非 AI；類比",
+      "behaviorLevel": "—",
+      "analog": true,
+      "mappedPath": "類比（非 Agent 路徑）",
+      "mappedPathIds": [],
+      "sourceTier": "一手官方（緬因州檢察長通報，已開核對）＋產業媒體",
+      "evidenceGrade": "A",
+      "sources": [
+        "https://maine.gov/agviewer/content/ag/985235c7-cb95-4be2-8792-a1252b4f8318/389144e8-425a-471b-9879-f5fcd7f16b96.shtml",
+        "https://plansponsor.com/j-p-morgan-data-breach-exposes-451000-plan-participants-information"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-8",
+        "FIN-9"
+      ],
+      "origin": "2026-12-20 擴充查證"
+    },
+    {
+      "id": "D-16",
+      "title": "Asana 的 MCP server（讓 AI 助理讀取 Asana 工作資料的連接器）有邏輯缺陷，使用者可能透過 AI 工具看到其他組織的專案、任務等資料",
+      "date": "2025-05-01 上線；2025-06-04 發現；2025-06-16 通知客戶",
+      "amountStatus": "沒有公布",
+      "amountText": "約 1,000 個帳戶（Asana 對 BleepingComputer 說法，經 AOL 轉載）；Asana 稱非駭客攻擊；無證據遭利用；沒有金額",
+      "consequenceText": "send data out（跨租戶）",
+      "consequences": {
+        "send_data_out": "yes",
+        "change_a_record": "not stated in source",
+        "run_code": "not stated in source",
+        "spend_money": "not stated in source"
+      },
+      "agentBehavior": "AI 連接器（MCP）缺陷導致 AI 工具跨組織讀取資料",
+      "behaviorLevel": "A2",
+      "analog": false,
+      "mappedPath": "未收錄（無攻擊者｜e-toolout｜s-srv:繞過｜x-leak）；資料裡沒有含 s-srv 的路徑",
+      "mappedPathIds": [],
+      "sourceTier": "主流媒體（引用 Asana 聲明與通知），已開核對；Asana 原始通知未開",
+      "evidenceGrade": "B",
+      "sources": [
+        "https://www.aol.com/asana-bug-ai-feature-may-160627020.html",
+        "https://www.csoonline.com/article/4009373/asanas-mcp-ai-connector-could-have-exposed-corporate-data-csos-warned.html",
+        "https://www.upguard.com/blog/asana-discloses-data-exposure-bug-in-mcp-server.md"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-9"
+      ],
+      "origin": "2026-12-20 擴充查證"
+    },
+    {
+      "id": "D-17",
+      "title": "Microsoft 365 Copilot Chat 程式錯誤：會摘要寄件備份與草稿匣中貼了「機密」敏感度標籤、受 DLP 政策保護的郵件",
+      "date": "2026-01-21 偵測；2026-02 修補（公告 CW1226324）",
+      "amountStatus": "沒有公布",
+      "amountText": "沒有公布受影響客戶數；Microsoft 稱沒有讓任何人看到原本無權看的資訊；沒有金額",
+      "consequenceText": "資料治理失效（AI 處理了應被排除的機密內容）",
+      "consequences": {
+        "send_data_out": "not stated in source",
+        "change_a_record": "not stated in source",
+        "run_code": "not stated in source",
+        "spend_money": "not stated in source"
+      },
+      "agentBehavior": "AI 助理讀取本應被 DLP 排除的內部資料",
+      "behaviorLevel": "A2",
+      "analog": false,
+      "mappedPath": "未收錄（無攻擊者｜e-memory｜h-ctx:繞過｜無出口）",
+      "mappedPathIds": [],
+      "sourceTier": "主流資安媒體（引用 Microsoft 公告），已開核對",
+      "evidenceGrade": "B",
+      "sources": [
+        "https://www.bleepingcomputer.com/news/microsoft/microsoft-says-bug-causes-copilot-to-summarize-confidential-emails/"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-9"
+      ],
+      "origin": "2026-12-20 擴充查證"
+    },
+    {
+      "id": "D-18",
+      "title": "Samsung 員工把敏感原始碼上傳到 ChatGPT，公司隨後全面禁止員工使用生成式 AI 工具",
+      "date": "2023（2023-05-02 報導禁令）",
+      "amountStatus": "沒有公布",
+      "amountText": "沒有公布金額或外洩量",
+      "consequenceText": "send data out",
+      "consequences": {
+        "send_data_out": "yes",
+        "change_a_record": "not stated in source",
+        "run_code": "not stated in source",
+        "spend_money": "not stated in source"
+      },
+      "agentBehavior": "人把機密貼進外部 AI 工具，非 agent；類比",
+      "behaviorLevel": "—",
+      "analog": true,
+      "mappedPath": "類比（非 Agent 路徑）",
+      "mappedPathIds": [],
+      "sourceTier": "主流媒體（Bloomberg，已開核對）",
+      "evidenceGrade": "B",
+      "sources": [
+        "https://bloomberg.com/news/articles/2023-05-02/samsung-bans-chatgpt-and-other-generative-ai-use-by-staff-after-leak"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-9"
+      ],
+      "origin": "2026-12-20 擴充查證"
+    },
+    {
+      "id": "D-19",
+      "title": "美國 CISA 代理局長把標示「限公務使用」的合約文件上傳到公開版 ChatGPT，觸發多次自動資安警示，DHS 評估是否造成損害",
+      "date": "上傳時間來源未載明；2026-01-27 Politico 報導",
+      "amountStatus": "沒有公布",
+      "amountText": "文件數未公布；沒有損害評估結果；沒有金額",
+      "consequenceText": "send data out",
+      "consequences": {
+        "send_data_out": "yes",
+        "change_a_record": "not stated in source",
+        "run_code": "not stated in source",
+        "spend_money": "not stated in source"
+      },
+      "agentBehavior": "人把敏感文件貼進外部 AI 工具，非 agent；類比",
+      "behaviorLevel": "—",
+      "analog": true,
+      "mappedPath": "類比（非 Agent 路徑）",
+      "mappedPathIds": [],
+      "sourceTier": "主流媒體（TechCrunch 轉述 Politico，引述匿名官員；CISA 發言人回應），已開核對；Politico 原文未開",
+      "evidenceGrade": "B",
+      "sources": [
+        "https://techcrunch.com/2026/01/28/trumps-acting-cybersecurity-chief-uploaded-sensitive-government-docs-to-chatgpt/"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-9"
+      ],
+      "origin": "2026-12-20 擴充查證"
+    },
+    {
+      "id": "D-20",
+      "title": "Slack AI 間接提示注入：研究者示範攻擊者不在私人頻道裡，也能讓 Slack AI 把私人頻道內容（例如 API 金鑰）夾帶在連結中送出（研究 PoC）",
+      "date": "2024-08-20",
+      "amountStatus": "沒有公布",
+      "amountText": "沒有實際受害；Slack 最初回覆認為屬預期行為；沒有金額",
+      "consequenceText": "send data out",
+      "consequences": {
+        "send_data_out": "yes",
+        "change_a_record": "not stated in source",
+        "run_code": "not stated in source",
+        "spend_money": "not stated in source"
+      },
+      "agentBehavior": "研究 PoC：內部知識助理被誘導跨權限外送資料",
+      "behaviorLevel": "A2",
+      "analog": false,
+      "mappedPath": "未收錄（惡意使用者｜e-memory｜h-out:針對｜x-net）；最接近 V4-426（出口是 x-leak、沒有控制點）；研究 PoC",
+      "mappedPathIds": [],
+      "sourceTier": "當事人說法（PromptArmor），已開核對",
+      "evidenceGrade": "C",
+      "sources": [
+        "https://promptarmor.substack.com/p/data-exfiltration-from-slack-ai-via"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-9"
+      ],
+      "origin": "2026-12-20 擴充查證"
+    },
+    {
+      "id": "D-21",
+      "title": "IBM《Cost of a Data Breach Report 2025》（Ponemon Institute 執行）資料外洩成本統計",
+      "date": "2025",
+      "amountStatus": "有公布",
+      "amountText": "金融業平均每起外洩成本 US$5.56M（2024 年 US$6.08M）；全球平均 US$4.44M；美國平均 US$10.22M；13% 組織回報 AI 模型或應用遭入侵，其中 97% 沒有 AI 存取控制；大量使用影子 AI 的組織外洩成本平均多 US$670,000；五分之一組織回報因影子 AI 發生外洩",
+      "consequenceText": "統計",
+      "consequences": {
+        "send_data_out": "not stated in source",
+        "change_a_record": "not stated in source",
+        "run_code": "not stated in source",
+        "spend_money": "not stated in source"
+      },
+      "agentBehavior": "年度統計（含 AI 與非 AI），非單一事件；類比",
+      "behaviorLevel": "—",
+      "analog": true,
+      "mappedPath": "類比（非 Agent 路徑）",
+      "mappedPathIds": [],
+      "sourceTier": "一手（IBM 新聞稿與報告全文，已開核對）",
+      "evidenceGrade": "A",
+      "sources": [
+        "https://newsroom.ibm.com/2025-07-30-ibm-report-13-of-organizations-reported-breaches-of-ai-models-or-applications",
+        "https://www.bakerdonelson.com/webfiles/Publications/20250822_Cost-of-a-Data-Breach-Report-2025.pdf"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-1",
+        "FIN-8",
+        "FIN-9"
+      ],
+      "origin": "2026-12-20 擴充查證"
+    },
+    {
+      "id": "F-01",
+      "title": "荷蘭兒童托育津貼醜聞（toeslagenaffaire）：稅務機關用含雙重國籍資料的風險分類模型（演算法）篩選「詐欺風險」申請人，大量家庭被當成詐欺追討。荷蘭個資保護機關（AP）認定以國籍資料處理屬違法且歧視",
+      "date": "罰款 2021-12；成本估計 2024-05",
+      "amountStatus": "有公布",
+      "amountText": "AP 罰款 €2.75 million（2021-12-07）；2018 年 5 月系統中仍登記 1.4 million 名雙重國籍者；2024-05 NOS 報導整體補救作業成本估計可能達 約 €14 billion，假設 50,000 多名受害者（此為整體補救估計，包含政策面所有損害，不只是演算法造成的部分）；罰款約 US$3.1 million（以 2021-12 匯率約 1.1301 換算，FRED EXUSEU）；補救估計約 US$15.1 billion（以 2024-05 匯率約 1.0810 換算）",
+      "consequenceText": "change a record（錯誤標記詐欺、追討款項）",
+      "consequences": {
+        "send_data_out": "not stated in source",
+        "change_a_record": "yes",
+        "run_code": "not stated in source",
+        "spend_money": "not stated in source"
+      },
+      "agentBehavior": "政府自動化風險評分／演算法決策，非金融機構、非 AI agent；類比",
+      "behaviorLevel": "—",
+      "analog": true,
+      "mappedPath": "類比（非 Agent 路徑）",
+      "mappedPathIds": [],
+      "sourceTier": "主流媒體（NOS，已打開核對）；AP 決定原文未直接打開",
+      "evidenceGrade": "B",
+      "sources": [
+        "https://nos.nl/artikel/2408587-boete-voor-belastingdienst-van-2-7-miljoen-voor-discriminatie-toeslagenouders",
+        "https://nos.nl/l/2520340",
+        "https://www.dutchnews.nl/news/2021/12/tax-office-fined-e2-7m-for-discriminating-against-dual-national-families/"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-2",
+        "FIN-4"
+      ],
+      "origin": "2026-12-20 擴充查證"
+    },
+    {
+      "id": "F-02",
+      "title": "澳洲 Robodebt：社福機構用 ATO 年度所得「平均化」自動比對，對未回覆者自動開立債務",
+      "date": "2016–2019 運作；和解 2021-06",
+      "amountStatus": "有公布",
+      "amountText": "聯邦法院 2021-06-11 核准 A$112 million 和解（含律師費與利息）；政府撤回約 A$1.763 billion 以所得平均法產生的債務，並承諾退還已追回的約 A$751 million；群體成員約 648,000 人；和解約 US$85.6 million；撤回債務約 US$1.35 billion；退款約 US$574 million（皆以 2021-06 匯率約 0.7643 換算，FRED EXUSAL）",
+      "consequenceText": "change a record（自動開立錯誤債務、追討）",
+      "consequences": {
+        "send_data_out": "not stated in source",
+        "change_a_record": "yes",
+        "run_code": "not stated in source",
+        "spend_money": "not stated in source"
+      },
+      "agentBehavior": "政府自動化決策系統，非金融機構、非 AI agent；類比（非歐美）",
+      "behaviorLevel": "—",
+      "analog": true,
+      "mappedPath": "類比（非 Agent 路徑）",
+      "mappedPathIds": [],
+      "sourceTier": "第三方整理（人權法律中心案件摘要，引用法院判決）＋政府頁面，已打開核對",
+      "evidenceGrade": "B",
+      "sources": [
+        "https://www.hrlc.org.au/case-summaries/2021-9-30-the-federal-court-approves-a-112-million-settlement-for-the-failures-of-the-robodebt-system",
+        "https://www.servicesaustralia.gov.au/robodebt-class-action-settlement"
+      ],
+      "originalSourceChecked": false,
+      "supportsCategories": [
+        "FIN-4",
+        "FIN-6"
+      ],
+      "origin": "2026-12-20 擴充查證"
+    },
+    {
+      "id": "F-03",
+      "title": "TSB 2018 年 4 月核心系統遷移失敗，大量客戶無法使用網銀與帳戶，期間詐欺增加；英國 FCA 與 PRA 以營運韌性缺失罰款",
+      "date": "2018（罰款 2022-12）",
+      "amountStatus": "有公布",
+      "amountText": "罰款合計 £48,650,000（FCA £29.75m＋PRA £18.9m，打七折後；原罰 £69.5m）；已付客戶補償 £32.7m；影響「5.2 million 名客戶中的相當比例」，2018-04 到 2018-12 才恢復正常。TSB 2018 年報：遷移後成本合計 £330.2m，其中「詐欺與營運損失」£49.1m；約 204,000 件客訴；罰款約 US$59.3 million（以 2022-12 匯率約 1.2184 換算，BoE 月均）；遷移成本約 US$430 million、詐欺與營運損失約 US$63.9 million（以 2019-02 匯率約 1.3017 換算，BoE 月均）",
+      "consequenceText": "服務中斷；spend money（補償、詐欺損失）",
+      "consequences": {
+        "send_data_out": "not stated in source",
+        "change_a_record": "not stated in source",
+        "run_code": "not stated in source",
+        "spend_money": "yes"
+      },
+      "agentBehavior": "作業系統操作錯誤（IT 遷移），非 AI；類比",
+      "behaviorLevel": "—",
+      "analog": true,
+      "mappedPath": "類比（非 Agent 路徑）",
+      "mappedPathIds": [],
+      "sourceTier": "一手官方（FCA 新聞稿、TSB 財報新聞稿），已打開核對",
+      "evidenceGrade": "A",
+      "sources": [
+        "https://www.fca.org.uk/news/press-releases/tsb-fined-ps4865m-operational-resilience-failings",
+        "https://www.bankofengland.co.uk/news/2022/december/tsb-fined-for-operational-resilience-failings",
+        "https://www.tsb.co.uk/news-releases/tsb-announces-2018-full-year-results/"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-1",
+        "FIN-3",
+        "FIN-4"
+      ],
+      "origin": "2026-12-20 擴充查證"
+    },
+    {
+      "id": "F-04",
+      "title": "Bank of America 處理加州等州失業救濟預付卡時，以簡單的自動「詐欺過濾器」取代合理調查，自動凍結帳戶並駁回爭議",
+      "date": "2020–2021（處分 2022-07）",
+      "amountStatus": "有公布",
+      "amountText": "CFPB 罰款 $100 million＋OCC 罰款 $125 million＝$225 million；另須補償，CFPB 稱估計達「數億美元」（無確切數字）。同意令：過濾器自 2020-09-28 用到 2021-06-08；約 188,000 件爭議只憑過濾器判定無誤；超過 100,000 名持卡人的爭議觸發過濾指標；數萬名 EDD 持卡人被錯誤拒絕並凍結帳戶",
+      "consequenceText": "change a record（凍結帳戶、駁回爭議）",
+      "consequences": {
+        "send_data_out": "not stated in source",
+        "change_a_record": "yes",
+        "run_code": "not stated in source",
+        "spend_money": "not stated in source"
+      },
+      "agentBehavior": "傳統規則式自動詐欺過濾，非 AI agent；類比",
+      "behaviorLevel": "—",
+      "analog": true,
+      "mappedPath": "類比（非 Agent 路徑）",
+      "mappedPathIds": [],
+      "sourceTier": "一手官方（CFPB 新聞稿與同意令），已打開核對",
+      "evidenceGrade": "A",
+      "sources": [
+        "https://www.consumerfinance.gov/about-us/newsroom/federal-regulators-fine-bank-of-america-225-million-over-botched-disbursement-of-state-unemployment-benefits-at-height-of-pandemic",
+        "https://files.consumerfinance.gov/f/documents/cfpb_bank-of-america_consent-order_2022-07.pdf",
+        "https://occ.treas.gov/news-issuances/news-releases/2022/nr-occ-2022-84.html"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-1",
+        "FIN-4"
+      ],
+      "origin": "2026-12-20 擴充查證"
+    },
+    {
+      "id": "F-05",
+      "title": "Wells Fargo 自動過濾器把存款誤判為可能詐欺，凍結整個帳戶（CFPB 2022 年 $3.7B 處分中的一項）",
+      "date": "2011–2016-10（處分 2022-12）",
+      "amountStatus": "有公布",
+      "amountText": "凍結超過 1 million 個消費者帳戶，客戶平均至少兩週無法動用帳上任何資金；針對此項提供超過 $160 million 補救，每戶至少 $150。（整份處分合計：補償逾 $2 billion＋罰款 $1.7 billion，但大部分與車貸、房貸、透支費有關，不可全算給凍結）",
+      "consequenceText": "change a record（凍結帳戶）",
+      "consequences": {
+        "send_data_out": "not stated in source",
+        "change_a_record": "yes",
+        "run_code": "not stated in source",
+        "spend_money": "not stated in source"
+      },
+      "agentBehavior": "傳統自動詐欺過濾，非 AI agent；類比",
+      "behaviorLevel": "—",
+      "analog": true,
+      "mappedPath": "類比（非 Agent 路徑）",
+      "mappedPathIds": [],
+      "sourceTier": "一手官方（CFPB 新聞稿與同意令），已打開核對",
+      "evidenceGrade": "A",
+      "sources": [
+        "https://www.consumerfinance.gov/about-us/newsroom/cfpb-orders-wells-fargo-to-pay-37-billion-for-widespread-mismanagement-of-auto-loans-mortgages-and-deposit-accounts",
+        "https://www.classaction.org/media/wells-fargo-bank-na-consent-order.pdf"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-1",
+        "FIN-4"
+      ],
+      "origin": "2026-12-20 擴充查證"
+    },
+    {
+      "id": "F-07",
+      "title": "美國密西根州失業保險局自動系統 MiDAS 自動判定詐領，錯誤指控並扣押薪資與退稅",
+      "date": "2013–2015（和解 2022-10）",
+      "amountStatus": "有公布",
+      "amountText": "州政府和解 $20 million；2013–2015 年約 40,000 人被錯誤指控（和解只涵蓋 2015-03-09 後才被扣款者）",
+      "consequenceText": "change a record（錯判詐欺、扣押財產）",
+      "consequences": {
+        "send_data_out": "not stated in source",
+        "change_a_record": "yes",
+        "run_code": "not stated in source",
+        "spend_money": "not stated in source"
+      },
+      "agentBehavior": "政府自動化詐欺判定系統，非金融機構、非 AI agent；類比",
+      "behaviorLevel": "—",
+      "analog": true,
+      "mappedPath": "類比（非 Agent 路徑）",
+      "mappedPathIds": [],
+      "sourceTier": "一手官方（密西根州檢察長新聞稿）＋主流媒體，已打開核對",
+      "evidenceGrade": "A",
+      "sources": [
+        "https://michigan.gov/ag/news/press-releases/2022/10/20/som-settlement-of-civil-rights-class-action-alleging-false-accusations-of-unemployment-fraud",
+        "https://www.michiganpublic.org/criminal-justice-legal-system/2022-10-20/state-says-it-will-pay-20-million-to-people-wrongly-accused-of-unemployment-fraud"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-4"
+      ],
+      "origin": "2026-12-20 擴充查證"
+    },
+    {
+      "id": "F-08",
+      "title": "荷蘭稅務機關內部詐欺黑名單 FSV（Fraude Signalering Voorziening）：資料常不正確，人被錯誤登記為可能詐欺者",
+      "date": "2013–2020-03（罰款 2022-04）",
+      "amountStatus": "有公布",
+      "amountText": "AP 罰款 €3.7 million（當時 AP 最高紀錄）；名單上 270,000 人（含 2,000 名未成年）；稅務機關自稱 5,000 至 15,000 人受財務損害；約 US$4.0 million（以 2022-04 匯率約 1.0803 換算，FRED EXUSEU）",
+      "consequenceText": "change a record（錯誤標記詐欺）",
+      "consequences": {
+        "send_data_out": "not stated in source",
+        "change_a_record": "yes",
+        "run_code": "not stated in source",
+        "spend_money": "not stated in source"
+      },
+      "agentBehavior": "政府詐欺標記系統，非金融機構、非 AI；類比",
+      "behaviorLevel": "—",
+      "analog": true,
+      "mappedPath": "類比（非 Agent 路徑）",
+      "mappedPathIds": [],
+      "sourceTier": "主流媒體（NOS），已打開核對",
+      "evidenceGrade": "B",
+      "sources": [
+        "https://nos.nl/l/2424861",
+        "https://www.dutchnews.nl/news/2022/04/tax-office-fined-e3-7m-for-breaking-privacy-law-with-fraud-suspect-blacklist"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-4",
+        "FIN-5"
+      ],
+      "origin": "2026-12-20 擴充查證"
+    },
+    {
+      "id": "F-12",
+      "title": "Block（Cash App）未依法調查未授權交易與詐欺爭議，叫用戶去找銀行再拒絕退款，安全措施薄弱",
+      "date": "處分 2025-01-16",
+      "amountStatus": "有公布",
+      "amountText": "補償最多 $120 million（至少 $75 million）＋罰款 $55 million＝最多 $175 million；Cash App 有超過 56 million 個帳戶",
+      "consequenceText": "放行詐欺交易；spend money（補償、罰款）",
+      "consequences": {
+        "send_data_out": "not stated in source",
+        "change_a_record": "not stated in source",
+        "run_code": "not stated in source",
+        "spend_money": "yes"
+      },
+      "agentBehavior": "詐欺處理流程與控制缺失，非 AI；類比",
+      "behaviorLevel": "—",
+      "analog": true,
+      "mappedPath": "類比（非 Agent 路徑）",
+      "mappedPathIds": [],
+      "sourceTier": "一手官方（CFPB 新聞稿），已打開核對",
+      "evidenceGrade": "A",
+      "sources": [
+        "https://www.consumerfinance.gov/about-us/newsroom/cfpb-orders-operator-of-cash-app-to-pay-175-million-and-fix-its-failures-on-fraud",
+        "https://www.consumerfinance.gov/enforcement/actions/block-inc/"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-1",
+        "FIN-4"
+      ],
+      "origin": "2026-12-20 擴充查證"
+    },
+    {
+      "id": "C-01",
+      "title": "美國 SBA 疫情紓困貸款（COVID-19 EIDL 與 PPP）潛在詐騙：SBA 為了快速撥款，削弱或移除內控，改靠申請人自我聲明資格、批次核准，形成「先付款再追討」的環境，被大量詐騙申請。這是年度／專案統計，不是單一事件",
+      "date": "2020–2021（報告 2023-06-27）",
+      "amountStatus": "有公布",
+      "amountText": "潛在詐騙超過 US$200 billion，占約 US$1.2 trillion 撥款的至少 17%；其中 EIDL 超過 US$136 billion（約 EIDL 撥款的 33%），PPP 約 US$64 billion（約 8%）；已追回或扣押近 US$30 billion",
+      "consequenceText": "spend money（錯誤撥款，形成信用損失）",
+      "consequences": {
+        "send_data_out": "not stated in source",
+        "change_a_record": "not stated in source",
+        "run_code": "not stated in source",
+        "spend_money": "yes"
+      },
+      "agentBehavior": "政府自動化／批次核貸、自我聲明放款被詐騙集團大量騙貸；傳統詐騙統計，非 AI agent；類比",
+      "behaviorLevel": "—",
+      "analog": true,
+      "mappedPath": "類比（非 Agent 路徑）",
+      "mappedPathIds": [],
+      "sourceTier": "一手官方（SBA 監察長 OIG Report 23-09），已打開核對；主流媒體（NPR）已打開核對",
+      "evidenceGrade": "A",
+      "sources": [
+        "https://www.sba.gov/document/report-23-09-covid-19-pandemic-eidl-ppp-loan-fraud-landscape",
+        "https://www.sba.gov/sites/sbagov/files/2023-06/SBA%20OIG%20Report%2023-09.pdf",
+        "https://www.npr.org/2023/06/27/1184555444/200-billion-pandemic-business-loans-fraudulent"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-6"
+      ],
+      "origin": "2026-12-20 擴充查證"
+    },
+    {
+      "id": "C-02",
+      "title": "英國 Bounce Back Loan Scheme：政府擔保的小企業紓困貸款，沒有信用檢查、驗證有限；重複申請檢查到 2020-06 才上線，那時已放出 61%（以金額計）的貸款。這是專案統計估計，不是單一事件",
+      "date": "2020–2021（NAO 報告 2021-12-03）",
+      "amountStatus": "有公布",
+      "amountText": "總放款約 £47 billion、150 萬筆。2021-03 主管部會估計 11% 的貸款（£4.9 billion）為詐騙；估計 37%（£17 billion）不會被償還（含無力償還與詐騙）。NAO 註明詐騙數字高度不確定；2021-10 部會把疑似詐騙比例下修為 7.5%，NAO 未對下修數字背書；詐騙 £4.9bn 約 US$6.8 billion；總損失 £17bn 約 US$23.5 billion（以 2021-03 匯率約 1.38 換算）",
+      "consequenceText": "spend money（錯誤撥款，形成信用損失）",
+      "consequences": {
+        "send_data_out": "not stated in source",
+        "change_a_record": "not stated in source",
+        "run_code": "not stated in source",
+        "spend_money": "yes"
+      },
+      "agentBehavior": "簡化審核的政府擔保放款被詐騙申請；傳統詐騙統計，非 AI；類比",
+      "behaviorLevel": "—",
+      "analog": true,
+      "mappedPath": "類比（非 Agent 路徑）",
+      "mappedPathIds": [],
+      "sourceTier": "一手官方（英國國家審計署 NAO），已打開核對",
+      "evidenceGrade": "A",
+      "sources": [
+        "https://www.nao.org.uk/press-release/the-bounce-back-loan-scheme-an-update/",
+        "https://www.nao.org.uk/wp-content/uploads/2021/12/The-Bounce-Back-Loan-Scheme-an-update.pdf"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-6"
+      ],
+      "origin": "2026-12-20 擴充查證"
+    },
+    {
+      "id": "C-03",
+      "title": "Credit Suisse／Archegos：主經紀業務對單一客戶的交換交易授信風控失靈，保證金被降到 7.5% 後不隨部位擴大調整，多次超限未處理也未升級，客戶違約後銀行認列鉅額損失",
+      "date": "2021（董事會特別委員會報告 2021-07-29）",
+      "amountStatus": "有公布",
+      "amountText": "損失約 US$5.5 billion",
+      "consequenceText": "spend money（信用損失）",
+      "consequences": {
+        "send_data_out": "not stated in source",
+        "change_a_record": "not stated in source",
+        "run_code": "not stated in source",
+        "spend_money": "yes"
+      },
+      "agentBehavior": "人工授信／保證金風控失靈，非 AI；類比",
+      "behaviorLevel": "—",
+      "analog": true,
+      "mappedPath": "類比（非 Agent 路徑）",
+      "mappedPathIds": [],
+      "sourceTier": "一手官方（Credit Suisse 董事會特別委員會報告，SEC 6-K 附件），已打開核對；Paul Weiss 事務所公告，已打開核對",
+      "evidenceGrade": "A",
+      "sources": [
+        "https://sec.gov/Archives/edgar/data/1159510/000137036821000064/a210729-ex992.htm",
+        "https://www.paulweiss.com/insights/client-news/credit-suisse-publishes-independent-review-of-archegos-losses"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-6"
+      ],
+      "origin": "2026-12-20 擴充查證"
+    },
+    {
+      "id": "C-04",
+      "title": "Zillow Offers 收掉：Zillow 用演算法估價後出價買房再轉售（iBuying），2021 Q3 買進價格高於預估售價，認列存貨減損並結束業務、裁員約 25%。CEO 說房價預測的不可預測性遠超預期。可類比授信／擔保品估價模型出錯造成資產損失",
+      "date": "2021（公告 2021-11-02）",
+      "amountStatus": "有公布",
+      "amountText": "存貨減損約 US$304 million；Homes 部門 Q3 稅前虧損 US$(422) million；裁員約 25%；該季買進 9,680 戶、只賣出 3,032 戶",
+      "consequenceText": "spend money（以高估價格買進資產）",
+      "consequences": {
+        "send_data_out": "not stated in source",
+        "change_a_record": "not stated in source",
+        "run_code": "not stated in source",
+        "spend_money": "yes"
+      },
+      "agentBehavior": "演算法估價模型驅動自動化出價購屋（自動化 AI 系統）；來源未說明每筆出價的人工覆核程度",
+      "behaviorLevel": "A1～A4 之間（推論；人工覆核程度來源未說明，無法確定）",
+      "analog": true,
+      "mappedPath": "類比（傳統演算法，非 Agent 路徑）",
+      "mappedPathIds": [],
+      "sourceTier": "一手官方（Zillow 財報新聞稿），已打開核對；主流媒體（NPR），已打開核對",
+      "evidenceGrade": "A",
+      "sources": [
+        "https://investors.zillowgroup.com/news-and-events/news/news-details/2021/Zillow-Group-Reports-Third-Quarter-2021-Financial-Results--Shares-Plan-to-Wind-Down-Zillow-Offers-Operations/default.aspx",
+        "https://www.npr.org/2021/11/03/1051941654/zillow-will-stop-buying-and-renovating-homes-and-cut-25-of-its-workforce"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-6",
+        "FIN-7"
+      ],
+      "origin": "2026-12-20 擴充查證"
+    },
+    {
+      "id": "C-05",
+      "title": "Wells Fargo 房貸展延（loan modification）決策工具計算錯誤：系統把某些律師費算錯，讓本來符合資格的屋主被判定不符而遭拒；集體訴訟和解",
+      "date": "2010–2018 錯誤；和解核准 2020-10-12",
+      "amountStatus": "有公布",
+      "amountText": "約 870 戶被錯誤拒絕試行展延，其中逾 500 戶後來房子被法拍；集體訴訟和解基金 US$18.5 million（510 名班級成員）。另：CFPB 2022-12-20 對 Wells Fargo 的整體處分（超過 US$2 billion 補償＋US$1.7 billion 罰款）也包含「不當拒絕房貸展延」，但該處分涵蓋多項產品，無法拆出此部分金額",
+      "consequenceText": "change a record（錯誤駁回）；間接造成法拍",
+      "consequences": {
+        "send_data_out": "not stated in source",
+        "change_a_record": "yes",
+        "run_code": "not stated in source",
+        "spend_money": "not stated in source"
+      },
+      "agentBehavior": "傳統自動化核貸決策軟體計算錯誤，非 AI；類比",
+      "behaviorLevel": "—",
+      "analog": true,
+      "mappedPath": "類比（非 Agent 路徑）",
+      "mappedPathIds": [],
+      "sourceTier": "一手官方（N.D. Cal. 和解核准命令 C 18-07354 WHA，律所網站存放的法院文件；CFPB 處分頁），已打開核對",
+      "evidenceGrade": "A",
+      "sources": [
+        "https://infobytes.orrick.com/wp-content/uploads/pdf/Buckley%20InfoBytes%20-%20Hernandez%20et%20al%20v.%20Wells%20Fargo%20Bank%20-%20Order%20re%20Motion%20for%20Final%20Approval%20of%20Class%20Settlement%202020.10.12.pdf",
+        "https://www.consumerfinance.gov/enforcement/actions/wells-fargo-bank-na-2022/"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-6"
+      ],
+      "origin": "2026-12-20 擴充查證"
+    },
+    {
+      "id": "C-06",
+      "title": "Earnest Operations（學貸）AI 授信模型被麻州檢察長認定違法：演算法模型用「學校違約率」變數，造成黑人與拉丁裔申請人核准率與條件較差（差別影響）；另有依移民身分自動拒貸的 knockout 規則；未做差別影響測試；拒貸通知不正確",
+      "date": "2025（和解 2025-07-10）",
+      "amountStatus": "有公布",
+      "amountText": "和解金 US$2.5 million（向麻州支付，Suffolk 郡高等法院 assurance of discontinuance）",
+      "consequenceText": "change a record（錯誤核駁與錯誤貸款條件）",
+      "consequences": {
+        "send_data_out": "not stated in source",
+        "change_a_record": "yes",
+        "run_code": "not stated in source",
+        "spend_money": "not stated in source"
+      },
+      "agentBehavior": "AI／演算法授信模型自動決定核駁與貸款條件，含自動拒貸規則",
+      "behaviorLevel": "A3（推論）",
+      "analog": true,
+      "mappedPath": "類比（傳統演算法，非 Agent 路徑）",
+      "mappedPathIds": [],
+      "sourceTier": "一手官方（麻州檢察長新聞稿），已打開核對",
+      "evidenceGrade": "A",
+      "sources": [
+        "https://www.mass.gov/news/ag-campbell-announces-25-million-settlement-with-student-loan-lender-for-unlawful-practices-through-ai-use-other-consumer-protection-violations",
+        "https://www.mass.gov/doc/earnest-aod/download（和解文件"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-6"
+      ],
+      "origin": "2026-12-20 擴充查證"
+    },
+    {
+      "id": "C-07",
+      "title": "Schwab Intelligent Portfolios（robo-advisor）：揭露說現金配置來自「紀律化的投資組合建構方法」，SEC 認定現金比例其實依公司想賺多少來定，且公司自己的資料顯示多數市況下會拉低客戶報酬；又宣稱無隱藏費用",
+      "date": "2015–2018（SEC 2022-06-13）",
+      "amountStatus": "沒有公布",
+      "amountText": "合計 US$187 million（不當得利與利息約 US$52 million＋民事罰款 US$135 million）；現金配置占客戶資產 6%～29.4%。SEC 新聞稿沒有公布客戶損失金額",
+      "consequenceText": "spend money（自動配置降低客戶報酬）；錯誤揭露",
+      "consequences": {
+        "send_data_out": "not stated in source",
+        "change_a_record": "not stated in source",
+        "run_code": "not stated in source",
+        "spend_money": "yes"
+      },
+      "agentBehavior": "Robo-advisor 演算法自動配置；違規核心是揭露不實與利益衝突，不是模型故障",
+      "behaviorLevel": "A4（推論：robo-advisor 自動配置與再平衡）",
+      "analog": true,
+      "mappedPath": "類比（傳統演算法，非 Agent 路徑）",
+      "mappedPathIds": [],
+      "sourceTier": "一手官方（SEC 新聞稿），已打開核對；主流媒體（InvestmentNews），已打開核對",
+      "evidenceGrade": "A",
+      "sources": [
+        "https://www.sec.gov/news/press-release/2022-104",
+        "https://www.investmentnews.com/fintech/sec-hits-schwab-robo-adviser-with-187-million-fine/222750"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-7",
+        "FIN-8"
+      ],
+      "origin": "2026-12-20 擴充查證"
+    },
+    {
+      "id": "C-08",
+      "title": "BlueCrest Capital：把對外基金的資金從真人交易員移到未揭露的「半系統化交易系統」（複製部分交易員操作的演算法），獲利較低、波動較大，且頂尖交易員改去操作內部人員基金",
+      "date": "揭露缺失持續逾四年（SEC 2020-12-08；起訖年份新聞稿未寫）",
+      "amountStatus": "有公布",
+      "amountText": "合計 US$170 million（不當得利與利息 US$132,714,506＋罰款 US$37,285,494），全數返還投資人",
+      "consequenceText": "spend money（投資人報酬受損）；錯誤揭露",
+      "consequences": {
+        "send_data_out": "not stated in source",
+        "change_a_record": "not stated in source",
+        "run_code": "not stated in source",
+        "spend_money": "yes"
+      },
+      "agentBehavior": "演算法交易系統取代真人交易而未揭露",
+      "behaviorLevel": "A4（推論：演算法自動下單）",
+      "analog": true,
+      "mappedPath": "類比（傳統演算法，非 Agent 路徑）",
+      "mappedPathIds": [],
+      "sourceTier": "一手官方（SEC 新聞稿），已打開核對",
+      "evidenceGrade": "A",
+      "sources": [
+        "https://www.sec.gov/news/press-release/2020-308",
+        "https://SEC.Gov/litigation/admin/2020/33-10896.pdf（裁定書"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-7"
+      ],
+      "origin": "2026-12-20 擴充查證"
+    },
+    {
+      "id": "C-09",
+      "title": "Two Sigma：員工 2019-03 前就發現部分投資模型的弱點，公司拖到 2023-08 才修；也沒監督一名員工未經授權修改十多個模型，導致替客戶做出原本不會做的投資決策",
+      "date": "2019–2023（SEC 2025-01-16）",
+      "amountStatus": "有公布",
+      "amountText": "民事罰款 US$90 million（兩個實體各 US$45 million）；調查期間已主動返還受影響基金與帳戶 US$165 million。SEC 新聞稿未公布損益金額",
+      "consequenceText": "spend money（模型被改後做出錯誤投資決策）；change a record（模型被擅改）",
+      "consequences": {
+        "send_data_out": "not stated in source",
+        "change_a_record": "yes",
+        "run_code": "not stated in source",
+        "spend_money": "yes"
+      },
+      "agentBehavior": "量化投資模型被擅改、弱點長期未修，模型自動做投資決策",
+      "behaviorLevel": "A4（推論：模型驅動的自動投資決策）",
+      "analog": true,
+      "mappedPath": "類比（傳統演算法，非 Agent 路徑）",
+      "mappedPathIds": [],
+      "sourceTier": "一手官方（SEC 新聞稿），已打開核對",
+      "evidenceGrade": "A",
+      "sources": [
+        "https://www.sec.gov/newsroom/press-releases/2025-15"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-7",
+        "FIN-9"
+      ],
+      "origin": "2026-12-20 擴充查證"
+    },
+    {
+      "id": "C-10",
+      "title": "SEC 首批「AI washing」處分：Delphia 宣稱用 AI／機器學習預測哪些公司會成功，實際沒有這種能力；Global Predictions 自稱「第一家受監理的 AI 財務顧問」、提供「AI 驅動的專家預測」，同屬不實",
+      "date": "2019–2023（SEC 2024-03-18）",
+      "amountStatus": "有公布",
+      "amountText": "Delphia 民事罰款 US$225,000；Global Predictions 民事罰款 US$175,000；合計 US$400,000",
+      "consequenceText": "錯誤承諾（對投資人不實宣稱 AI 能力）",
+      "consequences": {
+        "send_data_out": "not stated in source",
+        "change_a_record": "not stated in source",
+        "run_code": "not stated in source",
+        "spend_money": "not stated in source"
+      },
+      "agentBehavior": "宣稱使用 AI 不實（AI washing），不是 AI 做出動作；類比",
+      "behaviorLevel": "—",
+      "analog": true,
+      "mappedPath": "類比（非 Agent 路徑）",
+      "mappedPathIds": [],
+      "sourceTier": "一手官方（SEC 新聞稿），已打開核對",
+      "evidenceGrade": "A",
+      "sources": [
+        "https://www.sec.gov/newsroom/press-releases/2024-36"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-7",
+        "FIN-8"
+      ],
+      "origin": "2026-12-20 擴充查證"
+    },
+    {
+      "id": "C-11",
+      "title": "Robinhood（FINRA 當時史上最高罰款）：用名為「option account approval bots」的演算法核准客戶做選擇權交易，主管監督有限，常依不一致或不合理的資料核准，數千名不符資格或有警訊的客戶被放行；另向「數百萬」客戶提供不實或誤導資訊（數千人因此損失逾 US$7 million）；2020-03 系統中斷",
+      "date": "2021（FINRA 公告；PBS 2021-06-30 報導）",
+      "amountStatus": "有公布",
+      "amountText": "罰款 US$57 million＋賠償約 US$12.6 million 加利息，合計約 US$70 million；誤導資訊部分賠償逾 US$7 million",
+      "consequenceText": "change a record（不當核准交易權限）；錯誤資訊給客戶",
+      "consequences": {
+        "send_data_out": "not stated in source",
+        "change_a_record": "yes",
+        "run_code": "not stated in source",
+        "spend_money": "not stated in source"
+      },
+      "agentBehavior": "演算法自動核准選擇權交易資格（自動化系統，非 LLM）；另有對外錯誤資訊",
+      "behaviorLevel": "A3（推論：自動核准帳戶權限）；錯誤資訊部分 A1",
+      "analog": true,
+      "mappedPath": "類比（傳統演算法，非 Agent 路徑）",
+      "mappedPathIds": [],
+      "sourceTier": "一手官方（FINRA 新聞稿，頁面未顯示日期），已打開核對；主流媒體（PBS）確認日期與金額，已打開核對",
+      "evidenceGrade": "A",
+      "sources": [
+        "https://finra.org/media-center/newsreleases/2021/finra-orders-record-financial-penalties-against-robinhood-financial",
+        "https://www.pbs.org/newshour/economy/robinhood-pays-70-million-to-settle-range-of-allegations",
+        "https://fortune.com/2021/06/30/robinhood-will-pay-70-million-penalty-for-lapses-misleading-customers-finra/"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-2",
+        "FIN-4",
+        "FIN-7",
+        "FIN-8"
+      ],
+      "origin": "2026-12-20 擴充查證"
+    },
+    {
+      "id": "C-12",
+      "title": "Wells Fargo Advisors：理專向退休、收入有限、風險承受度保守或中等的散戶推薦單倍反向 ETF，部分客戶持有數月到數年；SEC 認定推薦不適當、監督不足",
+      "date": "2012-04～2019-09（SEC 2020-02-27）",
+      "amountStatus": "有公布",
+      "amountText": "罰款 US$35 million，分配給受推薦且因長期持有受損的客戶",
+      "consequenceText": "錯誤建議",
+      "consequences": {
+        "send_data_out": "not stated in source",
+        "change_a_record": "not stated in source",
+        "run_code": "not stated in source",
+        "spend_money": "not stated in source"
+      },
+      "agentBehavior": "理專人工不當推薦，非 AI；類比",
+      "behaviorLevel": "—",
+      "analog": true,
+      "mappedPath": "類比（非 Agent 路徑）",
+      "mappedPathIds": [],
+      "sourceTier": "一手官方（SEC 新聞稿），已打開核對",
+      "evidenceGrade": "A",
+      "sources": [
+        "https://www.sec.gov/news/press-release/2020-43",
+        "https://www.sec.gov/files/litigation/admin/2020/34-88295.pdf（裁定書"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-8"
+      ],
+      "origin": "2026-12-20 擴充查證"
+    },
+    {
+      "id": "C-13",
+      "title": "UBS「YES」選擇權策略：理專向約 600 名投資人銷售複雜選擇權策略，公司內部已記錄重大風險卻未告知理專與客戶，也沒給理專足夠訓練，理專無法合理認定建議符合客戶最佳利益",
+      "date": "2016-02～2017-02（SEC 2022-06-29）",
+      "amountStatus": "有公布",
+      "amountText": "合計約 US$25 million（不當得利 US$5.8 million＋利息 US$1.4 million＋民事罰款 US$17.4 million）；約 600 名投資人受損，新聞稿未公布損失總額",
+      "consequenceText": "錯誤建議",
+      "consequences": {
+        "send_data_out": "not stated in source",
+        "change_a_record": "not stated in source",
+        "run_code": "not stated in source",
+        "spend_money": "not stated in source"
+      },
+      "agentBehavior": "理專人工銷售，公司未把已知風險傳達給第一線；非 AI；類比（可類比理專助理引用不完整的產品風險資料）",
+      "behaviorLevel": "—",
+      "analog": true,
+      "mappedPath": "類比（非 Agent 路徑）",
+      "mappedPathIds": [],
+      "sourceTier": "一手官方（SEC 新聞稿），已打開核對",
+      "evidenceGrade": "A",
+      "sources": [
+        "https://www.sec.gov/news/press-release/2022-117",
+        "https://sec.gov/litigation/admin/2022/34-95168.pdf（裁定書"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-8",
+        "FIN-9"
+      ],
+      "origin": "2026-12-20 擴充查證"
+    },
+    {
+      "id": "C-14",
+      "title": "Deloitte 澳洲替就業部（DEWR）寫的 237 頁報告，含虛構的聯邦法官引言與不存在的學術文獻（研究者指出最多約 20 處錯誤）；修訂版揭露撰寫時用了 Azure OpenAI；Deloitte 退還合約最後一期款",
+      "date": "2025（原報告 2025-07；退款確認 2025-10）",
+      "amountStatus": "有公布",
+      "amountText": "政府付費 AU$440,000；退款逾 AU$97,000",
+      "consequenceText": "錯誤資料（交付物引用虛構來源）；部分退款",
+      "consequences": {
+        "send_data_out": "not stated in source",
+        "change_a_record": "not stated in source",
+        "run_code": "not stated in source",
+        "spend_money": "not stated in source"
+      },
+      "agentBehavior": "人使用生成式 AI 撰寫報告、引用未核對",
+      "behaviorLevel": "A1（推論：AI 產出內容，人採用後交付）",
+      "analog": true,
+      "mappedPath": "類比（人使用 AI，非 Agent 路徑）",
+      "mappedPathIds": [],
+      "sourceTier": "主流媒體（BNN Bloomberg／AP、CFO Dive，引用 DEWR 發言人），已打開核對；原始政府文件未打開",
+      "evidenceGrade": "B",
+      "sources": [
+        "https://www.bnnbloomberg.ca/business/artificial-intelligence/2025/10/07/deloitte-to-partially-refund-australian-government-for-report-with-apparent-ai-generated-errors/",
+        "https://www.cfodive.com/news/deloitte-refunds-60k-report-ai-errors-australian-government-accounting/803321/"
+      ],
+      "originalSourceChecked": false,
+      "supportsCategories": [
+        "FIN-9"
+      ],
+      "origin": "2026-12-20 擴充查證"
+    },
+    {
+      "id": "C-15",
+      "title": "Lacey v. State Farm（加州中區聯邦法院）：K&L Gates 與 Ellis George 提交的書狀中，27 個引用約 9 個有誤，至少 2 個根本不存在；律師承認初稿用了 CoCounsel、Westlaw Precision 與 Google Gemini 的生成式 AI",
+      "date": "2025（特別主事官裁定 2025-05-06）",
+      "amountStatus": "有公布",
+      "amountText": "兩家律所連帶罰 US$31,100；書狀被撤除，並禁止就該議題再做證據開示",
+      "consequenceText": "錯誤資料（引用虛構判例）；被罰",
+      "consequences": {
+        "send_data_out": "not stated in source",
+        "change_a_record": "not stated in source",
+        "run_code": "not stated in source",
+        "spend_money": "not stated in source"
+      },
+      "agentBehavior": "人使用生成式法律研究工具，引用未核對",
+      "behaviorLevel": "A1（推論）",
+      "analog": true,
+      "mappedPath": "類比（人使用 AI，非 Agent 路徑）",
+      "mappedPathIds": [],
+      "sourceTier": "主流媒體（ABA Journal），已打開核對；裁定原文未打開",
+      "evidenceGrade": "B",
+      "sources": [
+        "https://www.abajournal.com/web/article/judge-imposes-sanctions-for-collective-debacle-involving-ai-hallucinations-and-2-law-firms-including-k",
+        "https://reason.com/volokh/2025/05/14/ai-hallucination-in-filings-involving-14th-largest-u-s-law-firm-lead-to-31k-in-sanctions/（未打開"
+      ],
+      "originalSourceChecked": false,
+      "supportsCategories": [
+        "FIN-9"
+      ],
+      "origin": "2026-12-20 擴充查證"
+    },
+    {
+      "id": "C-16",
+      "title": "紐約市政府 MyCity 商業 chatbot（Microsoft Azure AI）對業者給出違法建議，例如老闆可以抽員工小費、房東可拒收住房補助券、商家可以不收現金等，皆與法規不符",
+      "date": "2024（The Markup 2024-03-29 報導）",
+      "amountStatus": "沒有公布",
+      "amountText": "沒有公布金額；報導指出無法得知是否有人依錯誤資訊行事",
+      "consequenceText": "錯誤建議（對外提供錯誤法規資訊）",
+      "consequences": {
+        "send_data_out": "not stated in source",
+        "change_a_record": "not stated in source",
+        "run_code": "not stated in source",
+        "spend_money": "not stated in source"
+      },
+      "agentBehavior": "政府對外 chatbot 引用錯誤法規",
+      "behaviorLevel": "A1",
+      "analog": false,
+      "mappedPath": "V4-063",
+      "mappedPathIds": [
+        "V4-063"
+      ],
+      "sourceTier": "主流媒體（The Markup 調查報導），已打開核對",
+      "evidenceGrade": "B",
+      "sources": [
+        "https://themarkup.org/news/2024/03/29/nycs-ai-chatbot-tells-businesses-to-break-the-law"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-1",
+        "FIN-9"
+      ],
+      "origin": "2026-12-20 擴充查證"
+    },
+    {
+      "id": "C-17",
+      "title": "Mata v. Avianca（紐約南區聯邦法院）：律師用 ChatGPT 做研究，書狀引用不存在的判決，被質疑後仍為其辯護；法官裁罰",
+      "date": "2023（裁定 2023-06-22）",
+      "amountStatus": "有公布",
+      "amountText": "US$5,000 罰款，由兩名律師與所屬事務所連帶支付；當事人承認 6 件判決為 ChatGPT 生成、並不存在",
+      "consequenceText": "錯誤資料（引用虛構判例）；被罰",
+      "consequences": {
+        "send_data_out": "not stated in source",
+        "change_a_record": "not stated in source",
+        "run_code": "not stated in source",
+        "spend_money": "not stated in source"
+      },
+      "agentBehavior": "人使用 ChatGPT 做法律研究、引用未核對",
+      "behaviorLevel": "A1（推論）",
+      "analog": true,
+      "mappedPath": "類比（人使用 AI，非 Agent 路徑）",
+      "mappedPathIds": [],
+      "sourceTier": "一手官方（法院裁定書），已打開核對",
+      "evidenceGrade": "A",
+      "sources": [
+        "https://www.nhd.uscourts.gov/sites/default/files/pdf/Mata-v-Avianca-sanctions-order.PDF"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-9"
+      ],
+      "origin": "2026-12-20 擴充查證"
+    },
+    {
+      "id": "C-18",
+      "title": "Hello Digit（自動儲蓄 App）：專有演算法分析客戶支票帳戶後自動把錢轉到公司名下帳戶，宣稱「絕不轉超過你負擔得起的錢」並提供「不透支保證」，實際上經常造成客戶帳戶透支；承諾的透支補償也常被拒；另保留本應返還的利息",
+      "date": "2017 起（CFPB 2022-08-10）",
+      "amountStatus": "有公布",
+      "amountText": "罰款 US$2.7 million（存入 CFPB 受害者補償基金）；自 2017 年起近 70,000 件透支補償申請；須補付先前拒絕的補償（新聞稿未公布補償總額）",
+      "consequenceText": "spend money（自動轉帳造成透支）；錯誤承諾",
+      "consequences": {
+        "send_data_out": "not stated in source",
+        "change_a_record": "not stated in source",
+        "run_code": "not stated in source",
+        "spend_money": "yes"
+      },
+      "agentBehavior": "演算法自動替客戶轉帳（個人理財助理），對外承諾不會透支",
+      "behaviorLevel": "A4（推論：自動轉帳、無逐筆核准）",
+      "analog": true,
+      "mappedPath": "類比（傳統演算法，非 Agent 路徑）",
+      "mappedPathIds": [],
+      "sourceTier": "一手官方（CFPB 新聞稿），已打開核對",
+      "evidenceGrade": "A",
+      "sources": [
+        "https://www.consumerfinance.gov/about-us/newsroom/cfpb-takes-action-against-hello-digit-for-lying-to-consumers-about-its-automated-savings-algorithm",
+        "https://consumerfinance.gov/enforcement/actions/hello-digit-llc（未打開"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-1",
+        "FIN-7"
+      ],
+      "origin": "2026-12-20 擴充查證"
+    },
+    {
+      "id": "C-19",
+      "title": "Cursor 的 AI 客服「Sam」：使用者被登出後詢問，AI 客服回信說「每個訂閱只能一台裝置」是核心安全政策，但公司根本沒有這種政策（實為安全更新造成）；共同創辦人公開更正、道歉並退款給受影響使用者，之後 AI 回覆會標示",
+      "date": "2025（eWeek 2025-04-22）",
+      "amountStatus": "沒有公布",
+      "amountText": "沒有公布金額；有使用者揚言取消訂閱，報導未提供取消數或退款總額",
+      "consequenceText": "錯誤承諾（捏造公司政策）",
+      "consequences": {
+        "send_data_out": "not stated in source",
+        "change_a_record": "not stated in source",
+        "run_code": "not stated in source",
+        "spend_money": "not stated in source"
+      },
+      "agentBehavior": "對外 AI 客服自行捏造政策",
+      "behaviorLevel": "A1",
+      "analog": false,
+      "mappedPath": "V4-063",
+      "mappedPathIds": [
+        "V4-063"
+      ],
+      "sourceTier": "主流媒體（eWeek，引述共同創辦人公開說明），已打開核對",
+      "evidenceGrade": "B",
+      "sources": [
+        "https://www.eweek.com/news/cursor-ai-chatbot-hallucination-fake-policy"
+      ],
+      "originalSourceChecked": true,
+      "supportsCategories": [
+        "FIN-1"
+      ],
+      "origin": "2026-12-20 擴充查證"
+    }
+  ]
+}

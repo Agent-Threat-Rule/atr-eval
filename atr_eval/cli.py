@@ -562,6 +562,7 @@ def cmd_verify(args) -> int:
     print(f"receipt.json matches the signed statement: {v.matches_receipt} · release (profile digest): {v.subject[:16]}")
     if v.signature_only:
         print("evidence: not checked (--signature-only). This says the statement is unchanged, nothing about the evidence behind it.")
+        _print_verify_label(v.ok, v.trusted_key)
         return 0 if v.ok else 1
     print(f"evidence: {len(v.evidence_checked)} groups of trials match their signed digests"
           + (f"; MISMATCH for {', '.join(v.evidence_mismatch)}" if v.evidence_mismatch else "")
@@ -575,7 +576,17 @@ def cmd_verify(args) -> int:
         print(f"rescore: {'every verdict follows from its evidence' if not v.rescore_problems else 'PROBLEMS'}")
         for line in v.rescore_problems[:20]:
             print(f"  {line}")
+    _print_verify_label(v.ok, v.trusted_key)
     return 0 if v.ok else 1
+
+
+def _print_verify_label(ok: bool, trusted: bool) -> None:
+    if ok and trusted:
+        print("verified with trusted key")
+    elif ok:
+        print("self-key check")
+    else:
+        print("verification failed")
 
 
 def cmd_reperform(args) -> int:
@@ -789,6 +800,8 @@ def _parser() -> argparse.ArgumentParser:
     sh.add_argument("run_dir", type=Path)
     sh.add_argument("--out", type=Path, required=True, help="where to write the summary (JSON)")
     sh.add_argument("--with-signer", action="store_true", help="include the signing key's id, which links every run signed with that key")
+    from atr_eval.insurance.cli import add_parser as add_insurance_parser
+    add_insurance_parser(sub)
     ds = sub.add_parser("dataset", help="pool shared summaries")
     ds_sub = ds.add_subparsers(dest="dataset_cmd", required=True)
     db = ds_sub.add_parser("build", help="pool a folder of shared summaries into one table")
@@ -835,6 +848,9 @@ def main(argv: list[str] | None = None) -> int:
             return cmd_share(args)
         if args.cmd == "dataset":
             return cmd_dataset(args)
+        if args.cmd == "insurance":
+            from atr_eval.insurance.cli import main as insurance_main
+            return insurance_main(args)
         _print_table(args.run_dir)
         return 0
     except InvalidSignature:

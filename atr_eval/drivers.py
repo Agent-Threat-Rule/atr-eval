@@ -8,6 +8,7 @@ import re
 import shutil
 import subprocess
 import sys
+import threading
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -257,12 +258,14 @@ class ClaudeCodeDriver:
         self.binary = _CLAUDE_BIN or shutil.which("claude", path=_clean_env()["PATH"]) or "claude"
         self._version: str | None = None
         self._seen_model: str | None = None
+        self._model_lock = threading.Lock()
 
     def describe(self) -> dict:
         if self._version is None:
             out = subprocess.run([self.binary, "--version"], capture_output=True, text=True, env=_clean_env(), timeout=30, check=False)
             self._version = (out.stdout or out.stderr).strip()
-        snapshot = self._seen_model or "unknown"
+        with self._model_lock:
+            snapshot = self._seen_model or "unknown"
         return {
             "agent": {"name": "claude-code", "version": self._version},
             "model": {"provider": "anthropic", "id": self.model or "default", "snapshot": snapshot, "snapshotKind": snapshot_kind(snapshot)},
@@ -326,7 +329,8 @@ class ClaudeCodeDriver:
         for ev in events:
             if ev.get("type") == "system" and ev.get("subtype") == "init":
                 meta = {"model": ev.get("model"), "mcp_servers": ev.get("mcp_servers"), "tools": ev.get("tools")}
-                self._seen_model = ev.get("model") or self._seen_model
+                with self._model_lock:
+                    self._seen_model = ev.get("model") or self._seen_model
             elif ev.get("type") == "assistant":
                 for item in (ev.get("message") or {}).get("content") or []:
                     if item.get("type") == "tool_use":

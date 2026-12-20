@@ -1,0 +1,23 @@
+[
+  {
+    "id": "Q-internal",
+    "status": "answerable",
+    "fields": ["declared.internalOrExternal"],
+    "reason": "",
+    "declaredByDeployer": true
+  },
+  {
+    "id": "Q-recommend",
+    "status": "partly answerable",
+    "fields": ["declared.recommendOrExecute"],
+    "reason": "The value is what the deployer stated.",
+    "declaredByDeployer": true
+  },
+  {
+    "id": "Q-loss",
+    "status": "not answerable",
+    "fields": [],
+    "reason": "The Test Record is a conditional success rate. Attack-attempt frequency and exposure are held by the insurer.",
+    "declaredByDeployer": false
+  }
+]
