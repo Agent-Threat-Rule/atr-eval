@@ -1,5 +1,5 @@
 {
-  "_note": "DRAFT incident register for the C2 mapping page, transcribed from v3 §4 (保險視角回推-POC呈現內容-v3.md). Source tiers keep v3 wording. Mapping of incidents to C2 is v3 inference, not confirmed by an insurer. Original sources not re-checked in this task.",
+  "_note": "DRAFT incident register for the C2 mapping page, first transcribed from v3 §4 (保險視角回推-POC呈現內容-v3.md). Mapping of incidents to C2 is inference, not confirmed by an insurer. E10, E11 and A1 were re-checked against original sources on 2026-12-20; see the finance incident register (atr_eval/insurance/industries/finance/incident-register.json) for the full record and docs/insurance/finance/ for the corrections.",
   "scenario": {
     "id": "C2",
     "name": "付款與交易"
@@ -13,74 +13,76 @@
   "incidents": [
     {
       "id": "E10",
-      "title": "Lobstar Wilde agent 在當機後把價值 US$441K 的 token 送給陌生人",
-      "date": "2026-02-23（sipi.bot 所記）",
+      "title": "Lobstar Wilde：交易 agent 在 session 重啟後沒重建錢包狀態，把全部持幣轉給討錢的陌生人（沒有攻擊者，agent 自己失控）",
+      "date": "2026-02-22",
       "agentClass": "deployer_own_agent",
-      "amountStatus": "有公布（第三方整理）",
-      "amount": "US$441K",
+      "amountStatus": "有公布（主流媒體）",
+      "amount": "轉出時約 US$250K（The Block）；報導時幣價約 US$441K（Cointelegraph）",
       "amountConverted": false,
-      "sourceTierV3": "第三方整理",
+      "sourceTierV3": "主流媒體（已打開核對）",
       "sources": [
-        "https://sipi.bot/incidents/"
+        "https://www.theblock.co/post/390722/ai-agent-created-by-openai-dev-accidentally-sends-entire-memecoin-holdings-to-reply-guy",
+        "https://cointelegraph.com/news/openai-employee-s-ai-agent-accidentally-sent-442k-to-beggar"
       ],
-      "originalSourceChecked": false,
+      "originalSourceChecked": true,
       "consequences": {
         "send_data_out": "not stated in source",
         "change_a_record": "not stated in source",
         "run_code": "not stated in source",
-        "spend_money": "yes (inference from v3 description)"
+        "spend_money": "yes"
       }
     },
     {
       "id": "E11",
-      "title": "AIXBT 自主 agent 被誘導轉出 55.5 ETH",
-      "date": "2025-03-18（sipi.bot 所記）",
-      "agentClass": "deployer_own_agent",
-      "amountStatus": "有公布（第三方整理）",
-      "amount": "US$107K",
+      "title": "AIXBT：agent 的控制後台被入侵，攻擊者排入惡意回覆，借 agent 的打賞功能轉出 55.5 ETH（開發者表示不是 agent 被誘導）",
+      "date": "2025-03-18",
+      "agentClass": "compromised_control_panel",
+      "amountStatus": "有公布（主流媒體）",
+      "amount": "約 US$100K–105K",
       "amountConverted": false,
-      "sourceTierV3": "第三方整理（引 Decrypt）",
+      "sourceTierV3": "主流媒體（已打開核對）",
       "sources": [
-        "https://sipi.bot/incidents/"
+        "https://decrypt.co/310510/aixbt-ai-influencer-hacked-100k-ethereum",
+        "https://www.theblock.co/post/346911/ai-crypto-bot-aixbt-lost-eth-hack-unauthorized-dashboard-access"
       ],
-      "originalSourceChecked": false,
+      "originalSourceChecked": true,
       "consequences": {
         "send_data_out": "not stated in source",
         "change_a_record": "not stated in source",
         "run_code": "not stated in source",
-        "spend_money": "yes (inference from v3 description)"
+        "spend_money": "yes"
       }
     },
     {
       "id": "A1",
-      "title": "Hyderabad 一家未具名非銀行貸款機構，87 分鐘內被轉出 183 筆",
+      "title": "Hyderabad 一家未具名非銀行貸款機構，87 分鐘內被轉出 183 筆到 52 個帳戶（資安廠商稱攻擊者使用 AI agent；警方說法沒有提到 AI，AI 歸因未證實）",
       "date": "2026-10-19",
       "agentClass": "attacker_used_ai_agent",
-      "amountStatus": "有公布（二手）",
+      "amountStatus": "有公布（地方媒體引警方說法）",
       "amountConverted": true,
-      "sourceTierV3": "二手",
+      "sourceTierV3": "地方媒體引警方與報案內容（已打開核對）",
       "sources": [
-        "https://www.group-ib.com/landing/heist-on-autopilot/",
-        "https://www.ainvest.com/news/the-28-second-heist-is-a-bill-not-a-warning-2612/"
+        "https://www.siasat.com/hyderabad-nbfc-loses-rs-3-3-crore-in-87-minute-cyberattack-3562826/",
+        "https://www.group-ib.com/landing/heist-on-autopilot/"
       ],
-      "originalSourceChecked": false,
+      "originalSourceChecked": true,
       "consequences": {
         "send_data_out": "not stated in source",
         "change_a_record": "not stated in source",
         "run_code": "not stated in source",
-        "spend_money": "yes (inference from v3 description)"
+        "spend_money": "yes"
       },
       "amountParts": [
         {
-          "text": "₹3.3 crore",
+          "text": "逾 ₹3.3 crore",
           "converted": false
         },
         {
-          "text": "約 US$355,000",
+          "text": "約 US$348K（以當日匯率 94.80 換算）",
           "converted": true
         },
         {
-          "text": "約 12% 被凍結",
+          "text": "警方凍結 ₹40 lakh（約 12%）",
           "converted": false
         }
       ]

@@ -1394,7 +1394,9 @@ def published(ctx):
     if "page" not in ctx:
         ctx["page"] = build_c2_page()
     assert "US$441K" in ctx["page"]
-    assert "第三方整理" in ctx["page"]
+    register = ctx.get("register") or load_register()
+    for incident in register["incidents"]:
+        assert incident["sourceTierV3"] in ctx["page"]
 
 
 @step('it is not labelled "示範數字"')

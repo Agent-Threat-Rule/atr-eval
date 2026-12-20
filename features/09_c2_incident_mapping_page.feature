@@ -24,13 +24,13 @@ Feature: C2 scenario x public incidents x four consequences mapping page
 
     Examples:
       | id  | status                          |
-      | E10 | 有公布（第三方整理）            |
-      | E11 | 有公布（第三方整理）            |
-      | A1  | 有公布（二手）                  |
+      | E10 | 有公布（主流媒體）              |
+      | E11 | 有公布（主流媒體）              |
+      | A1  | 有公布（地方媒體引警方說法）    |
 
   @AC-P24-2
   Scenario: Each incident states its source tier
-    # 顯示 v3 原文的層級（含「二手」）；「二手」如何歸類是 OA-11
+    # 顯示 register 記錄的層級；E10、E11、A1 已在 2026-12-20 回原始來源核對（原本是 v3 原文的「第三方整理」「二手」）；「二手」如何歸類是 OA-11
     When the C2 mapping page is built
     Then every incident shows the source tier exactly as recorded in the register ("原始", "轉述", "第三方整理" or "二手")
 
