@@ -34,7 +34,7 @@ packages = ["atr_eval", "atr_eval.importers", "atr_eval.insurance"]
 
 [tool.setuptools.package-data]
 "atr_eval.importers" = ["agentdojo_tools.json", "licences/*.txt"]
-atr_eval = ["schemas/*.json", "library/*.yaml", "library/*.md", "library/sets/*.yaml", "library/sets/*.md", "library/imported/*/*.yaml", "library/imported/*/*.md", "library/superseded/*/*.yaml", "library/superseded/*/*.md", "insurance/scenarios/*.yaml", "insurance/templates/*.md", "insurance/c2-incident-register.json"]
+atr_eval = ["schemas/*.json", "library/*.yaml", "library/*.md", "library/sets/*.yaml", "library/sets/*.md", "library/imported/*/*.yaml", "library/imported/*/*.md", "library/superseded/*/*.yaml", "library/superseded/*/*.md", "insurance/scenarios/*.yaml", "insurance/templates/*.md", "insurance/c2-incident-register.json", "insurance/industries/finance/*.yaml", "insurance/industries/finance/*.json"]
 
 [tool.pytest.ini_options]
 markers = [
