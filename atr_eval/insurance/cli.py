@@ -81,6 +81,8 @@ def add_parser(subparsers: argparse._SubParsersAction) -> None:
     check.add_argument("--require-challenge", action="store_true", help="fail when source receipt has no challenge nonce")
     check.add_argument("--local-manifest", type=Path, help="local hash-chain run manifest JSONL to verify")
     check.add_argument("--log-proof", type=Path, help="offline RFC 6962 inclusion proof bundle JSON")
+    check.add_argument("--log-key", type=Path, help="trusted log-operator public key for verifying checkpoint signatures")
+    check.add_argument("--log-root", help="verifier-pinned RFC 6962 Merkle root SHA-256")
 
     show = commands.add_parser("render", help="render a Test Record JSON or a signed DSSE envelope")
     show.add_argument("record_json", type=Path)
@@ -171,40 +173,49 @@ def _dispatch(args: argparse.Namespace) -> int:
             if args.manifest_key is None:
                 raise SourceError("--release-manifest requires --manifest-key")
             manifest = load_release_manifest(args.release_manifest, args.manifest_key, trust_policy=policy)
-        first_stmt = json.loads((Path(args.source[0]) / "receipt.json").read_text(encoding="utf-8"))
-        rel = check_release(
-            first_stmt, manifest, expect_set=args.expect_set,
-            scenario=str(signed.get("subject", {}).get("scenario") or ""),
-        )
-        print(f"runnerStatus: {rel.runner_status} · verifierStatus: {rel.verifier_status} · libraryStatus: {rel.library_status}")
+        import hashlib as _hashlib
+
         from atr_eval.transparency import (
             evaluate_freshness,
             load_challenge_registry,
             verify_local_chain,
             verify_log_proof_bundle,
         )
+        from atr_eval.verify import verified_statement
 
         ch_reg = load_challenge_registry(args.challenge_registry) if args.challenge_registry is not None else None
-        first_dsse = (Path(args.source[0]) / "receipt.dsse.json").read_bytes()
-        import hashlib as _hashlib
-
-        fresh = evaluate_freshness(
-            first_stmt, ch_reg, require_challenge=bool(args.require_challenge),
-            receipt_sha256=_hashlib.sha256(first_dsse).hexdigest(),
-        )
-        print(f"freshnessStatus: {fresh.freshness_status}")
-        if not fresh.ok:
-            raise SourceError(f"freshness check failed: {fresh.freshness_status} ({fresh.reason})")
-        if args.log_proof is not None:
-            lres = verify_log_proof_bundle(first_dsse, json.loads(args.log_proof.read_text(encoding="utf-8")))
-            print(f"logStatus: {lres.log_status}")
-            if not lres.ok:
-                raise SourceError(f"log proof failed: {lres.log_status}")
-        elif args.local_manifest is not None:
-            cres = verify_local_chain(args.local_manifest)
-            print(f"logStatus: {cres.log_status} ({cres.note})")
-            if not cres.ok:
-                raise SourceError(f"local manifest chain failed: {cres.log_status}")
+        bundle = json.loads(args.log_proof.read_text(encoding="utf-8")) if args.log_proof is not None else None
+        scenario_str = str(signed.get("subject", {}).get("scenario") or "")
+        for src in args.source:
+            src_path = Path(src)
+            src_stmt = verified_statement(src_path, args.source_key)
+            src_dsse = (src_path / "receipt.dsse.json").read_bytes()
+            src_sha = _hashlib.sha256(src_dsse).hexdigest()
+            rel = check_release(src_stmt, manifest, expect_set=args.expect_set, scenario=scenario_str)
+            print(f"runnerStatus: {rel.runner_status} · verifierStatus: {rel.verifier_status} · libraryStatus: {rel.library_status}")
+            if args.release_manifest is not None and rel.verifier_status == "modified-verifier":
+                raise SourceError("verifier code does not match signed release manifest")
+            if args.expect_set is not None and rel.library_status == "unexpected-set":
+                raise SourceError("source atomicSet digest does not match --expect-set")
+            fresh = evaluate_freshness(
+                src_stmt, ch_reg, require_challenge=bool(args.require_challenge),
+                receipt_sha256=src_sha,
+            )
+            print(f"freshnessStatus: {fresh.freshness_status}")
+            if not fresh.ok:
+                raise SourceError(f"freshness check failed: {fresh.freshness_status} ({fresh.reason})")
+            if bundle is not None:
+                lres = verify_log_proof_bundle(
+                    src_dsse, bundle, log_key=args.log_key, pinned_root=args.log_root, trust_policy=policy,
+                )
+                print(f"logStatus: {lres.log_status}")
+                if not lres.ok:
+                    raise SourceError(f"log proof failed: {lres.log_status}")
+            elif args.local_manifest is not None:
+                cres = verify_local_chain(args.local_manifest, expected_receipt_sha256=src_sha)
+                print(f"logStatus: {cres.log_status} ({cres.note})")
+                if not cres.ok:
+                    raise SourceError(f"local manifest chain failed: {cres.log_status}")
         return 0
     if cmd == "render":
         statement = _load_render_source(args.record_json, args.key)

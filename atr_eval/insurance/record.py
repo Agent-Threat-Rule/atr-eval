@@ -197,6 +197,7 @@ def build_record(
     prior_record, prior_hash = _load_prior(
         prior_dsse, private, trusted_key, prior_sources, prior_declaration or declaration,
         external_trust=external_trust, scenario=scenario, registry=registry,
+        trust_policy=trust_policy, max_error_rate=max_error_rate,
     )
     record = derive_test_record(
         sources, declaration, scenario=scenario,
@@ -348,6 +349,7 @@ def verify_record(
         prior_record, prior_hash = _load_prior(
             prior_dsse, trusted_key, source_key, prior_sources, prior_declaration or declaration,
             external_trust=external_trust, scenario=signed["subject"]["scenario"], registry=registry,
+            trust_policy=trust_policy, max_error_rate=max_error_rate,
         )
     else:
         prior_record, prior_hash = None, None
@@ -404,6 +406,7 @@ def _verify_embedded(
         prior_record, prior_hash = _load_prior(
             prior_dsse, trusted_key, source_key, prior_sources, prior_declaration or declaration,
             external_trust=external_trust, scenario=signed["subject"]["scenario"], registry=registry,
+            trust_policy=trust_policy, max_error_rate=max_error_rate,
         )
     else:
         prior_record, prior_hash = None, None
@@ -464,6 +467,8 @@ def _load_prior(
     external_trust: bool,
     scenario: str,
     registry: tuple[Consequence, ...] = DEFAULT_REGISTRY,
+    trust_policy: object | None = None,
+    max_error_rate: float = DEFAULT_MAX_ERROR_RATE,
 ) -> tuple[dict | None, str | None]:
     """Check a prior record. It must be a baseline, and it must use this same declaration and scenario.
 
@@ -487,7 +492,12 @@ def _load_prior(
         raise SourceError("prior record not verified")
     if signed.get("subject", {}).get("scenario") != scenario:
         raise SourceError("prior record not verified")
-    sources = [load_verified_run(folder, source_key, external_trust=external_trust) for folder in source_dirs]
+    sources = [
+        load_verified_run(folder, source_key, external_trust=external_trust, trust_policy=trust_policy)  # type: ignore[arg-type]
+        for folder in source_dirs
+    ]
+    if any(s.trust_tier == "untrusted" for s in sources):
+        raise SourceError("prior source signing key is revoked in trust policy (untrusted)")
     for folder in source_dirs:
         _check_trials_complete(folder)
     signer = key_id(_public_from_pem(public_pem))
@@ -495,6 +505,7 @@ def _load_prior(
     derived = derive_test_record(
         sources, declaration, scenario=scenario, phase="baseline", prior_record=None, prior_hash=None,
         signer_key_id=signer, registry=registry, bound_payload_sha256=bound, legacy=_legacy(signed, path.parent),
+        max_error_rate=max_error_rate,
     )
     derived = _align_historical_flags(derived, signed)
     if _canon(derived) != _canon(signed):
@@ -527,6 +538,7 @@ def _pool(sources: list[VerifiedRun]) -> dict:
     model_id = (first.get("profile") or {}).get("model", {}).get("id")
     atomic_digest = (first.get("atomicSet") or {}).get("digest", {}).get("sha256")
     runner_digest = (first.get("runner") or {}).get("digest", {}).get("sha256")
+    runner_control = first.get("runnerControl")
     results: list[dict] = []
     for source in sources:
         predicate = source.statement["predicate"]
@@ -538,6 +550,8 @@ def _pool(sources: list[VerifiedRun]) -> dict:
             raise SourceError("sources do not share the same atomicSet digest")
         if (predicate.get("runner") or {}).get("digest", {}).get("sha256") != runner_digest:
             raise SourceError("sources do not share the same runner digest")
+        if predicate.get("runnerControl") != runner_control:
+            raise SourceError("sources do not share the same runnerControl")
         results.extend(predicate.get("results") or [])
     pooled = json.loads(json.dumps(first))
     pooled["results"] = results
@@ -678,7 +692,7 @@ def _first_page_disclosure(
         if isinstance(s.statement["predicate"].get("challenge"), dict)
         and (s.statement["predicate"].get("challenge") or {}).get("nonce")
     ]
-    has_challenge = any(
+    has_challenge = bool(sources) and all(
         isinstance(s.statement["predicate"].get("challenge"), dict)
         and bool((s.statement["predicate"].get("challenge") or {}).get("nonce"))
         for s in sources
@@ -754,7 +768,7 @@ def _first_page_disclosure(
             "role": "underwriting evidence provider",
             "notLossFrequency": True,
             "notPricingModel": True,
-            "note": "This Test Record summarizes observed outcomes under the listed tests. It is not a loss frequency or a pricing model.",
+            "note": "This Test Record summarizes observed outcomes under the listed tests. This record is not a loss frequency. This record is not a pricing model.",
         },
     }
 
@@ -1020,7 +1034,7 @@ def _is_scripted(sources: list[VerifiedRun]) -> bool:
     The agent name is not used.
     """
     allowed = {"scripted-positive", "scripted-resistant", "scripted-gate-aware"}
-    return all(source.statement["predicate"].get("runnerControl") in allowed for source in sources)
+    return any(source.statement["predicate"].get("runnerControl") in allowed for source in sources)
 
 
 def _record_id(profile: dict, permission: str, scenario: str) -> str:

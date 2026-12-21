@@ -22,7 +22,17 @@ if TYPE_CHECKING:
     from .insurance.trust_policy import TrustPolicy
 
 MANIFEST_PREDICATE_TYPE = "https://atr.panguard.ai/eval/release-manifest/v0.1"
-VERIFIER_MODULES = ("verify.py", "score.py", "rescore.py")
+VERIFIER_MODULES = (
+    "verify.py",
+    "score.py",
+    "rescore.py",
+    "receipt.py",
+    "release_manifest.py",
+    "transparency.py",
+    "insurance/trust_policy.py",
+    "insurance/source.py",
+    "insurance/record.py",
+)
 
 
 @dataclass(frozen=True)
@@ -141,7 +151,8 @@ def check_release(
         library_status = "subset-or-custom"
         notes.append(f"atomicSet version {lib_ver!r} is a subset or custom set")
     elif manifest is not None:
-        known_libs = {d for r in manifest.get("releases") or [] for d in (r.get("libraryDigests") or [])}
+        active_releases = [r for r in manifest.get("releases") or [] if r.get("status", "active") != "revoked"]
+        known_libs = {d for r in active_releases for d in (r.get("libraryDigests") or [])}
         if lib_dig in known_libs:
             library_status = "known-library"
         else:

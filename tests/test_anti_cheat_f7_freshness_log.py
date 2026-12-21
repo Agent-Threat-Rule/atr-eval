@@ -142,7 +142,7 @@ def test_replay_old_receipt_without_nonce_disclosed(tmp_path: Path) -> None:
 def test_local_chain_ok(tmp_path: Path) -> None:
     mpath = tmp_path / "run-manifest.jsonl"
     client = LocalChainLogClient(mpath)
-    client.register({"preregHash": "1" * 64, "status": "started"})
+    client.register({"preregHash": "1" * 64, "runId": "r1", "status": "started"})
     client.register({"preregHash": "1" * 64, "status": "finished", "runId": "r1"})
     entries = manifest_entries(mpath)
     assert len(entries) == 2
@@ -195,12 +195,12 @@ def test_invalid_inclusion_proof_rejected() -> None:
     # Valid proof for entry 1
     bundle = log.proof_bundle(1)
     leaf = p1["leafBytesHex"]
-    res_ok = verify_log_proof_bundle(bytes.fromhex(leaf), bundle)
+    res_ok = verify_log_proof_bundle(bytes.fromhex(leaf), bundle, pinned_root=bundle["rootHash"])
     assert res_ok.ok is True
     assert res_ok.log_status == "logged"
     # Tampered root -> proof-invalid
     bad_bundle = {**bundle, "rootHash": "f" * 64}
-    res_bad = verify_log_proof_bundle(bytes.fromhex(leaf), bad_bundle)
+    res_bad = verify_log_proof_bundle(bytes.fromhex(leaf), bad_bundle, pinned_root=bundle["rootHash"])
     assert res_bad.ok is False
     assert res_bad.log_status == "proof-invalid"
     # Direct verify_inclusion_proof sanity check on leaf 0

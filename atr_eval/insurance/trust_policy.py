@@ -109,6 +109,8 @@ def load_trust_policy(
             stmt = verify_envelope(raw, Path(policy_signer_key).read_text(encoding="utf-8"))
         except (ValueError, TypeError, OSError, InvalidSignature) as exc:
             raise SourceError(f"trust policy signature verification failed: {exc}") from exc
+        if stmt.get("predicateType") != POLICY_PREDICATE_TYPE:
+            raise SourceError(f"trust policy has unexpected predicateType: {stmt.get('predicateType')}")
         if bootstrap_policy is not None:
             signer_sha = public_key_sha256(Path(policy_signer_key))
             entry = bootstrap_policy.find_by_sha256(signer_sha)
@@ -116,6 +118,8 @@ def load_trust_policy(
                 raise SourceError("trust policy signer lacks policy-signer role")
         data = stmt.get("predicate") if isinstance(stmt.get("predicate"), dict) else stmt
     else:
+        if policy_signer_key is not None:
+            raise SourceError("trust policy must be a signed DSSE envelope when policy_signer_key is provided")
         data = raw
 
     if not isinstance(data, dict):

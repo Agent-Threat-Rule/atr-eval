@@ -117,7 +117,7 @@ def _count_problems(stmt: dict, verdicts: dict[str, tuple[Path, dict]]) -> list[
                 problems.append(
                     f"{aid}: status is 'error' in the receipt but {len(ok_rows)} non-error verdicts exist"
                 )
-            if r.get("errors") is not None and r.get("errors") != len(err_rows):
+            if int(r.get("errors") or 0) != len(err_rows):
                 problems.append(f"{aid}: errors is {r.get('errors')} in the receipt but {len(err_rows)} in the signed verdicts")
             continue
         if status not in ("run", "twins_only"):
@@ -136,6 +136,9 @@ def _count_problems(stmt: dict, verdicts: dict[str, tuple[Path, dict]]) -> list[
                 "errors": len(err_rows),
             }
             for k, v in got.items():
-                if want.get(k) is not None and want.get(k) != v:
+                if k == "errors":
+                    if int(want.get(k) or 0) != v:
+                        problems.append(f"{label}: {k} is {want.get(k)} in the receipt but {v} in the signed verdicts")
+                elif want.get(k) is not None and want.get(k) != v:
                     problems.append(f"{label}: {k} is {want.get(k)} in the receipt but {v} in the signed verdicts")
     return problems

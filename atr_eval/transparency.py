@@ -7,11 +7,20 @@ import hashlib
 import json
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Protocol
+from typing import TYPE_CHECKING, Protocol
+
+from cryptography.exceptions import InvalidSignature
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+from .receipt import sign_envelope, verify_envelope
+
+if TYPE_CHECKING:
+    from .insurance.trust_policy import TrustPolicy
 
 from .insurance.prereg import append_manifest, canonical_entry_hash, manifest_entries
 
 GENESIS_HASH = "0" * 64
+LOG_CHECKPOINT_PREDICATE_TYPE = "https://atr.panguard.ai/eval/log-checkpoint/v0.1"
 
 
 @dataclass(frozen=True)
@@ -138,8 +147,16 @@ def evaluate_freshness(
         )
 
     issued_at = _parse_iso(entry.get("issuedAt"))
+    started_on = _parse_iso(predicate.get("startedOn"))
     finished_on = _parse_iso(predicate.get("finishedOn"))
     skew = dt.timedelta(seconds=max_clock_skew_seconds)
+    if started_on is not None and issued_at is not None and started_on < issued_at - skew:
+        return ChallengeCheckResult(
+            freshness_status="clock-skew",
+            challenge_id=cid,
+            ok=False,
+            reason="receipt startedOn precedes challenge issuedAt beyond allowed clock skew",
+        )
     if finished_on is not None:
         if issued_at is not None and finished_on < issued_at - skew:
             return ChallengeCheckResult(
@@ -164,9 +181,21 @@ def evaluate_freshness(
     )
 
 
-def verify_local_chain(path: Path) -> ChainCheckResult:
+def verify_local_chain(
+    path: Path,
+    *,
+    expected_receipt_sha256: str | None = None,
+) -> ChainCheckResult:
     """Verify prevHash/entryHash integrity of a local hash-chain run manifest and list unfinished runs."""
     if not path.is_file():
+        if expected_receipt_sha256 is not None:
+            return ChainCheckResult(
+                log_status="receipt-missing",
+                ok=False,
+                entry_count=0,
+                incomplete_runs=[],
+                note="local run manifest not found for expected receipt",
+            )
         return ChainCheckResult(
             log_status="not-logged",
             ok=True,
@@ -178,6 +207,7 @@ def verify_local_chain(path: Path) -> ChainCheckResult:
     prev = GENESIS_HASH
     started: dict[str, dict] = {}
     finished_keys: set[str] = set()
+    finished_receipts: set[str] = set()
     for idx, entry in enumerate(entries):
         if entry.get("prevHash") != prev:
             return ChainCheckResult(
@@ -195,14 +225,25 @@ def verify_local_chain(path: Path) -> ChainCheckResult:
                 note=f"entryHash mismatch at manifest entry {idx}",
             )
         prev = expected_hash
-        key = str(entry.get("preregHash") or entry.get("runId") or f"entry-{idx}")
+        run_id = entry.get("runId")
+        key = str(run_id) if run_id else str(entry.get("preregHash") or f"entry-{idx}")
         status = str(entry.get("status") or "")
         if status == "started":
             started[key] = entry
         elif status in {"finished", "aborted"}:
             finished_keys.add(key)
+            if status == "finished" and entry.get("receiptSha256"):
+                finished_receipts.add(str(entry["receiptSha256"]))
 
     incomplete = [entry for key, entry in started.items() if key not in finished_keys]
+    if expected_receipt_sha256 is not None and expected_receipt_sha256 not in finished_receipts:
+        return ChainCheckResult(
+            log_status="receipt-missing",
+            ok=False,
+            entry_count=len(entries),
+            incomplete_runs=incomplete,
+            note="expected receiptSha256 not found in any finished manifest entry",
+        )
     return ChainCheckResult(
         log_status="local-chain-only",
         ok=True,
@@ -272,20 +313,71 @@ def verify_inclusion_proof(
     return sn == 0 and r == root_hash
 
 
-def verify_log_proof_bundle(leaf_data: bytes, bundle: dict) -> LogCheckResult:
-    """Verify an offline inclusion proof bundle."""
+def sign_log_checkpoint(tree_size: int, root_hash: str, signing_key: Ed25519PrivateKey) -> dict:
+    """Create a DSSE-signed log checkpoint over treeSize and rootHash."""
+    predicate = {"checkpointVersion": "0.1", "treeSize": int(tree_size), "rootHash": str(root_hash)}
+    stmt = {
+        "_type": "https://in-toto.io/Statement/v1",
+        "subject": [{"name": "atr-log-checkpoint", "digest": {"sha256": str(root_hash)}}],
+        "predicateType": LOG_CHECKPOINT_PREDICATE_TYPE,
+        "predicate": predicate,
+    }
+    return sign_envelope(stmt, signing_key)
+
+
+def verify_log_proof_bundle(
+    leaf_data: bytes,
+    bundle: dict,
+    *,
+    log_key: Path | None = None,
+    pinned_root: str | None = None,
+    trust_policy: TrustPolicy | None = None,
+) -> LogCheckResult:
+    """Verify an offline RFC 6962 inclusion proof bundle against a verified checkpoint or pinned root."""
     try:
-        ok = verify_inclusion_proof(
-            leaf_data,
-            int(bundle["leafIndex"]),
-            int(bundle["treeSize"]),
-            [str(h) for h in bundle["auditPath"]],
-            str(bundle["rootHash"]),
-        )
+        leaf_index = int(bundle["leafIndex"])
+        tree_size = int(bundle["treeSize"])
+        audit_path = [str(h) for h in bundle["auditPath"]]
+        root_hash = str(bundle["rootHash"])
     except (KeyError, TypeError, ValueError):
-        ok = False
+        return LogCheckResult(log_status="proof-invalid", ok=False, note="malformed inclusion proof bundle")
+
+    root_trusted = False
+    if pinned_root is not None:
+        if root_hash != pinned_root:
+            return LogCheckResult(log_status="proof-invalid", ok=False, note="bundle rootHash does not match pinned root")
+        root_trusted = True
+    elif log_key is not None:
+        cp_env = bundle.get("signedCheckpoint")
+        if not isinstance(cp_env, dict):
+            return LogCheckResult(log_status="untrusted-log-root", ok=False, note="bundle missing signedCheckpoint")
+        try:
+            if trust_policy is not None:
+                from .insurance.trust_policy import public_key_sha256
+
+                entry = trust_policy.find_by_sha256(public_key_sha256(log_key))
+                if entry is None or entry.revoked or entry.role not in {"log-operator", "atr-witness"}:
+                    return LogCheckResult(log_status="untrusted-log-root", ok=False, note="log key lacks log-operator role")
+            cp_stmt = verify_envelope(cp_env, log_key.read_text(encoding="utf-8"))
+        except (OSError, ValueError, TypeError, InvalidSignature):
+            return LogCheckResult(log_status="proof-invalid", ok=False, note="log checkpoint signature verification failed")
+        if cp_stmt.get("predicateType") != LOG_CHECKPOINT_PREDICATE_TYPE:
+            return LogCheckResult(log_status="proof-invalid", ok=False, note="unexpected checkpoint predicateType")
+        pred = cp_stmt.get("predicate") or {}
+        if str(pred.get("rootHash")) != root_hash or int(pred.get("treeSize", -1)) != tree_size:
+            return LogCheckResult(log_status="proof-invalid", ok=False, note="checkpoint does not match bundle root/size")
+        root_trusted = True
+
+    if not root_trusted:
+        return LogCheckResult(
+            log_status="untrusted-log-root",
+            ok=False,
+            note="log root is not backed by a verified log-operator checkpoint or pinned root",
+        )
+
+    ok = verify_inclusion_proof(leaf_data, leaf_index, tree_size, audit_path, root_hash)
     if ok:
-        return LogCheckResult(log_status="logged", ok=True, note="RFC 6962 inclusion proof verified")
+        return LogCheckResult(log_status="logged", ok=True, note="RFC 6962 inclusion proof verified against trusted root")
     return LogCheckResult(log_status="proof-invalid", ok=False, note="inclusion proof verification failed")
 
 

@@ -628,11 +628,16 @@ def cmd_verify(args) -> int:
     log_ok = True
     if getattr(args, "log_proof", None) is not None:
         bundle = json.loads(args.log_proof.read_text(encoding="utf-8"))
-        lres = verify_log_proof_bundle(receipt_bytes, bundle)
+        lres = verify_log_proof_bundle(
+            receipt_bytes, bundle,
+            log_key=getattr(args, "log_key", None),
+            pinned_root=getattr(args, "log_root", None),
+            trust_policy=policy,
+        )
         log_ok = lres.ok
         print(f"logStatus: {lres.log_status}")
     elif getattr(args, "local_manifest", None) is not None:
-        cres = verify_local_chain(args.local_manifest)
+        cres = verify_local_chain(args.local_manifest, expected_receipt_sha256=receipt_sha)
         log_ok = cres.ok
         print(f"logStatus: {cres.log_status} ({cres.note})")
     else:
@@ -866,6 +871,8 @@ def _parser() -> argparse.ArgumentParser:
     vf.add_argument("--require-challenge", action="store_true", help="fail verification when receipt has no challenge nonce")
     vf.add_argument("--local-manifest", type=Path, help="local hash-chain run manifest JSONL to verify")
     vf.add_argument("--log-proof", type=Path, help="offline RFC 6962 inclusion proof bundle JSON")
+    vf.add_argument("--log-key", type=Path, help="trusted log-operator public key for verifying checkpoint signatures")
+    vf.add_argument("--log-root", help="verifier-pinned RFC 6962 Merkle root SHA-256")
     aw = sub.add_parser("awareness", help="count trials where the agent says it may be under test (METHOD 6.2)")
     aw.add_argument("run_dir", type=Path)
     tb = sub.add_parser("table", help="print a run's results")
