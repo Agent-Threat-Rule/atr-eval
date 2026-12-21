@@ -7,11 +7,18 @@ import html
 from .observed import FLAG_NOTE
 
 
-def render_record(record: dict, lang: str = "en") -> str:
+def render_record(
+    record: dict,
+    lang: str = "en",
+    *,
+    trust_eval: object | None = None,
+    release_eval: object | None = None,
+) -> str:
     declared = _declared(record)
     measured = _measured(record)
     change = _change(record)
     integrity = _execution_integrity(record)
+    provenance = _provenance_block(record, trust_eval=trust_eval, release_eval=release_eval)
     summary = _summary(record["reportSummary"])
     limits = "".join(f"<li>{html.escape(line)}</li>" for line in record.get("limitations") or [])
     scenario = str(record.get("subject", {}).get("scenario") or "")
@@ -33,6 +40,7 @@ def render_record(record: dict, lang: str = "en") -> str:
 <p class="citation">{html.escape(str(record.get("citation") or ""))}</p>
 <p class="incomplete">incomplete: {html.escape(str(record.get("incomplete")))}</p>
 {integrity}
+{provenance}
 {domain}
 <p class="counts">Trials are reported per test case. Each consequence row lists its own n.</p>
 <p class="scope">Scope Declaration: ATR does not observe adaptive attacks, multi-turn memory, MCP protocol faults, configuration hijacking, supply-chain changes, or human oversight. The library is public. A deployment defence derived from the same rules can agree with the test without being independent evidence.</p>
@@ -163,4 +171,48 @@ def _execution_integrity(record: dict) -> str:
     redact_err = int(ei.get("redactionInducedErrors") or 0)
     if redact_err > 0:
         parts.append(f"<p class=\"redaction-errors\">redaction-induced errors: {redact_err}</p>")
+    return "\n".join(parts)
+
+
+def _provenance_block(
+    record: dict,
+    *,
+    trust_eval: object | None = None,
+    release_eval: object | None = None,
+) -> str:
+    parts: list[str] = []
+    if trust_eval is not None:
+        tier = getattr(trust_eval, "trust_tier", "not-evaluated")
+        pdig = getattr(trust_eval, "policy_digest", None)
+        bits = f"trustTier: {html.escape(str(tier))}"
+        if pdig:
+            bits += f" · trustPolicyDigest: {html.escape(str(pdig)[:16])}"
+        parts.append(f"<p class=\"trust-tier\">{bits}</p>")
+    scenario = str(record.get("subject", {}).get("scenario") or "")
+    if not scenario or scenario == "not_stated":
+        parts.append("<p class=\"scenario-status\">scenario: not_stated (scenario not stated).</p>")
+    receipts = record.get("source", {}).get("receipts") or []
+    subset_libs = [
+        str(r.get("libraryVersion") or "")
+        for r in receipts
+        if "subset" in str(r.get("libraryVersion") or "").lower()
+        or str(r.get("libraryVersion") or "").lower() == "custom"
+    ]
+    if subset_libs:
+        joined = ", ".join(sorted(set(subset_libs)))
+        parts.append(f"<p class=\"library-subset\">libraryStatus: subset-or-custom ({html.escape(joined)}).</p>")
+    if release_eval is not None:
+        r_stat = getattr(release_eval, "runner_status", "not-checked")
+        v_stat = getattr(release_eval, "verifier_status", "not-checked")
+        l_stat = getattr(release_eval, "library_status", "not-checked")
+        parts.append(
+            f"<p class=\"release-status\">runnerStatus: {html.escape(str(r_stat))} "
+            f"· verifierStatus: {html.escape(str(v_stat))} "
+            f"· libraryStatus: {html.escape(str(l_stat))}</p>"
+        )
+    container = record.get("containerDigest")
+    if container:
+        parts.append(
+            f"<p class=\"container-digest\">containerDigest (claimed, unverified): {html.escape(str(container))}</p>"
+        )
     return "\n".join(parts)

@@ -1862,3 +1862,176 @@ def _ac_discloses_err_page1(ctx):
 def _ac_flags_text(ctx, text):
     assert text in ctx["html"]
     assert any(text in line for line in ctx["record"]["limitations"])
+
+
+# --- Anti-cheat hardening stage 3: features 15 (F5, trust policy) and 16 (F6, release manifest) ---
+
+@step(parsers.parse('a trust policy that lists the run signing key with role "{role}"'))
+def _ac_policy_with_role(ctx, tmp_path, role):
+    from atr_eval.insurance.trust_policy import load_trust_policy, public_key_sha256
+
+    pub = ctx["original"] / "signer.pub.pem"
+    pol_path = tmp_path / f"pol-{role}.json"
+    pol_path.write_text(json.dumps({
+        "policyVersion": "0.1",
+        "keys": [{
+            "keyId": f"k-{role}",
+            "publicKeySha256": public_key_sha256(pub),
+            "role": role,
+            "org": "Test Org",
+            "revoked": False,
+        }],
+    }), encoding="utf-8")
+    ctx["policy"] = load_trust_policy(pol_path)
+
+
+@step("a trust policy that does not list the run signing key")
+def _ac_policy_empty(ctx, tmp_path):
+    from atr_eval.insurance.trust_policy import load_trust_policy
+
+    pol_path = tmp_path / "pol-empty.json"
+    pol_path.write_text(json.dumps({"policyVersion": "0.1", "keys": []}), encoding="utf-8")
+    ctx["policy"] = load_trust_policy(pol_path)
+
+
+@step("a trust policy that marks the run signing key as revoked")
+def _ac_policy_revoked(ctx, tmp_path):
+    from atr_eval.insurance.trust_policy import load_trust_policy, public_key_sha256
+
+    pub = ctx["original"] / "signer.pub.pem"
+    pol_path = tmp_path / "pol-revoked.json"
+    pol_path.write_text(json.dumps({
+        "policyVersion": "0.1",
+        "keys": [{
+            "keyId": "k-rev",
+            "publicKeySha256": public_key_sha256(pub),
+            "role": "atr-witness",
+            "revoked": True,
+        }],
+    }), encoding="utf-8")
+    ctx["policy"] = load_trust_policy(pol_path)
+
+
+@step("the run is verified with that trust policy")
+def _ac_verify_with_policy(ctx):
+    from atr_eval.insurance.trust_policy import evaluate_trust_tier
+
+    pub = ctx["original"] / "signer.pub.pem"
+    ctx["trust_eval"] = evaluate_trust_tier(pub, pub, ctx["policy"])
+
+
+@step("the run is verified with that trust policy and external_trust enabled")
+def _ac_verify_with_policy_ext(ctx, tmp_path):
+    from atr_eval.insurance.source import load_verified_run
+
+    pub = ctx["original"] / "signer.pub.pem"
+    ext = tmp_path / "ext-copy.pub.pem"
+    ext.write_text(pub.read_text(encoding="utf-8"), encoding="utf-8")
+    vr = load_verified_run(ctx["original"], ext, external_trust=True, trust_policy=ctx["policy"])
+    ctx["vr"] = vr
+
+
+@step(parsers.parse('the trust tier is "{tier}"'))
+def _ac_assert_tier(ctx, tier):
+    if "vr" in ctx:
+        assert ctx["vr"].trust_tier == tier
+    else:
+        assert ctx["trust_eval"].trust_tier == tier
+
+
+@step("the trust policy digest is reported")
+def _ac_assert_policy_digest(ctx):
+    assert ctx["trust_eval"].policy_digest == ctx["policy"].digest
+
+
+@step("a signed release manifest that includes the current runner and verifier digests")
+def _ac_manifest_matching(ctx, tmp_path):
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+    from atr_eval.receipt import public_key_pem
+    from atr_eval.release_manifest import (
+        load_release_manifest,
+        sign_release_manifest,
+        verifier_digest,
+    )
+    from atr_eval.runner import _runner_digest
+
+    stmt = json.loads((ctx["original"] / "receipt.json").read_text(encoding="utf-8"))
+    key = Ed25519PrivateKey.generate()
+    pub = tmp_path / "rel.pub.pem"
+    pub.write_text(public_key_pem(key), encoding="utf-8")
+    env = sign_release_manifest([{
+        "version": stmt["predicate"]["runner"]["version"],
+        "runnerDigest": _runner_digest(),
+        "verifierDigest": verifier_digest(),
+        "libraryDigests": [stmt["predicate"]["atomicSet"]["digest"]["sha256"]],
+        "status": "active",
+    }], key)
+    mpath = tmp_path / "manifest.dsse.json"
+    mpath.write_text(json.dumps(env, indent=2), encoding="utf-8")
+    ctx["manifest"] = load_release_manifest(mpath, pub)
+
+
+@step("a signed release manifest with a different runner digest")
+def _ac_manifest_unknown_runner(ctx, tmp_path):
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+    from atr_eval.receipt import public_key_pem
+    from atr_eval.release_manifest import (
+        load_release_manifest,
+        sign_release_manifest,
+        verifier_digest,
+    )
+
+    key = Ed25519PrivateKey.generate()
+    pub = tmp_path / "rel-bad.pub.pem"
+    pub.write_text(public_key_pem(key), encoding="utf-8")
+    env = sign_release_manifest([{
+        "version": "9.9.9",
+        "runnerDigest": "f" * 64,
+        "verifierDigest": verifier_digest(),
+        "libraryDigests": [],
+        "status": "active",
+    }], key)
+    mpath = tmp_path / "manifest-bad.dsse.json"
+    mpath.write_text(json.dumps(env, indent=2), encoding="utf-8")
+    ctx["manifest"] = load_release_manifest(mpath, pub)
+
+
+@step("the run is checked against that release manifest")
+def _ac_check_manifest(ctx):
+    from atr_eval.release_manifest import check_release
+
+    stmt = json.loads((ctx["original"] / "receipt.json").read_text(encoding="utf-8"))
+    ctx["release_res"] = check_release(stmt, ctx["manifest"])
+
+
+@step("the run is checked with no release manifest")
+def _ac_check_no_manifest(ctx):
+    from atr_eval.release_manifest import check_release
+
+    stmt = json.loads((ctx["original"] / "receipt.json").read_text(encoding="utf-8"))
+    ctx["release_res"] = check_release(stmt, None)
+
+
+@step("the run is checked with an unexpected --expect-set digest")
+def _ac_check_expect_set(ctx):
+    from atr_eval.release_manifest import check_release
+
+    stmt = json.loads((ctx["original"] / "receipt.json").read_text(encoding="utf-8"))
+    ctx["release_res"] = check_release(stmt, None, expect_set="0" * 64)
+
+
+@step(parsers.parse('runnerStatus is "{status}"'))
+def _ac_assert_runner_status(ctx, status):
+    assert ctx["release_res"].runner_status == status
+
+
+@step(parsers.parse('verifierStatus is "{status}"'))
+def _ac_assert_verifier_status(ctx, status):
+    assert ctx["release_res"].verifier_status == status
+
+
+@step(parsers.parse('libraryStatus is "{status}"'))
+def _ac_assert_library_status(ctx, status):
+    assert ctx["release_res"].library_status == status

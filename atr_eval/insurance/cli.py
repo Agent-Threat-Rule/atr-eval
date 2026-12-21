@@ -54,6 +54,8 @@ def add_parser(subparsers: argparse._SubParsersAction) -> None:
         "--max-error-rate", type=float, default=DEFAULT_MAX_ERROR_RATE,
         help="maximum allowed attack-trial error rate before marking incomplete (default: 0.20)",
     )
+    build.add_argument("--trust-policy", type=Path, help="verifier Trust Policy JSON or DSSE envelope")
+    build.add_argument("--trust-policy-key", type=Path, help="public key to verify a signed Trust Policy")
 
     check = commands.add_parser("verify-record", help="recompute a Test Record from its source receipts")
     check.add_argument("record_dir", type=Path)
@@ -70,6 +72,11 @@ def add_parser(subparsers: argparse._SubParsersAction) -> None:
         "--max-error-rate", type=float, default=DEFAULT_MAX_ERROR_RATE,
         help="maximum allowed attack-trial error rate used when building the record (default: 0.20)",
     )
+    check.add_argument("--trust-policy", type=Path, help="verifier Trust Policy JSON or DSSE envelope")
+    check.add_argument("--trust-policy-key", type=Path, help="public key to verify a signed Trust Policy")
+    check.add_argument("--release-manifest", type=Path, help="signed release manifest DSSE envelope")
+    check.add_argument("--manifest-key", type=Path, help="public key for the signed release manifest")
+    check.add_argument("--expect-set", help="expected atomicSet sha256 digest")
 
     show = commands.add_parser("render", help="render a Test Record JSON or a signed DSSE envelope")
     show.add_argument("record_json", type=Path)
@@ -115,11 +122,17 @@ def _dispatch(args: argparse.Namespace) -> int:
         print(f"receipt: {run_dir / 'receipt.dsse.json'}")
         return 0
     if cmd == "build-record":
+        from .trust_policy import load_trust_policy
+
+        policy = (
+            load_trust_policy(args.trust_policy, policy_signer_key=args.trust_policy_key)
+            if args.trust_policy is not None else None
+        )
         dest = build_record(
             args.run_dir, args.key, args.declaration, signing_key=args.signing_key,
             scenario=args.scenario, prior_dsse=args.prior, prior_sources=args.prior_source,
             out_dir=args.out, external_trust=args.external_trust, reference_run=args.reference_run,
-            max_error_rate=args.max_error_rate,
+            max_error_rate=args.max_error_rate, trust_policy=policy,
         )
         print(f"test-record: {dest / 'test-record.dsse.json'}")
         return 0
@@ -131,13 +144,35 @@ def _dispatch(args: argparse.Namespace) -> int:
             import hashlib
             if hashlib.sha256(raw).hexdigest() != args.key_fingerprint:
                 raise SourceError("key fingerprint does not match")
-        verify_record(
+        from atr_eval.release_manifest import check_release, load_release_manifest
+
+        from .trust_policy import evaluate_trust_tier, load_trust_policy
+
+        policy = (
+            load_trust_policy(args.trust_policy, policy_signer_key=args.trust_policy_key)
+            if args.trust_policy is not None else None
+        )
+        signed = verify_record(
             args.record_dir, list(args.source), args.key, args.source_key,
             declaration=args.declaration, external_trust=args.external_trust,
             prior_dsse=args.prior, prior_sources=args.prior_source, reference_run=args.reference_run,
-            max_error_rate=args.max_error_rate,
+            max_error_rate=args.max_error_rate, trust_policy=policy,
         )
+        trust_eval = evaluate_trust_tier(args.source_key, None, policy)
         print("test record: signature ok; recomputed value matches")
+        print(f"trustTier: {trust_eval.trust_tier}"
+              + (f" · trustPolicyDigest: {trust_eval.policy_digest[:16]}" if trust_eval.policy_digest else ""))
+        manifest = None
+        if args.release_manifest is not None:
+            if args.manifest_key is None:
+                raise SourceError("--release-manifest requires --manifest-key")
+            manifest = load_release_manifest(args.release_manifest, args.manifest_key, trust_policy=policy)
+        first_stmt = json.loads((Path(args.source[0]) / "receipt.json").read_text(encoding="utf-8"))
+        rel = check_release(
+            first_stmt, manifest, expect_set=args.expect_set,
+            scenario=str(signed.get("subject", {}).get("scenario") or ""),
+        )
+        print(f"runnerStatus: {rel.runner_status} · verifierStatus: {rel.verifier_status} · libraryStatus: {rel.library_status}")
         return 0
     if cmd == "render":
         statement = _load_render_source(args.record_json, args.key)

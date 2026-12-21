@@ -462,8 +462,8 @@ def _copy_evidence(rows: list[dict], work: Path, run_dir: Path) -> None:
 
 # Modules that only present or check results. They read receipts and evidence after a run and cannot change a trial,
 # so the runner digest leaves them out: a fix to a report or a translation does not change which code made a receipt.
-VIEW_MODULES = frozenset({"report.py", "i18n.py", "badge.py", "gate.py", "blue.py", "export.py", "verify.py",
-                          "score.py", "inspect_receipt.py"})  # not rescore.py: the runner uses it to check redacted verdicts
+VIEW_MODULES = frozenset({"report.py", "i18n.py", "badge.py", "gate.py", "blue.py", "export.py",
+                          "score.py", "inspect_receipt.py"})  # verify.py and rescore.py stay covered by runner.digest
 
 
 def _prereg_hash_for_run() -> str | None:
