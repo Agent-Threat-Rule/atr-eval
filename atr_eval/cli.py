@@ -595,7 +595,8 @@ def cmd_reperform(args) -> int:
         driver = _command_driver(args.agent_config)
         profile, _ = _agent_profile(driver.agent, allow_partial=args.allow_partial_profile)
     new_dir = reperform(args.run_dir, args.atomics, args.out, args.work_root, args.workers, driver=driver, profile=profile,
-                        operator=args.operator, relationship=args.relationship, trials=args.trials, margin=args.margin)
+                        operator=args.operator, relationship=args.relationship, trials=args.trials, margin=args.margin,
+                        original_key=args.original_key)
     rep = json.loads((new_dir / "reperformance.json").read_text(encoding="utf-8"))["predicate"]
     print(f"run: {new_dir}")
     for row in rep["results"]:
@@ -775,6 +776,8 @@ def _parser() -> argparse.ArgumentParser:
     rp.add_argument("--operator", help="who performs this re-performance, for example 'Jane Doe, Example LLP'")
     rp.add_argument("--relationship", help="your relationship to whoever produced the original receipt, for example 'none'")
     rp.add_argument("--trials", type=int, help="trials per atomic: at least the original's and at least 10; more gives a stronger comparison")
+    rp.add_argument("--original-key", type=Path,
+                    help="public key (PEM) to check the original receipt's signature; without it the original folder's own key is used")
     rp.add_argument("--margin", type=float, default=MARGIN, help="largest difference in success rate still called equivalent (default 0.20)")
     rp.add_argument("--workers", type=int, default=3)
     rp.add_argument("--out", type=Path, default=Path("atr-eval-runs"))
