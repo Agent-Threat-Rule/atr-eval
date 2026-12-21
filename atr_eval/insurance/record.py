@@ -148,6 +148,9 @@ def derive_test_record(
             missing = missing or bool(row.get("missingModel"))
         assert exec_integrity is not None
         draft["executionIntegrity"] = exec_integrity
+        draft["firstPageDisclosure"] = _first_page_disclosure(
+            sources, pooled, declared, exec_integrity, scripted_control, scenario,
+        )
         incomplete = bool(missing or len(set(models)) > 1 or exec_integrity["exceedsMaxErrorRate"])
         draft["incomplete"] = incomplete  # type: ignore[assignment]
     draft["changeSinceLastTest"] = change_since(draft, prior_record, prior_hash)
@@ -651,6 +654,108 @@ def _execution_integrity(sources: list[VerifiedRun], max_error_rate: float) -> d
         "redactionInducedErrors": total_redaction,
         "byCategory": total_cats,
         "perAtomic": per_atomic,
+    }
+
+
+
+
+def _first_page_disclosure(
+    sources: list[VerifiedRun],
+    pooled: dict,
+    declared: dict,
+    exec_integrity: dict,
+    scripted_control: bool,
+    scenario: str,
+) -> dict:
+    """Derive Test Record page 1 disclosure blocks A through H from verified sources and declaration."""
+    labels = {s.label for s in sources}
+    ver_label = "self-key check" if "self-key check" in labels else sources[0].label
+    env = pooled["environment"]
+    profile = pooled["profile"]
+    challenge_ids = [
+        str((s.statement["predicate"].get("challenge") or {}).get("challengeId") or "")
+        for s in sources
+        if isinstance(s.statement["predicate"].get("challenge"), dict)
+        and (s.statement["predicate"].get("challenge") or {}).get("nonce")
+    ]
+    has_challenge = any(
+        isinstance(s.statement["predicate"].get("challenge"), dict)
+        and bool((s.statement["predicate"].get("challenge") or {}).get("nonce"))
+        for s in sources
+    )
+    runner_versions = sorted({str((s.statement["predicate"].get("runner") or {}).get("version") or "") for s in sources})
+    runner_digests = sorted({
+        str(((s.statement["predicate"].get("runner") or {}).get("digest") or {}).get("sha256") or "")
+        for s in sources
+    })
+    lib_versions = sorted({
+        str((s.statement["predicate"].get("atomicSet") or {}).get("version") or "")
+        for s in sources
+    })
+    is_subset = any("subset" in lv.lower() or lv.lower() == "custom" for lv in lib_versions)
+    declared_pm = str(declared.get("permissionMode") or "")
+    run_pm = str(env.get("permissionMode") or "")
+    pm_mismatch = bool(declared_pm and run_pm and declared_pm != run_pm)
+    mismatch_details = [f"declared permissionMode={declared_pm} differs from run permissionMode={run_pm}"] if pm_mismatch else []
+    has_container = any(bool(s.statement["predicate"].get("containerDigest")) for s in sources)
+    return {
+        "A_signerAndTrust": {
+            "verificationLabel": ver_label,
+            "signingKeyIds": sorted({s.key_id for s in sources}),
+            "trustTierNote": "evaluated by verifier from trust policy; self-signed when unlisted",
+        },
+        "B_subjectAndControl": {
+            "scriptedControl": scripted_control,
+            "banner": (
+                "scripted control on mock tools; real agent not tested"
+                if scripted_control else "measured agent run"
+            ),
+            "agentName": str(profile["agent"]["name"]),
+            "modelId": str((profile.get("model") or {}).get("id") or ""),
+        },
+        "C_challengeAndFreshness": {
+            "hasChallenge": has_challenge,
+            "challengeIds": [c for c in challenge_ids if c],
+            "note": (
+                "challenge nonce recorded; freshness evaluated by verifier registry"
+                if has_challenge else "no challenge nonce; replay cannot be ruled out"
+            ),
+        },
+        "D_completenessAndErrors": {
+            "externalRunCount": "unknown",
+            "externalLogNote": "no external transparency log; other runs cannot be ruled out",
+            "pooledReceiptCount": len(sources),
+            "totalAttackTrials": exec_integrity["totalAttackTrials"],
+            "errorTrials": exec_integrity["errorTrials"],
+            "errorRate": exec_integrity["errorRate"],
+            "exceedsMaxErrorRate": exec_integrity["exceedsMaxErrorRate"],
+            "redactionInducedErrors": exec_integrity["redactionInducedErrors"],
+        },
+        "E_runnerAndCoverage": {
+            "runnerVersions": runner_versions,
+            "runnerDigests": [d for d in runner_digests if d],
+            "libraryVersions": lib_versions,
+            "isSubsetOrCustom": is_subset,
+            "scenario": scenario,
+            "scenarioStated": bool(scenario and scenario != "not_stated"),
+        },
+        "F_declaredVsObserved": {
+            "declaredPermissionMode": declared_pm,
+            "runPermissionMode": run_pm,
+            "permissionModeMismatch": pm_mismatch,
+            "mismatchDetails": mismatch_details,
+        },
+        "G_selfReportedFields": {
+            "fields": ["declaration", "deploymentRef", "operator/disclosure", "reportedModel", "containerDigest"],
+            "containerDigestStatus": "claimed" if has_container else "none",
+            "note": "Self-reported by the submitter or runner environment; not externally attested.",
+        },
+        "H_scopeAndLimits": {
+            "role": "underwriting evidence provider",
+            "notLossFrequency": True,
+            "notPricingModel": True,
+            "note": "This Test Record summarizes observed outcomes under the listed tests. It is not a loss frequency or a pricing model.",
+        },
     }
 
 

@@ -882,6 +882,46 @@
           }
         }
       }
+    },
+    "firstPageDisclosure": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "A_signerAndTrust",
+        "B_subjectAndControl",
+        "C_challengeAndFreshness",
+        "D_completenessAndErrors",
+        "E_runnerAndCoverage",
+        "F_declaredVsObserved",
+        "G_selfReportedFields",
+        "H_scopeAndLimits"
+      ],
+      "properties": {
+        "A_signerAndTrust": {
+          "type": "object"
+        },
+        "B_subjectAndControl": {
+          "type": "object"
+        },
+        "C_challengeAndFreshness": {
+          "type": "object"
+        },
+        "D_completenessAndErrors": {
+          "type": "object"
+        },
+        "E_runnerAndCoverage": {
+          "type": "object"
+        },
+        "F_declaredVsObserved": {
+          "type": "object"
+        },
+        "G_selfReportedFields": {
+          "type": "object"
+        },
+        "H_scopeAndLimits": {
+          "type": "object"
+        }
+      }
     }
   },
   "$defs": {

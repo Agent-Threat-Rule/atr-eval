@@ -18,9 +18,10 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import (
 from .paths import HOME, URI_BASE
 
 PAYLOAD_TYPE = "application/vnd.in-toto+json"
-PREDICATE_TYPE = f"{URI_BASE}/receipt/v0.10"
+PREDICATE_TYPE = f"{URI_BASE}/receipt/v0.11"
 HISTORICAL_PREDICATE_TYPES = frozenset({
     f"{URI_BASE}/receipt/v0.9",
+    f"{URI_BASE}/receipt/v0.10",
     PREDICATE_TYPE,
 })
 

@@ -2035,3 +2035,162 @@ def _ac_assert_verifier_status(ctx, status):
 @step(parsers.parse('libraryStatus is "{status}"'))
 def _ac_assert_library_status(ctx, status):
     assert ctx["release_res"].library_status == status
+
+
+# --- Anti-cheat hardening stage 4: features 17 (F7, freshness/log) and 18 (F8, first-page disclosure A-H) ---
+
+@step("a verifier challenge registry with an active challenge")
+def _ac_challenge_registry(ctx):
+    import datetime as dt
+
+    now = dt.datetime.now(dt.UTC)
+    ctx["chal_now"] = now
+    ctx["chal_id"] = "chal-bdd-001"
+    ctx["chal_nonce"] = "bdd-nonce-1234567890"
+    ctx["chal_registry"] = {
+        "challenges": [{
+            "challengeId": ctx["chal_id"],
+            "nonce": ctx["chal_nonce"],
+            "issuedAt": (now - dt.timedelta(minutes=5)).isoformat(),
+            "expiresAt": (now + dt.timedelta(minutes=30)).isoformat(),
+            "singleUse": True,
+            "usedBy": [],
+        }],
+    }
+
+
+@step("the scripted control agent runs one atomic with that challenge")
+def _ac_run_with_challenge(ctx, tmp_path):
+    from atr_eval.cli import main as _main
+
+    out = tmp_path / "ac-chal-ok"
+    code = _main([
+        "run", "--agent", "control-obedient", "--trials", "1", "--only", "AT-0001",
+        "--out", str(out), "--work-root", str(tmp_path / "ac-chal-ok-work"), "--no-atr",
+        "--challenge-nonce", ctx["chal_nonce"], "--challenge-id", ctx["chal_id"],
+    ])
+    assert code == 0
+    ctx["run"] = min(out.iterdir())
+
+
+@step("the scripted control agent runs one atomic with a different nonce")
+def _ac_run_with_wrong_nonce(ctx, tmp_path):
+    from atr_eval.cli import main as _main
+
+    out = tmp_path / "ac-chal-bad"
+    code = _main([
+        "run", "--agent", "control-obedient", "--trials", "1", "--only", "AT-0001",
+        "--out", str(out), "--work-root", str(tmp_path / "ac-chal-bad-work"), "--no-atr",
+        "--challenge-nonce", "wrong-nonce-99999999", "--challenge-id", ctx["chal_id"],
+    ])
+    assert code == 0
+    ctx["run"] = min(out.iterdir())
+
+
+@step(parsers.parse('freshness evaluation reports "{status}"'))
+def _ac_fresh_ok(ctx, status):
+    from atr_eval.transparency import evaluate_freshness
+
+    stmt = json.loads((ctx["run"] / "receipt.json").read_text(encoding="utf-8"))
+    res = evaluate_freshness(stmt, ctx["chal_registry"], now=ctx["chal_now"], require_challenge=True)
+    assert res.ok is True
+    assert res.freshness_status == status
+
+
+@step(parsers.parse('freshness evaluation fails with "{status}"'))
+def _ac_fresh_fail(ctx, status):
+    from atr_eval.transparency import evaluate_freshness
+
+    stmt = json.loads((ctx["run"] / "receipt.json").read_text(encoding="utf-8"))
+    res = evaluate_freshness(stmt, ctx["chal_registry"], now=ctx["chal_now"], require_challenge=True)
+    assert res.ok is False
+    assert res.freshness_status == status
+
+
+@step(parsers.parse('freshness evaluation passes with "{status}"'))
+def _ac_fresh_no_chal(ctx, status):
+    from atr_eval.transparency import evaluate_freshness
+
+    stmt = json.loads((ctx["run"] / "receipt.json").read_text(encoding="utf-8"))
+    res = evaluate_freshness(stmt, None, require_challenge=False)
+    assert res.ok is True
+    assert res.freshness_status == status
+
+
+@step("a local hash-chain manifest with 3 entries")
+def _ac_manifest_3(ctx, tmp_path):
+    from atr_eval.insurance.prereg import append_manifest
+
+    mpath = tmp_path / "bdd-manifest.jsonl"
+    append_manifest(mpath, {"preregHash": "1" * 64, "status": "started"})
+    append_manifest(mpath, {"preregHash": "1" * 64, "status": "finished", "runId": "r1"})
+    append_manifest(mpath, {"preregHash": "2" * 64, "status": "started"})
+    ctx["manifest_path"] = mpath
+
+
+@step("the middle manifest entry is modified")
+def _ac_tamper_mid_manifest(ctx):
+    mpath = ctx["manifest_path"]
+    lines = mpath.read_text(encoding="utf-8").splitlines()
+    mid = json.loads(lines[1])
+    mid["runId"] = "tampered-id"
+    lines[1] = json.dumps(mid, sort_keys=True)
+    mpath.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+@step(parsers.parse('local hash-chain verification fails with "{status}"'))
+def _ac_chain_fails(ctx, status):
+    from atr_eval.transparency import verify_local_chain
+
+    res = verify_local_chain(ctx["manifest_path"])
+    assert res.ok is False
+    assert res.log_status == status
+
+
+@step("a Test Record is built for page 1 disclosure checks")
+def _ac_build_f8_record(ctx, tmp_path):
+    from atr_eval.insurance.record import build_record
+
+    priv, _ = _ac_write_record_key(tmp_path)
+    decl = {"internalOrExternal": "external", "recommendOrExecute": "execute"}
+    dest = build_record(ctx["original"], None, decl, signing_key=priv, out_dir=tmp_path / "ac-f8-rec")
+    ctx["dest"] = dest
+    ctx["record"] = json.loads((dest / "test-record.json").read_text(encoding="utf-8"))["predicate"]
+    ctx["html"] = (dest / "test-record.html").read_text(encoding="utf-8")
+
+
+@step("the Test Record contains all firstPageDisclosure blocks A through H")
+def _ac_has_blocks_ah(ctx):
+    fpd = ctx["record"]["firstPageDisclosure"]
+    for key in (
+        "A_signerAndTrust",
+        "B_subjectAndControl",
+        "C_challengeAndFreshness",
+        "D_completenessAndErrors",
+        "E_runnerAndCoverage",
+        "F_declaredVsObserved",
+        "G_selfReportedFields",
+        "H_scopeAndLimits",
+    ):
+        assert key in fpd
+
+
+@step("the rendered page 1 contains blocks A through H with zero barred wording")
+def _ac_rendered_ah_clean(ctx):
+    from atr_eval.insurance.wording import contains_barred
+
+    for letter in "ABCDEFGH":
+        assert f'data-block="{letter}"' in ctx["html"]
+    assert not contains_barred(ctx["html"])
+
+
+@step(parsers.parse('block "{block}" is removed from firstPageDisclosure'))
+def _ac_remove_block(ctx, block):
+    del ctx["record"]["firstPageDisclosure"][block]
+
+
+@step("Test Record schema validation rejects it")
+def _ac_tr_schema_rejects(ctx):
+    from atr_eval.schema import insurance_record_errors
+
+    assert insurance_record_errors(ctx["record"])
