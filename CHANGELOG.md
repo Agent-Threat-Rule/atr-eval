@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Receipt `preregHash`
+
+A run started with `ATR_EVAL_PREREG` already wrote `preregHash` into the receipt predicate, but draft 0.10 of
+`receipt-predicate.schema.json` rejected that optional field (`additionalProperties: false`). The schema now accepts
+`preregHash` as a 64-character lowercase hex digest. Receipts without the field stay valid. The predicate type URI
+remains `receipt/v0.10`.
+
 ### Insurance Test Record
 
 Optional Test Record fields, schema draft 0.10. A Test Record is its own statement
