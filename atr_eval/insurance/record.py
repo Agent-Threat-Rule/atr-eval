@@ -712,6 +712,14 @@ def _first_page_disclosure(
     pm_mismatch = bool(declared_pm and run_pm and declared_pm != run_pm)
     mismatch_details = [f"declared permissionMode={declared_pm} differs from run permissionMode={run_pm}"] if pm_mismatch else []
     has_container = any(bool(s.statement["predicate"].get("containerDigest")) for s in sources)
+    unhashed_error_categories = False
+    for source in sources:
+        for result in source.statement["predicate"].get("results") or []:
+            error_count = int(result.get("errors") or 0)
+            if result.get("status") == "error":
+                error_count = max(error_count, 1)
+            if error_count and not ((result.get("errorEvidence") or {}).get("sha256")):
+                unhashed_error_categories = True
     return {
         "A_signerAndTrust": {
             "verificationLabel": ver_label,
@@ -744,6 +752,11 @@ def _first_page_disclosure(
             "errorRate": exec_integrity["errorRate"],
             "exceedsMaxErrorRate": exec_integrity["exceedsMaxErrorRate"],
             "redactionInducedErrors": exec_integrity["redactionInducedErrors"],
+            "errorCategoryDigestNote": (
+                "error category strings are not hashed on this receipt"
+                if unhashed_error_categories else
+                "error category strings are covered by a signed digest when error trials exist"
+            ),
         },
         "E_runnerAndCoverage": {
             "runnerVersions": runner_versions,
@@ -1028,10 +1041,11 @@ def _source(
 
 
 def _is_scripted(sources: list[VerifiedRun]) -> bool:
-    """True when every source receipt carries an explicit scripted-control marker.
+    """True when any source receipt carries an explicit scripted-control marker.
 
     The marker is ``runnerControl`` on the receipt predicate, written by the scenario driver.
-    The agent name is not used.
+    The agent name is not used. Mixed pooling is rejected separately so a scripted source
+    cannot hide behind a real-agent receipt.
     """
     allowed = {"scripted-positive", "scripted-resistant", "scripted-gate-aware"}
     return any(source.statement["predicate"].get("runnerControl") in allowed for source in sources)

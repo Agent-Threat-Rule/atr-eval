@@ -604,6 +604,13 @@ def cmd_verify(args) -> int:
     print(f"runnerStatus: {rel.runner_status} · verifierStatus: {rel.verifier_status} · libraryStatus: {rel.library_status}")
     if rel.container_digest_status == "claimed":
         print("containerDigest: claimed (self-reported by runner, not externally attested)")
+    release_ok = True
+    if getattr(args, "release_manifest", None) is not None and rel.verifier_status == "modified-verifier":
+        print("verifier code does not match signed release manifest")
+        release_ok = False
+    if getattr(args, "expect_set", None) is not None and rel.library_status == "unexpected-set":
+        print("source atomicSet digest does not match --expect-set")
+        release_ok = False
     from atr_eval.transparency import (
         evaluate_freshness,
         load_challenge_registry,
@@ -640,9 +647,12 @@ def cmd_verify(args) -> int:
         cres = verify_local_chain(args.local_manifest, expected_receipt_sha256=receipt_sha)
         log_ok = cres.ok
         print(f"logStatus: {cres.log_status} ({cres.note})")
+        if cres.incomplete_runs:
+            ids = ", ".join(str(entry.get("runId") or entry.get("preregHash") or "?") for entry in cres.incomplete_runs)
+            print(f"incompleteRuns: {len(cres.incomplete_runs)} ({ids})")
     else:
         print("logStatus: not-logged")
-    ok = v.ok and trust_eval.trust_tier != "untrusted" and fresh.ok and log_ok
+    ok = v.ok and trust_eval.trust_tier != "untrusted" and fresh.ok and log_ok and release_ok
     _print_verify_label(ok, v.trusted_key if policy is None else trust_eval.trust_tier in {"org-key", "witnessed-atr-key"})
     return 0 if ok else 1
 

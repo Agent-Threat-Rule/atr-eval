@@ -20,9 +20,12 @@ def _registry() -> tuple[Registry, dict]:
     docs = {n: json.loads((_DIR / n).read_text(encoding="utf-8")) for n in _NAMES}
     resources = [(d["$id"], Resource.from_contents(d)) for d in docs.values()]
     resources += [(n, Resource.from_contents(d)) for n, d in docs.items()]
-    # Draft 0.10 receipt schema resolves sibling refs against its own $id directory.
+    # Receipt schema $id directory is used to resolve sibling $ref values such as profile.schema.json.
     profile = docs["profile.schema.json"]
+    test_record = docs["test-record.schema.json"]
     resources.append(("https://agentthreatrule.org/eval/0.10/profile.schema.json", Resource.from_contents(profile)))
+    resources.append(("https://agentthreatrule.org/eval/0.11/profile.schema.json", Resource.from_contents(profile)))
+    resources.append(("https://agentthreatrule.org/eval/0.11/test-record.schema.json", Resource.from_contents(test_record)))
     return Registry().with_resources(resources), docs
 
 

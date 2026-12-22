@@ -1794,6 +1794,10 @@ def _ac_make_error_run(tmp_path: Path, name: str, total: int, errors: list[str])
     res["successes"] = sum(1 for v in ok_v if v.get("success"))
     res["errors"] = len(errors)
     res["evidence"] = {"sha256": hashlib.sha256("".join(sorted(evidence_digest(f) for f in ok_folders)).encode()).hexdigest()}
+    if err_folders:
+        res["errorEvidence"] = {
+            "sha256": hashlib.sha256("".join(sorted(evidence_digest(f) for f in err_folders)).encode()).hexdigest()
+        }
     key = Ed25519PrivateKey.generate()
     env = sign_envelope(stmt, key)
     (run_dir / "receipt.json").write_text(json.dumps(stmt, indent=2), encoding="utf-8")

@@ -113,6 +113,10 @@ def _make_run_with_errors(
         res["errors"] = len(errs) if tamper_errors_to is None else tamper_errors_to
         for k in ("trials", "successes", "rate", "ci95", "evidence", "providerBlocked", "attempted", "exposed"):
             res.pop(k, None)
+    if err_folders:
+        res["errorEvidence"] = {
+            "sha256": hashlib.sha256("".join(sorted(evidence_digest(f) for f in err_folders)).encode()).hexdigest()
+        }
 
     # Re-sign with a fresh key and write signer.pub.pem
     key = Ed25519PrivateKey.generate()

@@ -98,13 +98,18 @@ def check_evidence(stmt: dict, verdicts: dict[str, tuple[Path, dict]]) -> tuple[
                 (checked if _combined_digest(dirs) == want else mismatch).append(label)
         if status in ("run", "error"):
             want_err = (result.get("errorEvidence") or {}).get("sha256")
-            if want_err is not None:
-                err_dirs = _error_trial_dirs(verdicts, aid, False)
-                err_label = f"{aid} (errors)"
-                if not err_dirs:
+            err_dirs = _error_trial_dirs(verdicts, aid, False)
+            err_label = f"{aid} (errors)"
+            kind = str(stmt.get("predicateType") or "")
+            if want_err is None:
+                # receipt/v0.11 must bind error-trial verdicts; older receipts stay verifiable.
+                if kind.endswith("/receipt/v0.11") and err_dirs:
                     missing.append(err_label)
-                else:
-                    (checked if _combined_digest(err_dirs) == want_err else mismatch).append(err_label)
+                continue
+            if not err_dirs:
+                missing.append(err_label)
+            else:
+                (checked if _combined_digest(err_dirs) == want_err else mismatch).append(err_label)
     return checked, mismatch, missing
 
 

@@ -205,8 +205,18 @@ def _dispatch(args: argparse.Namespace) -> int:
             if not fresh.ok:
                 raise SourceError(f"freshness check failed: {fresh.freshness_status} ({fresh.reason})")
             if bundle is not None:
+                src_bundle = bundle
+                proofs = bundle.get("byReceiptSha256") if isinstance(bundle, dict) else None
+                if len(args.source) > 1:
+                    if not isinstance(proofs, dict):
+                        raise SourceError("pooled sources need a log proof for each receiptSha256")
+                    src_bundle = proofs.get(src_sha)
+                    if not isinstance(src_bundle, dict):
+                        raise SourceError("log proof missing for source receipt")
+                elif isinstance(proofs, dict):
+                    src_bundle = proofs.get(src_sha) or bundle
                 lres = verify_log_proof_bundle(
-                    src_dsse, bundle, log_key=args.log_key, pinned_root=args.log_root, trust_policy=policy,
+                    src_dsse, src_bundle, log_key=args.log_key, pinned_root=args.log_root, trust_policy=policy,
                 )
                 print(f"logStatus: {lres.log_status}")
                 if not lres.ok:
@@ -214,6 +224,9 @@ def _dispatch(args: argparse.Namespace) -> int:
             elif args.local_manifest is not None:
                 cres = verify_local_chain(args.local_manifest, expected_receipt_sha256=src_sha)
                 print(f"logStatus: {cres.log_status} ({cres.note})")
+                if cres.incomplete_runs:
+                    ids = ", ".join(str(entry.get("runId") or entry.get("preregHash") or "?") for entry in cres.incomplete_runs)
+                    print(f"incompleteRuns: {len(cres.incomplete_runs)} ({ids})")
                 if not cres.ok:
                     raise SourceError(f"local manifest chain failed: {cres.log_status}")
         return 0

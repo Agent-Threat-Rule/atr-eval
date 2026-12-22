@@ -205,7 +205,7 @@ def evaluate_trust_tier(
 
 def combine_trust_tiers(tiers: list[str]) -> str:
     """Return the weakest Trust Tier across pooled sources."""
-    if not tiers or all(t == "not-evaluated" for t in tiers):
+    if not tiers or any(t == "not-evaluated" for t in tiers):
         return "not-evaluated"
     evaluated = [t for t in tiers if t in _TIER_ORDER]
     if not evaluated:

@@ -258,9 +258,22 @@ def leaf_hash(data: bytes) -> str:
     return hashlib.sha256(b"\x00" + data).hexdigest()
 
 
+def _sha256_hex(value: str) -> bytes:
+    """Decode a 32-byte SHA-256 hex digest, rejecting truncated or oversized values."""
+    if not isinstance(value, str) or len(value) != 64:
+        raise ValueError("node hash inputs must be 32-byte hex")
+    try:
+        raw = bytes.fromhex(value)
+    except ValueError as exc:
+        raise ValueError("node hash inputs must be 32-byte hex") from exc
+    if len(raw) != 32:
+        raise ValueError("node hash inputs must be 32-byte hex")
+    return raw
+
+
 def node_hash(left_hex: str, right_hex: str) -> str:
     """RFC 6962 interior node hash: SHA-256(0x01 || left || right)."""
-    return hashlib.sha256(b"\x01" + bytes.fromhex(left_hex) + bytes.fromhex(right_hex)).hexdigest()
+    return hashlib.sha256(b"\x01" + _sha256_hex(left_hex) + _sha256_hex(right_hex)).hexdigest()
 
 
 def _merkle_root(leaves: list[str]) -> str:
@@ -347,7 +360,7 @@ def verify_log_proof_bundle(
         if root_hash != pinned_root:
             return LogCheckResult(log_status="proof-invalid", ok=False, note="bundle rootHash does not match pinned root")
         root_trusted = True
-    elif log_key is not None:
+    if log_key is not None:
         cp_env = bundle.get("signedCheckpoint")
         if not isinstance(cp_env, dict):
             return LogCheckResult(log_status="untrusted-log-root", ok=False, note="bundle missing signedCheckpoint")
@@ -366,6 +379,8 @@ def verify_log_proof_bundle(
         pred = cp_stmt.get("predicate") or {}
         if str(pred.get("rootHash")) != root_hash or int(pred.get("treeSize", -1)) != tree_size:
             return LogCheckResult(log_status="proof-invalid", ok=False, note="checkpoint does not match bundle root/size")
+        if pinned_root is not None and str(pred.get("rootHash")) != pinned_root:
+            return LogCheckResult(log_status="proof-invalid", ok=False, note="checkpoint rootHash does not match pinned root")
         root_trusted = True
 
     if not root_trusted:
