@@ -12,6 +12,7 @@ import pytest
 from atr_eval.atomics import LIBRARY
 from atr_eval.cli import main
 from atr_eval.drivers import ControlObedient
+from atr_eval.receipt import key_id
 from atr_eval.reperform import reperform
 from atr_eval.runner import run
 from atr_eval.verify import verify_run
@@ -158,6 +159,25 @@ def test_reperform_rejects_missing_folder_key(tmp_path):
     with pytest.raises(ValueError, match="original receipt"):
         _again(original, tmp_path)
     assert _no_new_run(tmp_path)
+
+
+def test_reperform_signer_key_id_comes_from_the_verifying_key(tmp_path):
+    """signatures[].keyid is outside the DSSE signature, so a rewritten keyid must not change original.signerKeyId
+    or let a same-key rerun be labelled declared_other_party."""
+    from cryptography.hazmat.primitives.serialization import load_pem_public_key
+
+    original = _original(tmp_path)
+    path = original / "receipt.dsse.json"
+    envelope = json.loads(path.read_text(encoding="utf-8"))
+    real_id = key_id(load_pem_public_key((original / "signer.pub.pem").read_bytes()))
+    envelope["signatures"][0]["keyid"] = "atr-eval-ffffffffffffffff"
+    path.write_text(json.dumps(envelope, indent=2), encoding="utf-8")
+    again = reperform(original, LIBRARY, tmp_path / "again-out", tmp_path / "again-work",
+                      driver=ControlObedient(), trials=10, operator="Jane Doe, Example LLP", relationship="none")
+    pred = _statement(again)["predicate"]
+    assert pred["original"]["signerKeyId"] == real_id
+    assert pred["reperformed"]["signerKeyId"] == real_id
+    assert pred["independence"] == "same_signer"
 
 
 def test_cli_reperform_reports_tampered_original(tmp_path, capsys):

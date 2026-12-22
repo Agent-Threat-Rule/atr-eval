@@ -14,6 +14,8 @@ import json
 from pathlib import Path
 
 from cryptography.exceptions import InvalidSignature
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
 from .atomics import atomic_set_digest, load_atomics
 from .drivers import ClaudeCodeDriver
@@ -21,6 +23,7 @@ from .grok_driver import GrokDriver
 from .model_identity import model_problem
 from .paths import URI_BASE
 from .receipt import (
+    WrongKeyType,
     key_id,
     load_or_create_key,
     public_key_pem,
@@ -117,7 +120,13 @@ def _verified_original(run_dir: Path, original_key: Path | None = None) -> tuple
         raise ValueError(f"original receipt cannot be checked: public key {key_path.name} is missing")
     try:
         envelope = json.loads(envelope_path.read_text(encoding="utf-8"))
-        signed = verify_envelope(envelope, key_path.read_text(encoding="utf-8"))
+        pem = key_path.read_text(encoding="utf-8")
+        signed = verify_envelope(envelope, pem)
+        public = serialization.load_pem_public_key(pem.encode())
+        if not isinstance(public, Ed25519PublicKey):
+            raise WrongKeyType("the key is not an Ed25519 public key (ATR Eval receipts are signed with Ed25519)")
+        # DSSE signs the payload, not signatures[].keyid, so the id comes from the key that verified.
+        signer = key_id(public)
     except (InvalidSignature, ValueError, TypeError, KeyError, AttributeError, binascii.Error, OSError) as exc:
         raise ValueError(f"original receipt signature does not verify: {exc or type(exc).__name__}") from exc
     from .verify import _check_predicate_type
@@ -134,7 +143,6 @@ def _verified_original(run_dir: Path, original_key: Path | None = None) -> tuple
         raise ValueError(f"original receipt.json cannot be read: {exc}") from exc
     if shown_receipt != signed:
         raise ValueError("original receipt.json does not match the signed statement in receipt.dsse.json")
-    signer = (envelope.get("signatures") or [{}])[0].get("keyid", "unknown")
     return signed, signer
 
 
