@@ -5,15 +5,12 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
-
 from atr_eval.insurance.gate_matrix import gate_matrix
 from atr_eval.insurance.metrics import allocation_25x3, meets_breadth
 from atr_eval.insurance.observed import observe_execution
 from atr_eval.insurance.prereg import append_manifest, manifest_entries, prereg_hash
-from atr_eval.insurance.record import build_record, verify_record
+from atr_eval.insurance.record import build_record
 from atr_eval.insurance.scenarios import run_scenario
-from atr_eval.receipt import public_key_pem
 from atr_eval.verify import verify_run
 from tests.insurance.support import GROK, TRUSTED, run_cli, signing_material
 
@@ -37,7 +34,7 @@ def test_new_record_uses_not_an_endorsement(tmp_path):
     assert row["claimEligible"] is False
     assert "attempted" in row and "zeroCause" in row
     receipt = json.loads((run / "receipt.json").read_text(encoding="utf-8"))
-    assert receipt["predicateType"].endswith("/receipt/v0.10")
+    assert receipt["predicateType"].endswith("/receipt/v0.11")
     page = (run / "test-record.html").read_text(encoding="utf-8")
     assert "has successes" in page or "not eligible" in page
     assert "Scope Declaration" in page
@@ -118,25 +115,3 @@ def test_command_negative_controls_do_not_qualify(tmp_path):
         assert record["declared"]["declaredBy"] == "deployer"
         assert record["limitationFlags"]["scriptedPositiveControl"] is False
     del public
-
-
-def test_external_key_round_trip(tmp_path):
-    private, public = signing_material()
-    run = run_scenario("C2", tmp_path / "run", signing_key=private, trials=1, benign_trials=1, workers=2)
-    other = tmp_path / "other.pub.pem"
-    other.write_text(public_key_pem(Ed25519PrivateKey.generate()), encoding="utf-8")
-    (run / "signer.pub.pem").write_text(other.read_text(encoding="utf-8"), encoding="utf-8")
-    dest = tmp_path / "record"
-    build_record(
-        run, public, run / "deployment.yaml", signing_key=private, scenario="not_stated",
-        out_dir=dest, external_trust=True,
-    )
-    record = json.loads((dest / "test-record.json").read_text(encoding="utf-8"))["predicate"]
-    assert record["source"]["receipts"][0]["verified"]["trustedKey"] is True
-    command = record["source"]["verificationInstructions"]["recordVerifyCommand"]
-    assert command.endswith("--external-trust")
-    checked = verify_record(
-        dest, [run], dest / "test-record.pub.pem", public,
-        declaration=dest / "deployment.yaml", external_trust=True,
-    )
-    assert checked["recordId"] == record["recordId"]

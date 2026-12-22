@@ -7,12 +7,16 @@ import hashlib
 import json
 from dataclasses import dataclass
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from cryptography.exceptions import InvalidSignature
 
 from atr_eval.atomics import all_versions
 from atr_eval.receipt import verify_envelope
 from atr_eval.verify import verify_run
+
+if TYPE_CHECKING:
+    from .trust_policy import TrustPolicy
 
 _CACHE: dict[tuple, VerifiedRun] = {}
 
@@ -30,6 +34,8 @@ class VerifiedRun:
     trusted_key: bool
     label: str
     rescore_problems: int
+    trust_tier: str = "not-evaluated"
+    trust_policy_digest: str | None = None
 
 
 def payload_sha256(envelope: dict) -> str:
@@ -38,7 +44,12 @@ def payload_sha256(envelope: dict) -> str:
 
 
 def load_verified_run(
-    run_dir: Path, trusted_key: Path | None, *, rescore: bool = True, external_trust: bool = False,
+    run_dir: Path,
+    trusted_key: Path | None,
+    *,
+    rescore: bool = True,
+    external_trust: bool = False,
+    trust_policy: TrustPolicy | None = None,
 ) -> VerifiedRun:
     """Refuse an unsigned folder, a bad signature, or evidence that does not match.
 
@@ -56,7 +67,8 @@ def load_verified_run(
     key_label = str(key_path.resolve())
     key_digest = hashlib.sha256(key_path.read_bytes()).hexdigest()
     evidence_digest = _evidence_digest(run_dir)
-    cache_key = (str(run_dir), file_digest, key_label, key_digest, evidence_digest, rescore, external_trust)
+    policy_digest = trust_policy.digest if trust_policy is not None else None
+    cache_key = (str(run_dir), file_digest, key_label, key_digest, evidence_digest, rescore, external_trust, policy_digest)
     cached = _CACHE.get(cache_key)
     if cached:
         return cached
@@ -76,8 +88,16 @@ def load_verified_run(
     envelope = json.loads(dsse.read_text(encoding="utf-8"))
     statement = verify_envelope(envelope, pem)
     from atr_eval.verify import same_public_key
+
+    from .trust_policy import evaluate_trust_tier
+
     folder_key = run_dir / "signer.pub.pem"
-    external = bool(external_trust) and trusted_key is not None and not same_public_key(Path(trusted_key), folder_key)
+    trust_eval = evaluate_trust_tier(key_path, folder_key, trust_policy)
+    if trust_policy is not None:
+        # When a Trust Policy is supplied, --external-trust can NEVER upgrade self-signed/untrusted keys.
+        external = trust_eval.trust_tier in {"org-key", "witnessed-atr-key"}
+    else:
+        external = bool(external_trust) and trusted_key is not None and not same_public_key(Path(trusted_key), folder_key)
     label = "verified with trusted key" if external else "self-key check"
     loaded = VerifiedRun(
         run_dir=run_dir,
@@ -87,6 +107,8 @@ def load_verified_run(
         trusted_key=external,
         label=label,
         rescore_problems=len(verdict.rescore_problems or []),
+        trust_tier=trust_eval.trust_tier,
+        trust_policy_digest=trust_eval.policy_digest,
     )
     _CACHE[cache_key] = loaded
     return loaded

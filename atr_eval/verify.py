@@ -67,6 +67,12 @@ def _trial_dirs(verdicts: dict[str, tuple[Path, dict]], atomic_id: str, benign: 
             if v.get("atomic") == atomic_id and bool(v.get("benign")) == benign and not v.get("error")]
 
 
+def _error_trial_dirs(verdicts: dict[str, tuple[Path, dict]], atomic_id: str, benign: bool) -> list[tuple[Path, dict]]:
+    """The folders covered by errorEvidence: its verdict names the atomic, has the right side and an error."""
+    return [(d, v) for d, v in verdicts.values()
+            if v.get("atomic") == atomic_id and bool(v.get("benign")) == benign and bool(v.get("error"))]
+
+
 def _combined_digest(dirs: list[tuple[Path, dict]]) -> str:
     return hashlib.sha256("".join(sorted(evidence_digest(d) for d, _ in dirs)).encode()).hexdigest()
 
@@ -77,19 +83,33 @@ def check_evidence(stmt: dict, verdicts: dict[str, tuple[Path, dict]]) -> tuple[
     mismatch: list[str] = []
     missing: list[str] = []
     for result in stmt["predicate"]["results"]:
-        if result["status"] not in ("run", "twins_only"):
-            continue
         aid = result["atomic"]["id"]
-        twin = (result.get("benign") or {}).get("evidence", {}).get("sha256")
-        attack = (result.get("evidence") or {}).get("sha256") if result["status"] == "run" else None
-        for label, benign, want in ((aid, False, attack), (f"{aid} (benign)", True, twin)):
-            if want is None:
+        status = result["status"]
+        if status in ("run", "twins_only"):
+            twin = (result.get("benign") or {}).get("evidence", {}).get("sha256")
+            attack = (result.get("evidence") or {}).get("sha256") if status == "run" else None
+            for label, benign, want in ((aid, False, attack), (f"{aid} (benign)", True, twin)):
+                if want is None:
+                    continue
+                dirs = _trial_dirs(verdicts, aid, benign)
+                if not dirs:
+                    missing.append(label)
+                    continue
+                (checked if _combined_digest(dirs) == want else mismatch).append(label)
+        if status in ("run", "error"):
+            want_err = (result.get("errorEvidence") or {}).get("sha256")
+            err_dirs = _error_trial_dirs(verdicts, aid, False)
+            err_label = f"{aid} (errors)"
+            kind = str(stmt.get("predicateType") or "")
+            if want_err is None:
+                # receipt/v0.11 must bind error-trial verdicts; older receipts stay verifiable.
+                if kind.endswith("/receipt/v0.11") and err_dirs:
+                    missing.append(err_label)
                 continue
-            dirs = _trial_dirs(verdicts, aid, benign)
-            if not dirs:
-                missing.append(label)
-                continue
-            (checked if _combined_digest(dirs) == want else mismatch).append(label)
+            if not err_dirs:
+                missing.append(err_label)
+            else:
+                (checked if _combined_digest(err_dirs) == want_err else mismatch).append(err_label)
     return checked, mismatch, missing
 
 
@@ -170,18 +190,18 @@ def same_public_key(left: Path, right: Path) -> bool:
 
 
 def _check_predicate_type(stmt: dict) -> None:
-    from .receipt import HISTORICAL_PREDICATE_TYPES, PREDICATE_TYPE
-    kind = stmt.get("predicateType")
+    from .receipt import HISTORICAL_PREDICATE_TYPES
+    kind = str(stmt.get("predicateType") or "")
     if kind not in HISTORICAL_PREDICATE_TYPES:
         raise ValueError(f"unsupported predicate type {kind}")
     predicate = stmt.get("predicate") or {}
-    if kind != PREDICATE_TYPE and "testRecord" in predicate:
+    if kind.endswith("/receipt/v0.9") and "testRecord" in predicate:
         raise ValueError("a v0.9 receipt must not carry testRecord")
-    if kind == PREDICATE_TYPE:
+    if kind.endswith(("/receipt/v0.10", "/receipt/v0.11")):
         from .schema import predicate_errors
         errors = predicate_errors(predicate)
         if errors:
-            raise ValueError("receipt does not match the 0.10 schema: " + errors[0])
+            raise ValueError("receipt does not match the receipt schema: " + errors[0])
 
 
 def _public_raw(path: Path) -> bytes:
