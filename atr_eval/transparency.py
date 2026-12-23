@@ -129,10 +129,15 @@ def evaluate_freshness(stmt: dict, registry: dict, *, now: dt.datetime | None = 
     if single and any(u != receipt_sha256 for u in entry.get("usedBy", [])):
         return Check("reused", False, "the registry says another receipt used this single-use challenge")
     clock = now or dt.datetime.now(dt.UTC)
-    if clock > _time(entry["expiresAt"], "expiresAt"):
+    expired = clock > _time(entry["expiresAt"], "expiresAt")
+    accepted = receipt_sha256 is not None and set(entry.get("usedBy", [])) == {receipt_sha256}
+    if expired and not accepted:
         return Check("expired", False, "the challenge has expired by this machine's clock")
     if problem := _time_problem(predicate, _time(entry["issuedAt"], "issuedAt"), clock):
         return Check("clock-skew", False, problem)
+    if expired:
+        return Check("previously-accepted", True, "the challenge has expired by this machine's clock, but the registry lists "
+                     "this receipt, and no other, in usedBy: whoever keeps the registry accepted it earlier")
     use = ("; single use is not recorded here: to enforce it, add this receipt's SHA-256 to usedBy "
            f"({receipt_sha256})" if single and not entry.get("usedBy") else "")
     return Check("fresh", True, f"the receipt was signed by someone who knew the nonce, and the challenge has not expired{use}")
@@ -185,7 +190,8 @@ def _read_chain(path: Path) -> tuple[list[dict], int]:
 
 def _runs(entries: list[dict]) -> tuple[list[dict], dict[str, dict], int]:
     """(starts with no end, receipt digest -> the entry of a run that started and finished, aborted runs). A run is
-    matched by runId, or by preregHash in an entry without one; each end closes one start."""
+    matched by runId, or by preregHash in an entry without one; each end closes one start. `entries` are the chained ones:
+    a start written before the log was chained could have been added later, so it does not count."""
     open_runs: dict[str, list[dict]] = {}
     finished: dict[str, dict] = {}
     aborted = 0
@@ -229,7 +235,7 @@ def verify_local_chain(path: Path, *, expected_receipt_sha256: str | None = None
     note = (f"{len(entries)} entries follow from each other; {aborted} runs aborted, {len(incomplete)} not ended. The "
             "operator keeps this log: it cannot prove that no run was left out or removed")
     if older:
-        note = f"the first {older} entries were written without hashes and are not checked; the other " + note
+        note = f"the first {older} entries were written without hashes, so they are not checked or matched with receipts; the other " + note
     return result("local-chain-partial" if older else "local-chain-only", True, note)
 
 
@@ -406,7 +412,7 @@ class OutsideChecks:
         """`used` holds the nonces seen in this command, since the registry does not list these receipts yet."""
         assert self.registry is not None
         check = evaluate_freshness(stmt, self.registry, require_challenge=self.require_challenge, receipt_sha256=digest)
-        if check.status != "fresh":
+        if check.status not in ("fresh", "previously-accepted"):
             return check
         nonce = stmt["predicate"]["challenge"]["nonce"]
         single = next(c for c in self.registry["challenges"] if c["nonce"] == nonce).get("singleUse", True)
