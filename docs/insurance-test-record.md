@@ -57,8 +57,10 @@ listed as mixed.
 the sha256 of each challenge nonce, how many receipts sign their errors, and what is left to the reader. The rest of the text is read from the field that holds it, so page 1 cannot disagree with the record.
 `firstPageDisclosure` and `executionIntegrity` come together. `verify-record` rejects a record that has one without the
 other, or that has neither while a source is `receipt/v0.11`. A record with neither, from earlier receipts, still
-verifies and its page is unchanged. Nothing in it shows whether it was built before the fields existed;
-`verify-record --max-error-rate` refuses it.
+verifies and its page is unchanged. Nothing in it shows whether it was built before the fields existed.
+
+**If you did not build the record yourself, pass `verify-record --max-error-rate`.** It refuses a record that does not state
+its errors, so both fields are then required. Without it, such a record passes and its page says nothing about errors.
 
 ## Declared and measured
 

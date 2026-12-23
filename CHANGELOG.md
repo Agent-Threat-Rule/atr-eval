@@ -41,8 +41,9 @@ The first page of a new Test Record now says what the record rests on: signer, s
 errors, runner and library, declared and observed settings, self-reported fields, and scope. It counts every pooled
 receipt; a signing key, runner version or library name that differs between them is shown as mixed. Key trust,
 freshness and the match with a release are named as the reader's to check. `firstPageDisclosure` stores what the rest of
-the record does not. Records from before this change still verify,
-and their pages are unchanged. An `atr-eval` from before this change rejects a record that has the field.
+the record does not. Records with neither this field nor
+`executionIntegrity`, built from receipts before v0.11, still verify, and their pages are unchanged. A record with only one of
+the two is rejected. An `atr-eval` from before this change rejects a record that has the field.
 
 ### Error rate in the insurance Test Record
 
