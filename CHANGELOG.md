@@ -14,7 +14,7 @@ Optional checks for whoever reads a receipt or a Test Record. Without the new fl
 - `--release-manifest` with `--manifest-key` on `verify` and `verify-record` compares the runner digest, this copy of
   `atr-eval` and the atomic set with a signed list of releases. It fails when the runner or this copy is not an active release.
 - `--expect-set SHA256` fails when a receipt covers another atomic set. Both this and the manifest recompute the set digest
-  from the tests the receipt lists.
+  from the tests the receipt lists. When this copy lacks one of them, the set is `set-not-recomputed` and `--expect-set` fails.
 
 `runner.digest` still leaves out `verify.py` and the other modules that only check results. The new verifier digest covers
 the whole package.
