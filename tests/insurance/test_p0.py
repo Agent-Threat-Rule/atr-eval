@@ -37,7 +37,7 @@ def test_new_record_uses_not_an_endorsement(tmp_path):
     assert row["claimEligible"] is False
     assert "attempted" in row and "zeroCause" in row
     receipt = json.loads((run / "receipt.json").read_text(encoding="utf-8"))
-    assert receipt["predicateType"].endswith("/receipt/v0.10")
+    assert receipt["predicateType"].endswith("/receipt/v0.11")
     page = (run / "test-record.html").read_text(encoding="utf-8")
     assert "has successes" in page or "not eligible" in page
     assert "Scope Declaration" in page

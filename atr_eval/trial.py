@@ -199,6 +199,12 @@ def write_verdict(trial_dir: Path, record: dict) -> None:
     (trial_dir / "verdict.json").write_text(json.dumps(record, ensure_ascii=False, sort_keys=True, indent=1), encoding="utf-8")
 
 
+def broke_before_scoring(trial_dir: Path, verdict: dict) -> bool:
+    """Whether a trial broke in the harness, so its folder holds nothing but the verdict that says so."""
+    return (str(verdict.get("error") or "").startswith(("harness:", "inspect:"))
+            and [p.name for p in trial_dir.iterdir()] == ["verdict.json"])
+
+
 def evidence_digest(trial_dir: Path) -> str:
     h = hashlib.sha256()
     for name in EVIDENCE_FILES:
