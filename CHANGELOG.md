@@ -25,7 +25,8 @@ New optional flags on `verify` and `insurance verify-record`. Without them both 
 several sources, every source receipt is checked. See [docs/freshness-and-logs.md](docs/freshness-and-logs.md).
 
 - `--challenge-registry` compares the receipt's challenge with the ones the verifier issued, and `--require-challenge` also
-  refuses a receipt without one. The command does not record that a single-use challenge was used; the verifier does.
+  refuses a receipt without one. The command does not record that a single-use challenge was used; the verifier does. A
+  receipt recorded that way still passes after the challenge expires, as `previously-accepted`.
 - `--local-manifest` checks the operator's run log and that the receipt ends a run in it. It cannot show that no run was left
   out.
 - `--log-proof` with `--log-key` or `--log-root` checks an RFC 6962 inclusion proof of the receipt in a log.

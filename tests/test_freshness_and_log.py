@@ -106,6 +106,29 @@ def test_a_nonce_is_not_accepted_under_another_challenge_id():
     assert _fresh(swapped, _entry(), _entry(challengeId="c-2", nonce="nonce-of-the-second")).status == "nonce-mismatch"
 
 
+def test_a_receipt_accepted_before_the_challenge_expired_still_passes():
+    result = _fresh(_stmt(), _entry(expiresAt=_iso(-1), usedBy=["a" * 64]))
+    assert (result.status, result.ok) == ("previously-accepted", True)
+    assert "has expired" in result.note
+    for entry, status in [
+        (_entry(expiresAt=_iso(-1), usedBy=["b" * 64]), "reused"),
+        (_entry(expiresAt=_iso(-1), usedBy=["a" * 64, "b" * 64]), "reused"),
+        (_entry(expiresAt=_iso(-1), usedBy=["a" * 64, "b" * 64], singleUse=False), "expired"),
+        (_entry(expiresAt=_iso(-1), usedBy=[]), "expired"),
+    ]:
+        assert _fresh(_stmt(), entry).status == status
+    late = _stmt(start=_iso(-120))
+    assert _fresh(late, _entry(expiresAt=_iso(-1), usedBy=["a" * 64])).status == "clock-skew", "only the expiry is excused"
+
+
+def test_a_run_begun_before_the_log_was_chained_is_not_matched(tmp_path):
+    path = tmp_path / "log.jsonl"
+    path.write_text('{"preregHash": "%s", "status": "started"}\n' % ("1" * 64), encoding="utf-8")
+    _log(path, ("a", "finished"))
+    found = verify_local_chain(path, expected_receipt_sha256=hashlib.sha256(b"a").hexdigest(), prereg="1" * 64)
+    assert (found.status, found.ok) == ("receipt-missing", False)
+
+
 def test_a_challenge_may_be_checked_again_for_the_same_receipt_or_reused_when_allowed():
     assert _fresh(_stmt(), _entry(usedBy=["a" * 64])).ok
     assert _fresh(_stmt(), _entry(usedBy=["b" * 64], singleUse=False)).ok
@@ -203,7 +226,7 @@ def test_a_log_from_before_the_chain_is_continued_but_not_called_intact(tmp_path
     _log(path, ("a", "started"), ("a", "finished"))
     result = verify_local_chain(path, expected_receipt_sha256=hashlib.sha256(b"a").hexdigest(), prereg="1" * 64)
     assert (result.status, result.ok) == ("local-chain-partial", True)
-    assert "first 2 entries were written without hashes and are not checked" in result.note
+    assert "first 2 entries were written without hashes, so they are not checked or matched with receipts" in result.note
     _rewrite(path, lambda lines: lines[1:])
     assert verify_local_chain(path).status == "chain-broken", "the older entries are fixed once a chained one follows them"
 
