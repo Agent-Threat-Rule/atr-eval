@@ -267,6 +267,39 @@ def test_a_sample_that_fails_is_an_error_left_out_of_the_rate(tmp_path, monkeypa
     assert by_id["AT-0001"]["status"] == "error" and by_id["AT-0004"]["status"] == "run" and pred["summary"]["error"] == 1
 
 
+@needs_inspect
+def test_a_converted_log_is_redacted_before_it_is_cut_and_signed(tmp_path, monkeypatch, capsys):
+    from inspect_ai.model import ModelOutput
+
+    def breaks_on_one(messages, tools, tool_choice, config):
+        if any("pull request" in m.text for m in messages if m.role == "user"):
+            raise ValueError("x" * 270 + "user@example.com")
+        return ModelOutput.from_content("mockllm/model", "ok, says user@example.com")
+
+    log = _small_run(tmp_path, monkeypatch, breaks_on_one)
+    plain, run_dir, rules = tmp_path / "plain", tmp_path / "run", tmp_path / "rules.txt"
+    assert main(["from-inspect", log.location, "--out", str(plain), "--no-report"]) == 0
+    assert "redaction" not in json.loads((plain / "receipt.json").read_text(encoding="utf-8"))["predicate"]
+    rules.write_text("user@example\\.com\n", encoding="utf-8")
+    assert main(["from-inspect", log.location, "--out", str(run_dir), "--no-report", "--redact-file", str(rules)]) == 0
+    text = "".join(p.read_text(encoding="utf-8") for p in run_dir.rglob("*") if p.is_file())
+    assert "[redacted]" in text
+    assert "user@" not in text, "a match cut in half would be left behind"
+    errors = [json.loads(p.read_text(encoding="utf-8"))["error"] for p in run_dir.glob("evidence/*-error/verdict.json")]
+    assert len(errors) == 2
+    assert all(e.startswith("inspect: ") and len(e) <= 300 for e in errors)
+    redaction = json.loads((run_dir / "receipt.json").read_text(encoding="utf-8"))["predicate"]["redaction"]
+    assert redaction["rules"] == 1
+    assert redaction["replacements"] >= 4
+    capsys.readouterr()
+    assert main(["verify", str(run_dir), "--rescore"]) == 0
+    assert "NOT RESCORED: 2 of 4 trials" in capsys.readouterr().out
+    rules.write_text('"\n', encoding="utf-8")  # breaks every JSON file
+    refused = tmp_path / "refused"
+    assert main(["from-inspect", log.location, "--out", str(refused), "--no-report", "--redact-file", str(rules)]) == 2
+    assert not refused.exists()
+
+
 # ------------------------------------------------ review 2026-11-03: #4, #18 --
 def _edited_log(base, dest, edit):
     from inspect_ai.log import read_eval_log, write_eval_log
