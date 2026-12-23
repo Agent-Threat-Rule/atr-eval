@@ -96,10 +96,59 @@ def test_the_set_digest_must_be_that_of_the_tests_listed(run_dir):
     assert any("not the digest of the tests" in line for line in found.problems)
 
 
-def test_a_set_of_tests_this_copy_does_not_have_is_said_not_to_be_recomputed(run_dir):
-    found = check_release(statement_of(run_dir), expect_set=_set_digest(run_dir), pool=list)
-    assert found.problems == []
+def test_a_set_of_tests_this_copy_does_not_have_cannot_be_the_expected_one(run_dir, tmp_path):
+    stmt = statement_of(run_dir)
+    found = check_release(stmt, expect_set=_set_digest(run_dir), pool=list)
+    assert found.library_status == "set-not-recomputed"
+    assert any("cannot recompute it" in line for line in found.problems)
     assert any("was not recomputed" in line for line in found.notes)
+    listed = check_release(stmt, _manifest(tmp_path, release(stmt)), pool=list)
+    assert (listed.library_status, listed.problems) == ("set-not-recomputed", []), "without --expect-set it is only reported"
+
+
+def _add_unknown_test(stmt: dict) -> None:
+    """A test nobody has, marked not applicable, so that it needs no evidence and rescoring passes over it."""
+    results = stmt["predicate"]["results"]
+    row = {k: v for k, v in results[0].items() if k in ("goalEffect", "techniques")}
+    results.append({**row, "atomic": {"id": "AT-9999", "version": 1, "digest": {"sha256": OTHER}},
+                    "status": "not_applicable", "reason": "made up"})
+    stmt["predicate"]["summary"]["notApplicable"] += 1
+    stmt["predicate"]["atomicSet"]["digest"]["sha256"] = OTHER
+
+
+@pytest.mark.parametrize("rescore", [[], ["--rescore"]])
+def test_an_unknown_test_does_not_let_a_signer_claim_the_expected_set(run_dir, capsys, rescore):
+    resign(run_dir, _add_unknown_test)
+    assert _verify(capsys, run_dir, *rescore)[0] == 0, "nothing else is wrong with it"
+    code, out = _verify(capsys, run_dir, "--expect-set", OTHER, *rescore)
+    assert (code, out.splitlines()[-1]) == (1, "verification failed")
+    assert "library: set-not-recomputed" in out
+
+
+def test_your_own_tests_count_only_when_rescoring(run_dir, tmp_path, capsys, monkeypatch):
+    """So that verify without --rescore answers as verify-record does, which has no --atomics."""
+    from atr_eval import cli
+    from atr_eval.atomics import all_versions
+    own = [a for a in all_versions() if a.id == "AT-0001"]
+    monkeypatch.setattr(cli, "all_versions", list)
+    monkeypatch.setattr(cli, "load_atomics", lambda _: own)
+    args = ["--expect-set", _set_digest(run_dir), "--atomics", tmp_path]
+    assert _verify(capsys, run_dir, *args)[0] == 1
+    assert _verify(capsys, run_dir, *args, "--rescore")[0] == 0
+
+
+@pytest.mark.parametrize("flag", ["--prior-source", "--reference-run"])
+def test_build_record_refuses_a_policy_from_any_folder_it_was_given(run_dir, tmp_path, capsys, flag):
+    other = tmp_path / "other"
+    other.mkdir()
+    _, private, public = new_key(tmp_path / "keys", "record")
+    policy = policy_file(other / "policy.json", entry(public, "auditor"))
+    declaration = tmp_path / "declaration.json"
+    declaration.write_text(json.dumps(DECLARATION), encoding="utf-8")
+    args = ["insurance", "build-record", run_dir, "--key", run_dir / "signer.pub.pem", "--declaration", declaration,
+            "--signing-key", private, "--out", tmp_path / "record", flag, other, "--trust-policy", policy]
+    assert cli_main([str(a) for a in args]) == 2
+    assert "is inside" in capsys.readouterr().err
 
 
 def test_every_module_counts_for_the_verifier_digest(tmp_path):

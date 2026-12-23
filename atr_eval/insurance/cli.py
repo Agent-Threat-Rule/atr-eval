@@ -116,6 +116,11 @@ def main(args: argparse.Namespace) -> int:
         return 2
 
 
+def _received(args: argparse.Namespace, *folders: Path) -> list[Path]:
+    """Every folder the reader was given: none of them may also supply a trust policy, a manifest or a key."""
+    return [*folders, *(args.prior_source or []), *([args.reference_run] if args.reference_run else [])]
+
+
 def _dispatch(args: argparse.Namespace) -> int:
     cmd = args.insurance_cmd
     if cmd == "run-scenario":
@@ -127,7 +132,7 @@ def _dispatch(args: argparse.Namespace) -> int:
         print(f"receipt: {run_dir / 'receipt.dsse.json'}")
         return 0
     if cmd == "build-record":
-        checks = load_checks(args, [args.run_dir], [args.key])
+        checks = load_checks(args, _received(args, args.run_dir), [args.key])
         dest = build_record(
             args.run_dir, args.key, args.declaration, signing_key=args.signing_key,
             scenario=args.scenario, prior_dsse=args.prior, prior_sources=args.prior_source,
@@ -145,8 +150,7 @@ def _dispatch(args: argparse.Namespace) -> int:
             import hashlib
             if hashlib.sha256(raw).hexdigest() != args.key_fingerprint:
                 raise SourceError("key fingerprint does not match")
-        received = [args.record_dir, *args.source, *(args.prior_source or []), *([args.reference_run] if args.reference_run else [])]
-        checks = load_checks(args, received, [args.key, args.source_key])
+        checks = load_checks(args, _received(args, args.record_dir, *args.source), [args.key, args.source_key])
         outside = OutsideChecks.from_args(args)
         signed = verify_record(
             args.record_dir, list(args.source), args.key, args.source_key,

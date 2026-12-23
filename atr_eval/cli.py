@@ -605,7 +605,9 @@ def cmd_verify(args) -> int:
 def _finish_verify(args, v: Verdict, key: Path, checks: ReaderChecks, outside: OutsideChecks) -> int:
     ok, trusted = v.ok, v.trusted_key
     if checks.active:
-        passed, trusted = check_run(checks, args.run_dir, key, trusted, lambda: _atomic_pool(args.atomics))
+        # --atomics is for --rescore; without it the set is recomputed as verify-record does, from the shipped tests
+        extra = args.atomics if args.rescore else None
+        passed, trusted = check_run(checks, args.run_dir, key, trusted, lambda: _atomic_pool(extra))
         ok = ok and passed
     ok = outside.run([args.run_dir], key) and ok
     _print_verify_label(ok, trusted)
