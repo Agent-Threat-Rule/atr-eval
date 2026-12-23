@@ -18,7 +18,13 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import (
 )
 
 from atr_eval.paths import URI_BASE
-from atr_eval.receipt import key_id, public_key_pem, sign_envelope, verify_envelope
+from atr_eval.receipt import (
+    binds_errors,
+    key_id,
+    public_key_pem,
+    sign_envelope,
+    verify_envelope,
+)
 from atr_eval.schema import insurance_record_errors, predicate_errors
 
 from .assumptions import OPEN_ASSUMPTIONS
@@ -30,6 +36,7 @@ from .consequences import (
 )
 from .declared import load_declaration
 from .delta import change_since
+from .error_rate import DEFAULT_MAX_ERROR_RATE, error_lines, execution_integrity
 from .observed import observe_execution
 from .render import render_record
 from .source import SourceError, VerifiedRun, load_verified_run, payload_sha256
@@ -62,8 +69,10 @@ def derive_test_record(
     bound_payload_sha256: list[str] | None = None,
     legacy: bool = False,
     reference_run: Path | None = None,
+    max_error_rate: float | None = DEFAULT_MAX_ERROR_RATE,
 ) -> dict:
-    """Every field of a Test Record, from verified sources plus the declaration and prior inputs."""
+    """Every field of a Test Record, from verified sources plus the declaration and prior inputs. Without a
+    ``max_error_rate`` the record says nothing about error trials, as records did before the field existed."""
     pooled = _pool(sources)
     scripted_control = _is_scripted(sources)
     env = pooled["environment"]
@@ -81,7 +90,10 @@ def derive_test_record(
     )
     original = list(pooled.get("limitations") or [])
     kept, omitted = scrub_lines(original)
+    integrity = None if legacy or max_error_rate is None else execution_integrity(sources, max_error_rate)
     limitations = _limitations(kept, rows, env, scripted_control, omitted, legacy=legacy)
+    if integrity is not None:
+        limitations[-1:-1] = error_lines(integrity, sources)
     permission = f"{env['permissionMode']}; simulatedUser={env.get('simulatedUser') or 'not_stated'}"
     draft = {
         "schemaVersion": SCHEMA_VERSION,
@@ -140,6 +152,9 @@ def derive_test_record(
             models.extend(row.get("models") or [])
             missing = missing or bool(row.get("missingModel"))
         incomplete = bool(missing or len(set(models)) > 1)
+        if integrity is not None:
+            draft["executionIntegrity"] = integrity
+            incomplete = incomplete or integrity["exceedsMaxErrorRate"]
         draft["incomplete"] = incomplete  # type: ignore[assignment]
     draft["changeSinceLastTest"] = change_since(draft, prior_record, prior_hash)
     if phase == "retest":
@@ -168,6 +183,7 @@ def build_record(
     external_trust: bool = False,
     registry: tuple[Consequence, ...] = DEFAULT_REGISTRY,
     reference_run: Path | None = None,
+    max_error_rate: float = DEFAULT_MAX_ERROR_RATE,
 ) -> Path:
     """Write ``test-record.dsse.json``. Source receipt files are not modified."""
     private = _private_key(signing_key)
@@ -183,7 +199,7 @@ def build_record(
         sources, declaration, scenario=scenario,
         phase=phase or ("retest" if prior_record else "baseline"),
         prior_record=prior_record, prior_hash=prior_hash, signer_key_id=signer, registry=registry,
-        reference_run=reference_run,
+        reference_run=reference_run, max_error_rate=max_error_rate,
     )
     errors = insurance_record_errors(record)
     if errors:
@@ -326,6 +342,7 @@ def verify_record(
         sources, declaration, scenario=signed["subject"]["scenario"], phase=phase,
         prior_record=prior_record, prior_hash=prior_hash, signer_key_id=signer, registry=registry,
         legacy=_legacy(signed, record_dir), reference_run=reference_run,
+        max_error_rate=_signed_error_cap(signed, sources),
     )
     derived = _align_historical_flags(derived, signed)
     if _canon(derived) != _canon(signed):
@@ -374,12 +391,26 @@ def _verify_embedded(
         sources, declaration, scenario=signed["subject"]["scenario"], phase=phase,
         prior_record=prior_record, prior_hash=prior_hash, signer_key_id=signer, registry=registry,
         bound_payload_sha256=bound, legacy=_legacy(signed, record_dir), reference_run=reference_run,
+        max_error_rate=_signed_error_cap(signed, sources),
     )
     derived = _align_historical_flags(derived, signed)
     if _canon(derived) != _canon(signed):
         raise SourceError("recomputed value differs")
     _check_rendered_page(record_dir, signed)
     return signed
+
+
+def _signed_error_cap(signed: dict, sources: list[VerifiedRun]) -> float | None:
+    """The cap to recompute a signed record with: the one it states, so the recorded verify command needs no extra flag.
+    A record that states none predates the field. It may stay silent only while none of its receipts signs its error
+    trials; with a receipt/v0.11 source the field is expected, and leaving it out makes the recomputed value differ."""
+    stated = signed.get("executionIntegrity")
+    if stated is None:
+        return DEFAULT_MAX_ERROR_RATE if any(binds_errors(source.statement) for source in sources) else None
+    cap = stated.get("maxErrorRate") if isinstance(stated, dict) else None
+    if isinstance(cap, bool) or not isinstance(cap, (int, float)):
+        raise SourceError("Test Record executionIntegrity has no maxErrorRate")
+    return cap
 
 
 def _receipt_has_test_record(path: Path) -> bool:
@@ -457,6 +488,7 @@ def _load_prior(
     derived = derive_test_record(
         sources, declaration, scenario=scenario, phase="baseline", prior_record=None, prior_hash=None,
         signer_key_id=signer, registry=registry, bound_payload_sha256=bound, legacy=_legacy(signed, path.parent),
+        max_error_rate=_signed_error_cap(signed, sources),
     )
     derived = _align_historical_flags(derived, signed)
     if _canon(derived) != _canon(signed):
