@@ -17,6 +17,7 @@ from atr_eval.reader_checks import (
     load_checks,
     report_build,
 )
+from atr_eval.transparency import OutsideChecks, add_flags
 
 from .c2_page import build_c2_page, load_register
 from .consequences import DEFAULT_TRIALS
@@ -80,6 +81,7 @@ def add_parser(subparsers: argparse._SubParsersAction) -> None:
                             "whatever maximum the record was built with")
     add_policy_arguments(check)
     add_release_arguments(check)
+    add_flags(check)
 
     show = commands.add_parser("render", help="render a Test Record JSON or a signed DSSE envelope")
     show.add_argument("record_json", type=Path)
@@ -145,6 +147,7 @@ def _dispatch(args: argparse.Namespace) -> int:
                 raise SourceError("key fingerprint does not match")
         received = [args.record_dir, *args.source, *(args.prior_source or []), *([args.reference_run] if args.reference_run else [])]
         checks = load_checks(args, received, [args.key, args.source_key])
+        outside = OutsideChecks.from_args(args)
         signed = verify_record(
             args.record_dir, list(args.source), args.key, args.source_key,
             declaration=args.declaration, external_trust=args.external_trust,
@@ -158,6 +161,8 @@ def _dispatch(args: argparse.Namespace) -> int:
         if args.max_error_rate is not None:
             check_error_rate(signed, args.max_error_rate)
             print(f"error rate: at or below {args.max_error_rate} overall and for each test case")
+        if not outside.run(list(args.source), args.source_key):
+            raise SourceError("a check against records kept outside the receipt failed")
         return 0
     if cmd == "render":
         statement = _load_render_source(args.record_json, args.key)
