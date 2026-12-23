@@ -37,6 +37,7 @@ from .consequences import (
 from .declared import load_declaration
 from .delta import change_since
 from .error_rate import DEFAULT_MAX_ERROR_RATE, error_lines, execution_integrity
+from .first_page import first_page_disclosure
 from .observed import observe_execution
 from .render import render_record
 from .source import (
@@ -79,7 +80,8 @@ def derive_test_record(
     max_error_rate: float | None = DEFAULT_MAX_ERROR_RATE,
 ) -> dict:
     """Every field of a Test Record, from verified sources plus the declaration and prior inputs. Without a
-    ``max_error_rate`` the record says nothing about error trials, as records did before the field existed."""
+    ``max_error_rate`` the record has neither ``executionIntegrity`` nor ``firstPageDisclosure``, as records did before
+    those fields existed."""
     pooled = _pool(sources)
     scripted_control = _is_scripted(sources)
     env = pooled["environment"]
@@ -162,6 +164,7 @@ def derive_test_record(
         incomplete = bool(missing or len(set(models)) > 1)
         if integrity is not None:
             draft["executionIntegrity"] = integrity
+            draft["firstPageDisclosure"] = first_page_disclosure(sources)
             incomplete = incomplete or integrity["exceedsMaxErrorRate"]
         draft["incomplete"] = incomplete  # type: ignore[assignment]
     draft["changeSinceLastTest"] = change_since(draft, prior_record, prior_hash)
@@ -428,7 +431,8 @@ def _verify_embedded(
 def _signed_error_cap(signed: dict, sources: list[VerifiedRun]) -> float | None:
     """The cap to recompute a signed record with: the one it states, so the recorded verify command needs no extra flag.
     A record that states none predates the field. It may stay silent only while none of its receipts signs its error
-    trials; with a receipt/v0.11 source the field is expected, and leaving it out makes the recomputed value differ."""
+    trials; with a receipt/v0.11 source the field is expected, and leaving it out makes the recomputed value differ.
+    ``firstPageDisclosure`` follows the same rule, since the two come together: a record with only one of them differs."""
     stated = signed.get("executionIntegrity")
     if stated is None:
         return DEFAULT_MAX_ERROR_RATE if any(binds_errors(source.statement) for source in sources) else None
