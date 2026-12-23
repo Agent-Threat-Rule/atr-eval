@@ -1,4 +1,7 @@
-"""F1: a run started with ATR_EVAL_PREREG signs a receipt that carries preregHash (threat T10)."""
+"""F1: a run started with ATR_EVAL_PREREG signs a receipt that carries preregHash.
+
+The threat: without a signed link to a plan fixed before the run, a submitter could choose or change the plan (agent,
+trial count, stop rule) after seeing the results and present it as decided in advance."""
 
 from __future__ import annotations
 
@@ -96,7 +99,7 @@ def test_prereg_hash_in_predicate_passes_schema(tmp_path, monkeypatch):
     assert predicate_errors(predicate) == []
 
 
-@pytest.mark.parametrize("bad", ["XYZ", "A" * 64, "a" * 63, "a" * 65, "", 123, None])
+@pytest.mark.parametrize("bad", ["XYZ", "A" * 64, "a" * 63, "a" * 65, "a" * 64 + "\n", "", 123, None])
 def test_prereg_hash_wrong_format_rejected(tmp_path, monkeypatch, bad):
     predicate = copy.deepcopy(_valid_predicate(tmp_path, monkeypatch))
     predicate["preregHash"] = bad

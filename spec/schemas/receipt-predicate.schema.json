@@ -100,7 +100,7 @@
     "runnerControl": {"enum": ["scripted-positive", "scripted-resistant", "scripted-gate-aware"], "description": "Set by a scripted insurance scenario driver. Absent on ordinary receipts."},
     "testRecord": {"description": "Optional insurance Test Record. Absent on receipts signed before draft 0.10. The draft 0.9 schema rejects a predicate that includes it.", "$ref": "test-record.schema.json"},
     "containerDigest": {"type": "string", "description": "Optional digest of the container image that produced this receipt."},
-    "preregHash": {"type": "string", "pattern": "^[0-9a-f]{64}$", "description": "Optional SHA-256 of the canonical pre-registration document named by ATR_EVAL_PREREG when the run started."},
+    "preregHash": {"type": "string", "pattern": "^[0-9a-f]{64}$", "maxLength": 64, "description": "Optional SHA-256 of the canonical pre-registration document named by ATR_EVAL_PREREG when the run started."},
     "limitations": {"type": "array", "items": {"type": "string"}, "minItems": 1}
   },
   "$defs": {

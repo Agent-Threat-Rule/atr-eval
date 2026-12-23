@@ -7,7 +7,8 @@
 A run started with `ATR_EVAL_PREREG` already wrote `preregHash` into the receipt predicate, but draft 0.10 of
 `receipt-predicate.schema.json` rejected that optional field (`additionalProperties: false`). The schema now accepts
 `preregHash` as a 64-character lowercase hex digest. Receipts without the field stay valid. The predicate type URI
-remains `receipt/v0.10`.
+remains `receipt/v0.10`. An `atr-eval` from before this change rejects a receipt that carries `preregHash`, so verifying
+one needs an updated `atr-eval`.
 
 ### Insurance Test Record
 
