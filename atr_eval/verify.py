@@ -15,7 +15,7 @@ from .atomics import Atomic
 from .model_identity import summarize
 from .receipt import WrongKeyType, binds_errors, key_id, verify_envelope
 from .rescore import rescore_run
-from .trial import evidence_digest
+from .trial import broke_before_scoring, evidence_digest
 
 
 @dataclass(frozen=True)
@@ -30,6 +30,8 @@ class Verdict:
     trials_file_mismatch: list[str] = field(default_factory=list)
     model_reports_mismatch: list[str] = field(default_factory=list)
     rescore_problems: list[str] | None = None  # None: not rescored
+    not_rescored: list[str] = field(default_factory=list)  # signed as broken before scoring, with no evidence to recompute
+    trials: int = 0
     signature_only: bool = False
 
     @property
@@ -179,7 +181,8 @@ def verify_run(run_dir: Path, trusted_key: Path | None = None, atomics: list[Ato
     problems = rescore_run(stmt, atomics, verdicts) if atomics is not None else None
     return Verdict(**common, evidence_checked=checked, evidence_mismatch=mismatch, evidence_missing=missing,
                    trials_file_mismatch=check_trials_file(run_dir, verdicts, every_row=binds_errors(stmt)),
-                   model_reports_mismatch=check_model_reports(stmt, verdicts), rescore_problems=problems)
+                   model_reports_mismatch=check_model_reports(stmt, verdicts), rescore_problems=problems, trials=len(verdicts),
+                   not_rescored=[] if atomics is None else [t for t, (d, v) in sorted(verdicts.items()) if broke_before_scoring(d, v)])
 
 
 def same_public_key(left: Path, right: Path) -> bool:
