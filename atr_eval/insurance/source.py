@@ -14,6 +14,14 @@ from atr_eval.atomics import all_versions
 from atr_eval.receipt import verify_envelope
 from atr_eval.verify import verify_run
 
+from .trust_policy import (
+    NOT_EVALUATED,
+    UNTRUSTED,
+    TrustEvaluation,
+    TrustPolicy,
+    evaluate_trust_tier,
+)
+
 _CACHE: dict[tuple, VerifiedRun] = {}
 
 
@@ -30,6 +38,7 @@ class VerifiedRun:
     trusted_key: bool
     label: str
     rescore_problems: int
+    trust_tier: str = NOT_EVALUATED  # from the reader's policy; never written into a record
 
 
 def payload_sha256(envelope: dict) -> str:
@@ -39,11 +48,14 @@ def payload_sha256(envelope: dict) -> str:
 
 def load_verified_run(
     run_dir: Path, trusted_key: Path | None, *, rescore: bool = True, external_trust: bool = False,
+    trust_policy: TrustPolicy | None = None,
 ) -> VerifiedRun:
     """Refuse an unsigned folder, a bad signature, or evidence that does not match.
 
     ``external_trust`` is true only when the caller supplied a key they trust. The public key
     stored in the run folder is a self-key check even when that same file is passed in.
+    A ``trust_policy`` refuses a key it revokes and sets ``trust_tier``. It does not touch ``trusted_key``, which goes into
+    the record: a record must come out the same for a reader with another policy or none.
     """
     run_dir = run_dir.resolve()
     dsse = run_dir / "receipt.dsse.json"
@@ -52,11 +64,13 @@ def load_verified_run(
     key_path = trusted_key if trusted_key is not None else run_dir / "signer.pub.pem"
     if not key_path.is_file():
         raise SourceError("trusted key required")
+    trust = refuse_revoked(trust_policy, key_path, "source signing key")
     file_digest = hashlib.sha256(dsse.read_bytes()).hexdigest()
     key_label = str(key_path.resolve())
     key_digest = hashlib.sha256(key_path.read_bytes()).hexdigest()
     evidence_digest = _evidence_digest(run_dir)
-    cache_key = (str(run_dir), file_digest, key_label, key_digest, evidence_digest, rescore, external_trust)
+    cache_key = (str(run_dir), file_digest, key_label, key_digest, evidence_digest, rescore, external_trust,
+                 trust.policy_digest)
     cached = _CACHE.get(cache_key)
     if cached:
         return cached
@@ -87,9 +101,17 @@ def load_verified_run(
         trusted_key=external,
         label=label,
         rescore_problems=len(verdict.rescore_problems or []),
+        trust_tier=trust.trust_tier,
     )
     _CACHE[cache_key] = loaded
     return loaded
+
+
+def refuse_revoked(policy: TrustPolicy | None, key: Path | str, whose: str) -> TrustEvaluation:
+    trust = evaluate_trust_tier(key, policy)
+    if trust.trust_tier == UNTRUSTED:
+        raise SourceError(f"{whose}: {trust.reason}")
+    return trust
 
 
 def _evidence_digest(run_dir: Path) -> str:
