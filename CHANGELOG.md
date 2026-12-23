@@ -19,6 +19,14 @@ before this change rejects a v0.11 receipt, so verifying one needs an updated `a
 - `run --challenge-nonce` (and `--challenge-id`) copies a value a verifier issued into the signed receipt as `challenge`.
   `verify` does not compare it with anything yet.
 
+### Pooling several receipts into one Test Record
+
+`insurance build-record` and `verify-record` refuse sources that share signed evidence, including a copy that was edited
+or had trials taken out and was signed again, and sources whose profile, environment, atomic set, runner,
+`runnerControl` or `containerDigest` differ. The record used to show the first source's agent version and drop a
+differing `containerDigest` without saying so. It now also says that the submitter chose the sources, and the recorded
+verify command keeps `--external-trust` when any source was checked that way.
+
 ### Receipt `preregHash`
 
 A run started with `ATR_EVAL_PREREG` already wrote `preregHash` into the receipt predicate, but draft 0.10 of
