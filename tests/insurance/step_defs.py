@@ -1571,7 +1571,6 @@ def _ac_schema_rejects(ctx):
     assert predicate_errors(ctx["predicate"])
 
 
-@step("a signed run of the scripted control agent")
 def _ac_write_record_key(tmp_path: Path) -> tuple[Path, Path]:
     from cryptography.hazmat.primitives import serialization
     from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
