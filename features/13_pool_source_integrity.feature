@@ -4,7 +4,7 @@
 @F3 @T24 @T25
 Feature: Pooling rejects duplicate and incompatible source receipts
   build_record and verify_record pool source receipts through _pool(). Pooling must reject duplicate
-  receipts, reject sources from different models, atomic sets, or runners, and disclose when multiple
+  receipts, reject sources from different models, atomic sets, runners, or deployments, and disclose when multiple
   sources were selected by the submitter.
 
   Scenario: Two distinct compatible runs pool and disclose submitter selection
@@ -23,6 +23,12 @@ Feature: Pooling rejects duplicate and incompatible source receipts
     And the second run is re-signed with a different atomicSet digest
     When a Test Record is built from both runs
     Then pooling is refused because the atomicSet digests differ
+
+  Scenario: Two sources with different agent versions are rejected
+    Given two distinct compatible runs of the scripted control agent
+    And the second run is re-signed with a different agent version
+    When a Test Record is built from both runs
+    Then pooling is refused because the deployments differ
 
   Scenario: Two sources with different models or runner digests are rejected
     Given two distinct compatible runs of the scripted control agent

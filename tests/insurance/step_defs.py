@@ -1743,6 +1743,18 @@ def _ac_atomic_diff_refused(ctx):
     assert ctx["error"] is not None and "atomicSet" in ctx["error"]
 
 
+@step("the second run is re-signed with a different agent version")
+def _ac_diff_agent_version(ctx):
+    def _mut(stmt: dict) -> None:
+        stmt["predicate"]["profile"]["agent"]["version"] = "other"
+    _ac_resign_run(ctx["runs"][1], _mut)
+
+
+@step("pooling is refused because the deployments differ")
+def _ac_deployment_diff_refused(ctx):
+    assert "profile differs in agent" in ctx["error"]
+
+
 @step("pooling is refused because the models differ")
 def _ac_model_diff_refused(ctx):
     assert ctx["error"] is not None and "model" in ctx["error"]

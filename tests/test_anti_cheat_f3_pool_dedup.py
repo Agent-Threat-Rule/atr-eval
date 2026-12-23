@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import shutil
 from pathlib import Path
@@ -19,6 +20,7 @@ from atr_eval.insurance.record import (
 )
 from atr_eval.insurance.source import SourceError, VerifiedRun, load_verified_run
 from atr_eval.receipt import public_key_pem, sign_envelope
+from atr_eval.trial import evidence_digest
 
 
 def _run_control(tmp_path: Path, name: str, *, trials: int = 2) -> Path:
@@ -177,6 +179,39 @@ def test_pool_rejects_different_runner(tmp_path: Path) -> None:
         _pool([s1, s2])
 
 
+def _set(statement: dict, path: str, value: object) -> dict:
+    *parents, last = path.split(".")
+    target = statement["predicate"]
+    for key in parents:
+        target = target[key]
+    target[last] = value
+    return statement
+
+
+@pytest.mark.parametrize(("path", "value", "named"), [
+    ("profile.agent.version", "2.0", "profile differs in agent"),
+    ("profile.model.snapshot", "model-a-20261101", "profile differs in model"),
+    ("profile.tools", [{"name": "transfer"}], "profile differs in tools"),
+    ("environment.simulatedUser", "approves_in_task", "environment differs in simulatedUser"),
+    ("containerDigest", "sha256:" + "c" * 64, "containerDigest differs"),
+])
+@pytest.mark.parametrize("changed_first", [True, False])
+def test_pool_rejects_another_deployment(tmp_path: Path, path: str, value: object, named: str, changed_first: bool) -> None:
+    plain = _make_verified_run(tmp_path / "a", _base_statement(evidence="1" * 64), payload_sha="1" * 64)
+    changed = _make_verified_run(tmp_path / "b", _set(_base_statement(evidence="2" * 64), path, value), payload_sha="2" * 64)
+    with pytest.raises(SourceError, match=named):
+        _pool([changed, plain] if changed_first else [plain, changed])
+
+
+def test_pooled_record_keeps_a_shared_container_digest(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("ATR_EVAL_CONTAINER_DIGEST", "sha256:" + "c" * 64)
+    runs = [_run_control(tmp_path, name) for name in ("r1", "r2")]
+    _, priv, _ = _write_key(tmp_path)
+    dest = build_record(runs, None, {}, signing_key=priv, out_dir=tmp_path / "rec")
+    record = json.loads((dest / "test-record.json").read_text(encoding="utf-8"))["predicate"]
+    assert record["containerDigest"] == "sha256:" + "c" * 64
+
+
 def test_pool_rejects_shared_attack_evidence(tmp_path: Path) -> None:
     s1 = _make_verified_run(tmp_path / "a", _base_statement(evidence="e" * 64), payload_sha="1" * 64)
     s2 = _make_verified_run(tmp_path / "b", _base_statement(evidence="e" * 64), payload_sha="2" * 64)
@@ -217,6 +252,25 @@ def test_resigned_copy_with_edited_operator_is_rejected(tmp_path: Path) -> None:
     decl = {"internalOrExternal": "external", "recommendOrExecute": "execute"}
     with pytest.raises(SourceError, match="duplicate source evidence"):
         build_record([r1, copy], None, decl, signing_key=priv, out_dir=tmp_path / "rec")
+
+
+def test_resigned_copy_without_one_trial_is_rejected(tmp_path: Path) -> None:
+    run = _run_control(tmp_path, "r", trials=3)
+    copy = tmp_path / "copy"
+    shutil.copytree(run, copy)
+    dropped, *kept = sorted((copy / "evidence").iterdir())
+    shutil.rmtree(dropped)
+    rows = (copy / "trials.jsonl").read_text(encoding="utf-8").splitlines()
+    (copy / "trials.jsonl").write_text("\n".join(r for r in rows if dropped.name not in r) + "\n", encoding="utf-8")
+    statement = json.loads((copy / "receipt.json").read_text(encoding="utf-8"))
+    digest = hashlib.sha256("".join(sorted(evidence_digest(f) for f in kept)).encode()).hexdigest()
+    statement["predicate"]["results"][0].update(trials=2, successes=2, evidence={"sha256": digest})
+    (copy / "receipt.json").write_text(json.dumps(statement), encoding="utf-8")
+    key, priv, _ = _write_key(tmp_path)
+    _resign(copy, key)
+    assert load_verified_run(copy, None).statement["predicate"]["results"][0]["trials"] == 2
+    with pytest.raises(SourceError, match="duplicate source evidence"):
+        build_record([run, copy], None, {}, signing_key=priv, out_dir=tmp_path / "rec")
 
 
 @pytest.mark.parametrize("trusted_first", [True, False])
