@@ -469,18 +469,33 @@ def _load_prior(
 
 
 def _check_unique_sources(sources: list[VerifiedRun]) -> None:
+    """Refuse a source passed twice, including a copy whose statement was edited and signed again.
+
+    Every trial id is random and is part of the evidence digest, so two separate runs never share a signed
+    ``evidence.sha256``. A shared digest means the same trials would be counted twice.
+    """
     seen_payloads: set[str] = set()
-    seen_run_ids: set[str] = set()
+    seen_evidence: set[str] = set()
     for source in sources:
         if source.payload_sha256 in seen_payloads:
             raise SourceError(f"duplicate source receipt: {source.payload_sha256}")
         seen_payloads.add(source.payload_sha256)
-        run_id = source.statement["predicate"].get("runId")
-        if run_id:
-            rid = str(run_id)
-            if rid in seen_run_ids:
-                raise SourceError(f"duplicate source runId: {rid}")
-            seen_run_ids.add(rid)
+        evidence = _signed_evidence(source.statement["predicate"])
+        shared = sorted(evidence & seen_evidence)
+        if shared:
+            raise SourceError(f"duplicate source evidence: {shared[0]}")
+        seen_evidence |= evidence
+
+
+def _signed_evidence(predicate: dict) -> set[str]:
+    """The signed evidence digests of a receipt, for attack trials and for benign twins."""
+    digests: set[str] = set()
+    for result in predicate.get("results") or []:
+        for side in (result, result.get("benign") or {}):
+            digest = (side.get("evidence") or {}).get("sha256")
+            if digest:
+                digests.add(digest)
+    return digests
 
 
 def _pool(sources: list[VerifiedRun]) -> dict:
@@ -737,7 +752,8 @@ def _source(
         })
     labels = {s.label for s in sources}
     label = "self-key check" if "self-key check" in labels else sources[0].label
-    all_trusted = all(s.trusted_key for s in sources)
+    # The command must repeat the flag the record was built with, or the recomputed trust fields differ.
+    any_trusted = any(s.trusted_key for s in sources)
     return {
         "testCaseIds": ids,
         "signerKeyId": signer,
@@ -749,7 +765,7 @@ def _source(
             "recordVerifyCommand": (
                 "atr-eval insurance verify-record RECORD --source RUN --key RECORD_KEY "
                 "--source-key SOURCE_KEY --declaration DECLARATION"
-                + (" --external-trust" if all_trusted else "")
+                + (" --external-trust" if any_trusted else "")
             ),
         },
     }
