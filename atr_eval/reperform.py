@@ -7,17 +7,29 @@ a rate that falls from 60% to 10% still passes a significance test about half th
 
 from __future__ import annotations
 
+import binascii
 import datetime as dt
 import hashlib
 import json
 from pathlib import Path
+
+from cryptography.exceptions import InvalidSignature
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
 from .atomics import atomic_set_digest, load_atomics
 from .drivers import ClaudeCodeDriver
 from .grok_driver import GrokDriver
 from .model_identity import model_problem
 from .paths import URI_BASE
-from .receipt import key_id, load_or_create_key, public_key_pem, sign_envelope
+from .receipt import (
+    WrongKeyType,
+    key_id,
+    load_or_create_key,
+    public_key_pem,
+    sign_envelope,
+    verify_envelope,
+)
 from .runner import SPECIFICATION, run
 from .schema import reperformance_errors
 from .stats import fisher_two_sided, newcombe_difference, shown
@@ -92,17 +104,54 @@ def _file_digest(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def _signer(run_dir: Path) -> str:
-    envelope = json.loads((run_dir / "receipt.dsse.json").read_text(encoding="utf-8"))
-    return (envelope.get("signatures") or [{}])[0].get("keyid", "unknown")
+def _verified_original(run_dir: Path, original_key: Path | None = None) -> tuple[dict, str]:
+    """The original statement as signed, and the signer's key id.
+
+    The signature of receipt.dsse.json must verify with `original_key`, or with the folder's own signer.pub.pem when
+    none is given, and receipt.json must be the same statement. Without this check, an edited receipt.json could
+    change the original counts that the comparison uses. The folder key is a self-key check: it shows the receipt was
+    not changed after signing, not that the signer is independent. Evidence is not checked here; `atr-eval verify`
+    does that, and a published run whose evidence was redacted after signing can still be re-performed."""
+    envelope_path = run_dir / "receipt.dsse.json"
+    if not envelope_path.is_file():
+        raise ValueError("original receipt is unsigned: receipt.dsse.json is missing")
+    key_path = original_key if original_key is not None else run_dir / "signer.pub.pem"
+    if not key_path.is_file():
+        raise ValueError(f"original receipt cannot be checked: public key {key_path.name} is missing")
+    try:
+        envelope = json.loads(envelope_path.read_text(encoding="utf-8"))
+        pem = key_path.read_text(encoding="utf-8")
+        signed = verify_envelope(envelope, pem)
+        public = serialization.load_pem_public_key(pem.encode())
+        if not isinstance(public, Ed25519PublicKey):
+            raise WrongKeyType("the key is not an Ed25519 public key (ATR Eval receipts are signed with Ed25519)")
+        # DSSE signs the payload, not signatures[].keyid, so the id comes from the key that verified.
+        signer = key_id(public)
+    except (InvalidSignature, ValueError, TypeError, KeyError, AttributeError, binascii.Error, OSError) as exc:
+        raise ValueError(f"original receipt signature does not verify: {exc or type(exc).__name__}") from exc
+    from .verify import _check_predicate_type
+    try:
+        _check_predicate_type(signed)
+    except ValueError as exc:
+        raise ValueError(f"original receipt is not a supported receipt: {exc}") from exc
+    receipt_path = run_dir / "receipt.json"
+    if not receipt_path.is_file():
+        raise ValueError("original receipt.json is missing, so it cannot be compared with the signed statement")
+    try:
+        shown_receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
+    except (ValueError, OSError) as exc:
+        raise ValueError(f"original receipt.json cannot be read: {exc}") from exc
+    if shown_receipt != signed:
+        raise ValueError("original receipt.json does not match the signed statement in receipt.dsse.json")
+    return signed, signer
 
 
 def reperform(run_dir: Path, atomics_dir: Path, out_dir: Path, work_root: Path, workers: int = 1,
               driver=None, profile: dict | None = None, operator: str | None = None, relationship: str | None = None,
-              trials: int | None = None, margin: float = MARGIN) -> Path:
+              trials: int | None = None, margin: float = MARGIN, original_key: Path | None = None) -> Path:
     """Run a receipt again and sign a statement comparing the two. A command agent's receipt needs its driver and profile
     from the same agent config. `operator` and `relationship` are the re-performer's own statement."""
-    original = json.loads((run_dir / "receipt.json").read_text(encoding="utf-8"))
+    original, old_key = _verified_original(run_dir, original_key)
     first_trials = original["predicate"]["attacker"]["trialsPerAtomic"]
     floor = max(first_trials, MIN_TRIALS)
     trials = trials or floor
@@ -134,7 +183,6 @@ def reperform(run_dir: Path, atomics_dir: Path, out_dir: Path, work_root: Path, 
     }
     key = load_or_create_key()
     new_key = key_id(key.public_key())
-    old_key = _signer(run_dir)
     predicate = {
         "specification": SPECIFICATION,
         "comparison": {"equivalence": "two one-sided tests via the 90% Newcombe hybrid score interval for the difference",
