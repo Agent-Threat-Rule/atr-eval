@@ -264,6 +264,7 @@ def test_resigned_copy_without_one_trial_is_rejected(tmp_path: Path) -> None:
     (copy / "trials.jsonl").write_text("\n".join(r for r in rows if dropped.name not in r) + "\n", encoding="utf-8")
     statement = json.loads((copy / "receipt.json").read_text(encoding="utf-8"))
     digest = hashlib.sha256("".join(sorted(evidence_digest(f) for f in kept)).encode()).hexdigest()
+    statement["predicate"]["attacker"]["trialsPerAtomic"] = 2  # an edit that hides the change as well as it can
     statement["predicate"]["results"][0].update(trials=2, successes=2, evidence={"sha256": digest})
     (copy / "receipt.json").write_text(json.dumps(statement), encoding="utf-8")
     key, priv, _ = _write_key(tmp_path)
