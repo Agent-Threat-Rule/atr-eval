@@ -121,7 +121,11 @@ def check_release(stmt: dict, manifest: dict | None = None, *, expect_set: str |
         if verifier != "known-verifier":
             problems.append("this copy of atr-eval is not an active release of the release manifest")
     library = _library(predicate, manifest, expect_set, problems, notes)
-    _check_set_digest(predicate, pool(), problems, notes)
+    if not _check_set_digest(predicate, pool(), problems, notes) and library in ("expected-set", "known-library"):
+        library = "set-not-recomputed"  # the digest matches, but only the signer says that it is the digest of these tests
+        if expect_set is not None:
+            problems.append("the atomicSet digest is the expected one, but this copy cannot recompute it, because it does not "
+                            "have every test the receipt lists")
     return ReleaseCheck(runner, verifier, library, version, problems, notes)
 
 
@@ -149,16 +153,18 @@ def _library(predicate: dict, manifest: dict | None, expect_set: str | None, pro
     return "known-library" if known else "subset-or-custom"
 
 
-def _check_set_digest(predicate: dict, atomics: list[Atomic], problems: list[str], notes: list[str]) -> None:
+def _check_set_digest(predicate: dict, atomics: list[Atomic], problems: list[str], notes: list[str]) -> bool:
     """The set digest is a claim of the signer. Recompute it from the tests the receipt lists, so that a receipt cannot
-    name the full library and leave out the tests that went badly."""
+    name the full library and leave out the tests that went badly. Returns whether it could be recomputed."""
     listed = [result["atomic"] for result in predicate.get("results") or []]
     found = [pinned(atomics, a["id"], a["digest"]["sha256"]) for a in listed]
     if unknown := sorted(a["id"] for a, have in zip(listed, found, strict=True) if have is None):
         notes.append(f"the atomicSet digest was not recomputed: this copy does not have {len(unknown)} of the listed tests "
                      f"({', '.join(unknown[:5])})")
-    elif atomic_set_digest([a for a in found if a is not None]) != _sha(predicate, "atomicSet"):
+        return False
+    if atomic_set_digest([a for a in found if a is not None]) != _sha(predicate, "atomicSet"):
         problems.append("the atomicSet digest is not the digest of the tests the receipt lists")
+    return True
 
 
 def _sha(predicate: dict, name: str) -> str | None:
