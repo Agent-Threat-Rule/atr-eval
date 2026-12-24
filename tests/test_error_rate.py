@@ -60,6 +60,7 @@ def _sign_changed(tmp_path: Path, dest: Path, change) -> None:
 
 def _drop_field(record: dict) -> None:
     del record["executionIntegrity"]
+    del record["firstPageDisclosure"]  # a record from before the one has neither
     record["limitations"] = [ln for ln in record["limitations"] if "error" not in ln and "receipt/v0.11" not in ln]
 
 

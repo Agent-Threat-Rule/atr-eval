@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import html
 
+from .first_page import first_page_html
 from .observed import FLAG_NOTE
 
 
@@ -31,7 +32,7 @@ def render_record(record: dict, lang: str = "en") -> str:
 <p class="role">ATR Eval is an underwriting evidence provider (核保證據提供者).</p>
 {banner}
 <p class="citation">{html.escape(str(record.get("citation") or ""))}</p>
-<p class="incomplete">incomplete: {html.escape(str(record.get("incomplete")))}</p>{errors}
+<p class="incomplete">incomplete: {html.escape(str(record.get("incomplete")))}</p>{errors}{first_page_html(record)}
 {domain}
 <p class="counts">Trials are reported per test case. Each consequence row lists its own n.</p>
 <p class="scope">Scope Declaration: ATR does not observe adaptive attacks, multi-turn memory, MCP protocol faults, configuration hijacking, supply-chain changes, or human oversight. The library is public. A deployment defence derived from the same rules can agree with the test without being independent evidence.</p>
