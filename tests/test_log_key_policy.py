@@ -65,6 +65,13 @@ def _log(tmp_path: Path, runs: list[Path], key) -> tuple[str, str]:
     return str(path), root
 
 
+def _copy(key: Path, tmp_path: Path) -> Path:
+    """Another file with the same key, with other line endings."""
+    copy = tmp_path / "log.pub.pem"
+    copy.write_bytes(key.read_bytes().replace(b"\n", b"\r\n"))
+    return copy
+
+
 def _run(capsys, args: list[str]) -> tuple[int, str, str]:
     capsys.readouterr()
     code = cli_main(args)
@@ -139,8 +146,7 @@ def test_a_log_operator_may_also_sign_the_record(command, runs, tmp_path, capsys
     args = command("verify-record")
     private, public = tmp_path / "keys" / "record.key.pem", tmp_path / "keys" / "record.pub.pem"
     proofs, _ = _log(tmp_path, runs, serialization.load_pem_private_key(private.read_bytes(), None))
-    copy = tmp_path / "log.pub.pem"  # another file with the same key, with other line endings
-    copy.write_bytes(public.read_bytes().replace(b"\n", b"\r\n"))
+    copy = _copy(public, tmp_path)
     code, out, _ = _run(capsys, _with_policy(args, tmp_path, proofs, copy, entry(public, "log-operator")))
     assert code == 0
     assert out.count("log proof: logged") == 2
@@ -148,7 +154,7 @@ def test_a_log_operator_may_also_sign_the_record(command, runs, tmp_path, capsys
 
 
 def test_a_reference_key_that_checks_nothing_changes_nothing(command, runs, tmp_path, capsys):
-    """Without a reference run, --reference-key is not used, so nothing is said about it and a bad file is no error."""
+    """Without a reference run, and with a policy that is not signed, --reference-key is not read."""
     key, _, public = new_key(tmp_path / "keys", "log")
     proofs, _ = _log(tmp_path, runs, key)
     args = _with_policy(command("verify-record"), tmp_path, proofs, public, entry(public, "log-operator"))
@@ -163,7 +169,7 @@ def test_a_log_operator_that_signed_the_policy_is_pointed_out(command, runs, tmp
     key, _, public = new_key(tmp_path / "keys", "log")
     proofs, _ = _log(tmp_path, runs, key)
     policy = policy_file(tmp_path / "policy.json", entry(public, "log-operator"), signer=key)
-    code, out, _ = _run(capsys, [*command(name), "--log-proof", proofs, "--log-key", str(public), "--trust-policy", str(policy),
+    code, out, _ = _run(capsys, [*command(name), "--log-proof", proofs, "--log-key", str(_copy(public, tmp_path)), "--trust-policy", str(policy),
                                  "--trust-policy-key", str(public)])
     assert code == 0
     assert POLICY_NOTE in out
