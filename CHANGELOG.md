@@ -6,9 +6,11 @@
 
 - Page 1 of a new Test Record shows the earlier runs of the same release that the source receipts sign in `priorRuns`,
   labelled as reported by the signers, instead of always saying that their number is unknown. It gives the highest count, how
-  many listed receipts are not in the record, and how many runs are counted without being listed. Records that say `unknown`
-  still verify and their pages are unchanged; `verify-record` prints a note when their source receipts do report
-  runs. An `atr-eval` from before this change rejects a record with the numbers.
+  many listed receipts are not in the record, and how many runs are counted without being listed. The value is
+  `unknown` only when no source receipt has a usable report, and `verify-record` refuses a record that says so although one
+  has. No release wrote such a record; one built from an unreleased `main` before this change has to be built again.
+  Records without page 1 blocks still verify and their pages are unchanged. An `atr-eval` from before this change rejects a
+  record with the numbers.
 - `--local-manifest` lists runs that finished under the same pre-registration but whose receipts are not in the command. This
   does not change the exit code. Neither the numbers nor the list can show that no run was left out.
 

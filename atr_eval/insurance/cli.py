@@ -18,13 +18,11 @@ from atr_eval.reader_checks import (
     report_build,
 )
 from atr_eval.transparency import OutsideChecks, add_flags
-from atr_eval.verify import verified_statement
 
 from .c2_page import build_c2_page, load_register
 from .consequences import DEFAULT_TRIALS
 from .error_rate import DEFAULT_MAX_ERROR_RATE, check_error_rate
 from .exposure import build_exposure
-from .first_page import withheld_reports_note
 from .readout import draft_readout
 from .record import build_record, verify_record
 from .render import render_record
@@ -168,8 +166,6 @@ def _dispatch(args: argparse.Namespace) -> int:
         print("test record: signature ok; recomputed value matches")
         if "executionIntegrity" not in signed:
             print("note: this record does not state its error trials")
-        if note := withheld_reports_note(signed, [verified_statement(source, args.source_key) for source in args.source]):
-            print(note)
         check_record(checks, args, signed)
         if args.max_error_rate is not None:
             check_error_rate(signed, args.max_error_rate)

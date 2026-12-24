@@ -18,7 +18,6 @@ from atr_eval.receipt import binds_errors
 from .source import VerifiedRun
 
 LEFT_TO_READER = "left_to_reader"
-OTHER_RUNS_UNKNOWN = "unknown"
 _HEX64 = re.compile(r"[0-9a-f]{64}")
 
 
@@ -72,16 +71,12 @@ def _file_digests(run_dir: Path) -> set[str]:
     return {hashlib.sha256(form).hexdigest() for form in forms}
 
 
-def _reports(statements: list[dict]) -> list[tuple[int, set[str]]]:
-    return [r for r in (_reported(s["predicate"].get("priorRuns")) for s in statements) if r]
-
-
 def _other_runs(sources: list[VerifiedRun]) -> dict | str:
     """What the receipts sign about earlier runs of the same release. The ledgers of several keys, or of one key at several
     times, can overlap, so counts are not added up. Listed receipts that are sources of this record are left out."""
-    reports = _reports([source.statement for source in sources])
+    reports = [r for r in (_reported(s.statement["predicate"].get("priorRuns")) for s in sources) if r]
     if not reports:
-        return OTHER_RUNS_UNKNOWN
+        return "unknown"
     pooled = set().union(*(_file_digests(source.run_dir) for source in sources))
     return {
         "basis": "reported_by_signer",
@@ -90,28 +85,6 @@ def _other_runs(sources: list[VerifiedRun]) -> dict | str:
         "listedNotInRecord": len(set().union(*(listed for _, listed in reports)) - pooled),
         "highestUnlisted": max(count - len(listed) for count, listed in reports),
     }
-
-
-def keep_unknown_other_runs(derived: dict, signed: dict) -> dict:
-    """Records built before page 1 showed ``priorRuns`` say "unknown". They still verify, with the page they have. A new
-    record can say it too, which ``withheld_reports_note`` points out. To end this exception, remove both functions."""
-    stored = signed.get("firstPageDisclosure")
-    block = stored.get("D_completenessAndErrors") if isinstance(stored, dict) else None
-    page = derived.get("firstPageDisclosure")
-    if not page or not isinstance(block, dict) or block.get("otherRuns") != OTHER_RUNS_UNKNOWN:
-        return derived
-    completeness = {**page["D_completenessAndErrors"], "otherRuns": OTHER_RUNS_UNKNOWN}
-    return {**derived, "firstPageDisclosure": {**page, "D_completenessAndErrors": completeness}}
-
-
-def withheld_reports_note(record: dict, statements: list[dict]) -> str | None:
-    """What to tell a reader whose record says "unknown" although its source receipts have usable reports."""
-    stored = record.get("firstPageDisclosure")
-    reports = _reports(statements)
-    if not stored or not reports or stored["D_completenessAndErrors"]["otherRuns"] != OTHER_RUNS_UNKNOWN:
-        return None
-    return ("note: this record says the number of other runs is unknown, but its source receipts report up to "
-            f"{max(count for count, _ in reports)}")
 
 
 def first_page_html(record: dict) -> str:

@@ -70,9 +70,9 @@ were none.**
 | `highestUnlisted` | the most runs one receipt counts without listing them (a receipt lists its last 50), which cannot be compared |
 
 The runs may have used other tests, and runs made after the last source receipt are in none of the reports. `otherRuns` is
-`unknown` when no receipt has a usable report, and in records built before these numbers were added, which still verify and
-keep their page. **A signer can also write `unknown` in a new record to leave the numbers out.** The page alone does not
-show which it is: `verify-record` accepts all three, and prints a note when a source receipt does have a usable report.
+`unknown` only when no receipt has a usable report. `verify-record` refuses a record that says `unknown` although a source
+receipt has one. No release wrote such a record. One built from an unreleased `main` before these numbers were added has to
+be built again.
 
 `priorRuns` lists the SHA-256 of each `receipt.dsse.json` file. A source is recognised as
 it is and in the forms `atr-eval` writes, with either line ending, so added white space does no harm. A file with its keys
