@@ -10,7 +10,12 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from atr_eval.cli import main as cli_main
-from atr_eval.insurance.error_rate import CATEGORIES, check_error_rate, classify_error
+from atr_eval.insurance.error_rate import (
+    CATEGORIES,
+    check_error_rate,
+    classify_error,
+    unstated_errors_note,
+)
 from atr_eval.insurance.record import _canon, build_record, verify_record
 from atr_eval.insurance.render import render_record
 from atr_eval.insurance.source import SourceError
@@ -156,22 +161,81 @@ def test_a_record_from_before_the_field_still_verifies(tmp_path):
     assert _canon(before) != _canon(record)
 
 
-@pytest.mark.parametrize(("fail", "said"), [((1,), "Its source receipts count 1, which its rates and 5% claims ignore"), ((), "")])
+def _verify_args(tmp_path: Path, dest: Path, *run_dirs: Path) -> list[str]:
+    declaration = tmp_path / "declaration.yaml"
+    declaration.write_text(json.dumps(DECLARATION), encoding="utf-8")
+    sources = [arg for run_dir in run_dirs for arg in ("--source", str(run_dir))]
+    return ["insurance", "verify-record", str(dest), *sources, "--key", str(tmp_path / "record.pub.pem"),
+            "--source-key", str(run_dirs[0] / "signer.pub.pem"), "--declaration", str(declaration)]
+
+
+UNSTATED = "does not state its error trials"
+REFUSED = "; --max-error-rate refuses such a record"
+
+
+@pytest.mark.parametrize(("fail", "said"), [
+    ((1,), ". Its source receipts count 1 attack trials that ended in an error, which its rates and 5% claims ignore"), ((), ""),
+])
 def test_the_reader_is_told_of_errors_that_a_record_leaves_out(tmp_path, capsys, fail, said):
     """Such a record can be made today from a receipt labelled v0.10, so it is not only a matter of old records."""
     run_dir = run_flaky(tmp_path, Named(fail=fail), trials=5)
     resign(run_dir, _as_v010)
     dest, _ = _build(tmp_path, run_dir)
     _sign_changed(tmp_path, dest, _drop_field)
-    declaration = tmp_path / "declaration.yaml"
-    declaration.write_text(json.dumps(DECLARATION), encoding="utf-8")
-    verify = ["insurance", "verify-record", str(dest), "--source", str(run_dir), "--key", str(tmp_path / "record.pub.pem"),
-              "--source-key", str(run_dir / "signer.pub.pem"), "--declaration", str(declaration)]
+    verify = _verify_args(tmp_path, dest, run_dir)
     capsys.readouterr()
     assert cli_main(verify) == 0
-    note = next(line for line in capsys.readouterr().out.splitlines() if "does not state its error trials" in line)
-    assert said in note if said else note == "note: this record does not state its error trials"
+    assert f"note: this record {UNSTATED}{said}{REFUSED}\n" in capsys.readouterr().out
     assert cli_main([*verify, "--max-error-rate", "1"]) == 2
+
+
+def test_the_reader_is_told_of_errors_that_the_prior_record_leaves_out(tmp_path, capsys):
+    run_dir = run_flaky(tmp_path, Named(fail=(1,)), trials=5)
+    resign(run_dir, _as_v010)
+    base, _ = _build(tmp_path, run_dir)
+    _sign_changed(tmp_path, base, _drop_field)
+    dest = build_record(run_dir, run_dir / "signer.pub.pem", DECLARATION, signing_key=tmp_path / "record.key.pem",
+                        out_dir=tmp_path / "retest", prior_dsse=base / "test-record.dsse.json", prior_sources=[run_dir], phase="retest")
+    prior = ["--prior", str(base / "test-record.dsse.json"), "--prior-source", str(run_dir)]
+    capsys.readouterr()
+    assert cli_main([*_verify_args(tmp_path, dest, run_dir), *prior]) == 0
+    out = capsys.readouterr().out
+    assert f"note: the prior record {UNSTATED}. Its source receipts count 1 attack trials" in out
+    assert f"this record {UNSTATED}" not in out
+    # A prior that a baseline does not use was not checked, so nothing is said about it.
+    assert cli_main([*_verify_args(tmp_path, base, run_dir), *prior]) == 0
+    assert "the prior record" not in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(("errors", "said"), [
+    (18, "count 18 attack"), (18.0, "count 18 attack"), ("18", "count 18 attack"), ("18.0", "count 18 attack"), (0, ""),
+    (None, ""), ("many", "cannot be read"), (-1, "cannot be read"), (1.5, "cannot be read"), (float("inf"), "cannot be read"),
+    ([1], "cannot be read"),
+])
+def test_an_unusual_count_of_errors_does_not_hide_them(errors, said):
+    note = unstated_errors_note([{"predicate": {"results": [{"status": "run", "errors": errors}]}}])
+    assert said in note if said else note == f"note: this record {UNSTATED}"
+
+
+def test_the_errors_of_every_source_and_of_no_untested_case_are_counted():
+    receipts = [{"predicate": {"results": [{"status": "run", "errors": 2}, {"status": "not_applicable", "errors": 9}]}},
+                {"predicate": {"results": [{"status": "error", "errors": 3}]}}]
+    assert "count 5 attack trials" in unstated_errors_note(receipts)
+
+
+@pytest.mark.parametrize(("fail", "over"), [((1, 2), True), ((1,), False), ((), False)])
+def test_the_reader_is_told_of_errors_outside_every_measured_row(tmp_path, capsys, fail, over):
+    """A test case in which no attack trial finished is in no measured row, so only the total shows its errors."""
+    trials = 2 if over else 10
+    run_dir = run_flaky(tmp_path, Named(fail=fail), trials=trials)
+    dest, record = _build(tmp_path, run_dir)
+    assert any(row["status"] == "measured" for row in record["measured"]["consequences"]) is not over
+    capsys.readouterr()
+    assert cli_main(_verify_args(tmp_path, dest, run_dir)) == 0
+    out = capsys.readouterr().out
+    assert (f"note: {len(fail)} of {trials} attack trials ended in an error and are left out of the rates" in out) is bool(fail)
+    assert ("this record is incomplete, because that is above its maximum of 0.2" in out) is over
+    assert UNSTATED not in out
 
 
 @pytest.mark.parametrize("rate", [-0.1, 1.1, float("nan")])

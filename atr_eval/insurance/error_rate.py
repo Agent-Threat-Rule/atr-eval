@@ -62,7 +62,8 @@ def error_lines(integrity: dict, sources: list[VerifiedRun]) -> list[str]:
     if not failed:
         return []
     total = failed + integrity["completedTrials"]
-    lines = [f"{failed} of {total} attack trials ended in an error and are left out of the rates. A 5% claim counts each as a success."]
+    lines = [f"{failed} of {total} attack trials ended in an error and are left out of the rates. "
+             + "A 5% claim counts those of its own test cases as successes."]
     if integrity["byCategory"]["redaction"]:
         lines.append(f"In {integrity['byCategory']['redaction']} of them, redaction changed the verdict.")
     if not all(binds_errors(source.statement) for source in sources):
@@ -81,16 +82,39 @@ def row_error_text(row: dict) -> str:
     return f"error trials: {errors}, left out of the rate; the 5% claim counts each as a success" if errors else ""
 
 
-def unstated_errors_note(statements: list[dict]) -> str:
+def total_errors_note(integrity: dict) -> str:
+    """What the reader is told about the error trials of the whole record, some of which may be in no measured row."""
+    failed, cap = integrity["errorTrials"], integrity["maxErrorRate"]
+    if not failed:
+        return ""
+    note = f"note: {failed} of {failed + integrity['completedTrials']} attack trials ended in an error and are left out of the rates"
+    return f"{note}; this record is incomplete, because that is above its maximum of {cap}, overall or for a test case" \
+        if integrity["exceedsMaxErrorRate"] else note
+
+
+def unstated_errors_note(statements: list[dict], which: str = "this record") -> str:
     """What to tell the reader of a record that does not state its error trials: how many its source receipts count. Such a
     record may be old, but anyone can also make one today from receipts older than receipt/v0.11."""
-    counts = [r.get("errors") for s in statements for r in s["predicate"].get("results") or []]
-    failed = sum(n for n in counts if isinstance(n, int) and n > 0)
-    note = "note: this record does not state its error trials"
-    if not failed:
-        return note
-    return (f"{note}. Its source receipts count {failed}, which its rates and 5% claims ignore; --max-error-rate refuses such a "
-            "record")
+    counts = [_count(r.get("errors")) for s in statements for r in s["predicate"].get("results") or []
+              if r.get("status") in ("run", "error")]
+    failed = sum(n for n in counts if n)
+    note = f"note: {which} does not state its error trials"
+    if failed:
+        note += (f". Its source receipts count {failed} attack trials that ended in an error, which its rates and 5% claims "
+                 "ignore")
+    if None in counts:
+        note += ". A source receipt gives a number of error trials that cannot be read"
+    return note
+
+
+def _count(value: object) -> int | None:
+    """A number of trials as a receipt wrote it. Receipts before v0.10 have no schema, so it may be 18.0 or "18". None when it
+    is no number of trials."""
+    try:
+        number = float(value or 0)  # type: ignore[arg-type]
+        return int(number) if number >= 0 and number == int(number) else None
+    except (TypeError, ValueError, OverflowError):
+        return None
 
 
 def check_error_rate(record: dict, cap: float) -> None:

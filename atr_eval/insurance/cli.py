@@ -17,6 +17,7 @@ from atr_eval.reader_checks import (
     load_checks,
     report_build,
 )
+from atr_eval.receipt import verify_envelope
 from atr_eval.transparency import OutsideChecks, add_flags
 from atr_eval.verify import verified_statement
 
@@ -26,6 +27,7 @@ from .error_rate import (
     DEFAULT_MAX_ERROR_RATE,
     check_error_rate,
     row_error_text,
+    total_errors_note,
     unstated_errors_note,
 )
 from .exposure import build_exposure
@@ -126,6 +128,12 @@ def main(args: argparse.Namespace) -> int:
         return 2
 
 
+def _prior_record(path: Path, key: Path) -> dict:
+    """The prior record of a retest, which `verify_record` has already checked."""
+    predicate = verify_envelope(json.loads(path.read_text(encoding="utf-8")), key.read_text(encoding="utf-8"))["predicate"]
+    return predicate.get("testRecord", predicate)
+
+
 def _received(args: argparse.Namespace, *folders: Path) -> list[Path]:
     """Every folder the reader was given: none of them may also supply a trust policy, a manifest or a key."""
     return [*folders, *(args.prior_source or []), *([args.reference_run] if args.reference_run else [])]
@@ -171,7 +179,13 @@ def _dispatch(args: argparse.Namespace) -> int:
         )
         print("test record: signature ok; recomputed value matches")
         if "executionIntegrity" not in signed:
-            print(unstated_errors_note([verified_statement(source, args.source_key) for source in args.source]))
+            print(unstated_errors_note([verified_statement(source, args.source_key) for source in args.source])
+                  + "; --max-error-rate refuses such a record")
+        elif text := total_errors_note(signed["executionIntegrity"]):
+            print(text)
+        if signed["subject"]["phase"] == "retest" and "executionIntegrity" not in _prior_record(args.prior, args.key):
+            print(unstated_errors_note([verified_statement(source, args.source_key) for source in args.prior_source],
+                                       "the prior record"))
         for row in signed["measured"]["consequences"]:
             if text := row_error_text(row):
                 print(f"note: {row['label']['en']}: {text}")
