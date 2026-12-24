@@ -21,22 +21,22 @@ from atr_eval.verify import verify_run
 from tests.error_runs import run_flaky
 
 PACKAGE = Path(atr_eval.__file__).parent
+PYTHON_FILES = {p.relative_to(PACKAGE).as_posix() for p in PACKAGE.rglob("*.py")}
 # Written out, not taken from the code: adding a module that a trial uses must fail here.
 LEFT_OUT = {
     "report.py", "i18n.py", "badge.py", "gate.py", "blue.py", "export.py", "verify.py", "score.py", "inspect_receipt.py",
     "release_manifest.py", "reader_checks.py", "transparency.py", "insurance/trust_policy.py", "insurance/c2_page.py",
     "insurance/exposure.py", "insurance/gate_matrix.py", "insurance/readout.py", "insurance/shadow.py", "insurance/uw_mapping.py",
 }
-# Every module in the digest that uses one left out: the two command lines, and code that runs once the trials are over.
-USERS = {
-    "cli.py": {"badge.py", "blue.py", "export.py", "gate.py", "inspect_receipt.py", "reader_checks.py", "report.py", "score.py",
-               "transparency.py", "verify.py"},
-    "insurance/cli.py": {"reader_checks.py", "transparency.py", "insurance/c2_page.py", "insurance/exposure.py",
-                         "insurance/gate_matrix.py", "insurance/readout.py", "insurance/shadow.py", "insurance/uw_mapping.py"},
-    "reperform.py": {"verify.py"}, "share.py": {"verify.py"}, "insurance/error_rate.py": {"verify.py"},
-    "insurance/metrics.py": {"verify.py"}, "insurance/record.py": {"verify.py", "insurance/trust_policy.py"},
-    "insurance/source.py": {"verify.py", "insurance/trust_policy.py"},
+# Every module in the digest that reaches one left out, through any number of imports: the command lines, code that starts, checks
+# or shares whole runs, and the insurance code around a Test Record. A module that only serves trials does not belong here.
+REACHING = {
+    "cli.py", "reperform.py", "share.py",
+    *(f"insurance/{name}.py" for name in ("cli", "declared", "delta", "environment", "error_rate", "first_page", "metrics",
+                                          "record", "render", "scenarios", "source")),
 }
+# The scenario agent builds the Test Record here. `run` calls it after the trials.
+AFTER_THE_TRIALS = ("insurance/environment.py", "embed_test_record")
 SIGNED = ["runner.py", "trial.py", "render.py", "world_server.py", "rescore.py",
           *(f"insurance/{name}.py" for name in ("record", "first_page", "render", "consequences", "metrics", "wording",
                                                 "scenarios", "environment", "cli", "source", "prereg"))]
@@ -90,12 +90,18 @@ def _files(module: str) -> set[str]:
     return {name for t in tried if (PACKAGE / (name := t.lstrip("/"))).is_file()}
 
 
-def _imported(name: str) -> set[str]:
-    """Every file of the package that a file imports, at the top or inside a function, or names whole in a string, as the
-    drivers do to start `python -m atr_eval.world_server`. A name that is put together at run time, for importlib or for
-    `-m`, is not seen."""
+def _imported(name: str, skip: tuple[str, str] | None = None) -> set[str]:
+    """Every file of the package that a file imports, at the top or inside a function, or names whole in a string,
+    as the drivers do to start `python -m atr_eval.world_server`. `skip` is a (file, function) to leave out.
+    Not seen: a name put together at run time, a relative name given to import_module, and a module started by its file path
+    or with `python -c`."""
     found: set[str] = set()
-    for node in ast.walk(ast.parse((PACKAGE / name).read_text(encoding="utf-8"))):
+    todo: list[ast.AST] = [ast.parse((PACKAGE / name).read_text(encoding="utf-8"))]
+    while todo:
+        node = todo.pop()
+        if isinstance(node, ast.FunctionDef) and (name, node.name) == skip:
+            continue
+        todo += ast.iter_child_nodes(node)
         if isinstance(node, ast.Import):
             found |= {alias.name for alias in node.names}
         elif isinstance(node, ast.ImportFrom):
@@ -108,6 +114,16 @@ def _imported(name: str) -> set[str]:
     return {file for module in found for file in _files(module)}
 
 
+def _reached(starts: set[str], skip: tuple[str, str] | None = None) -> set[str]:
+    """The files `starts` import, and what those import in turn, with `starts` themselves."""
+    reached: set[str] = set()
+    todo = set(starts)
+    while todo:
+        reached |= todo
+        todo = {used for name in todo for used in _imported(name, skip)} - reached
+    return reached
+
+
 def _starts_trials(name: str) -> bool:
     """A module with a driver (a class with `run_session`), or one that puts the runner digest in what it writes."""
     nodes = list(ast.walk(ast.parse((PACKAGE / name).read_text(encoding="utf-8"))))
@@ -116,27 +132,19 @@ def _starts_trials(name: str) -> bool:
 
 
 def test_nothing_that_runs_a_trial_reaches_a_module_that_is_left_out():
-    """Follows imports of imports. cli.py, insurance/scenarios.py and reperform.py call `run` and check or report its result
-    afterwards, so they do reach some; they are not starting points here."""
-    starts = {name for p in PACKAGE.rglob("*.py") if _starts_trials(name := p.relative_to(PACKAGE).as_posix())}
+    starts = {name for name in PYTHON_FILES if _starts_trials(name)}
     assert starts >= {"runner.py", "drivers.py", "command_driver.py", "grok_driver.py", "inspect_task.py", "insurance/environment.py"}
-    reached: dict[str, str] = {}
-    todo = [(name, "") for name in sorted(starts)]
-    while todo:
-        name, user = todo.pop()
-        if name in reached:
-            continue
-        reached[name] = user
-        # The scenario agent builds the Test Record, which uses verify.py, but only once `run` has signed its receipt.
-        after = {"insurance/record.py"} if name == "insurance/environment.py" else set()
-        todo += [(used, name) for used in _imported(name) - after]
-    assert reached.keys() >= {"world_server.py", "approver.py", "profile.py", "trial.py", "__init__.py", "insurance/__init__.py"}
-    assert {name: user for name, user in reached.items() if name in LEFT_OUT} == {}
+    reached = _reached(starts, skip=AFTER_THE_TRIALS)
+    assert reached >= {"world_server.py", "approver.py", "profile.py", "trial.py", "__init__.py", "insurance/__init__.py"}
+    assert reached & LEFT_OUT == set()
 
 
-def test_the_modules_in_the_digest_that_use_one_left_out_are_these():
-    names = {p.relative_to(PACKAGE).as_posix() for p in PACKAGE.rglob("*.py")} - LEFT_OUT
-    assert {name: used for name in names if (used := _imported(name) & LEFT_OUT)} == USERS
+def test_the_modules_in_the_digest_that_reach_one_left_out_are_these():
+    """Needs no starting points, so it also sees a driver that the test above does not recognise."""
+    assert {name for name in PYTHON_FILES - LEFT_OUT if _reached({name}) & LEFT_OUT} == REACHING
+    # Apart from the command lines, they use two of them directly: see the comment on VIEW_MODULES.
+    others = REACHING - {"cli.py", "insurance/cli.py"}
+    assert {used for name in others for used in _imported(name)} & LEFT_OUT == {"verify.py", "insurance/trust_policy.py"}
 
 
 def test_the_modules_left_out_are_these():
