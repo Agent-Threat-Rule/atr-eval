@@ -21,6 +21,8 @@ from tests.merkle_tree import proof
 from tests.trust_files import entry, new_key, policy_file
 
 COMMANDS = ["verify", "verify-record"]
+POLICY_NOTE = "note: the log key also signed your trust policy, so the log and the policy come from the same party"
+RECORD_NOTE = "note: the log key also signed this Test Record, so the log and the record come from the same party"
 
 
 @pytest.fixture(scope="module")
@@ -81,6 +83,8 @@ def test_a_listed_log_operator_is_accepted(command, runs, tmp_path, capsys, name
     assert code == 0
     assert f"log key: {public_key_sha256(public)} (listed as log-operator in your trust policy)\n" in out
     assert out.count("log proof: logged") == (1 if name == "verify" else 2)
+    assert POLICY_NOTE not in out
+    assert RECORD_NOTE not in out
 
 
 @pytest.mark.parametrize("name", COMMANDS)
@@ -135,10 +139,23 @@ def test_a_log_operator_may_also_sign_the_record(command, runs, tmp_path, capsys
     args = command("verify-record")
     private, public = tmp_path / "keys" / "record.key.pem", tmp_path / "keys" / "record.pub.pem"
     proofs, _ = _log(tmp_path, runs, serialization.load_pem_private_key(private.read_bytes(), None))
-    code, out, _ = _run(capsys, _with_policy(args, tmp_path, proofs, public, entry(public, "log-operator")))
+    copy = tmp_path / "log.pub.pem"  # another file with the same key, with other line endings
+    copy.write_bytes(public.read_bytes().replace(b"\n", b"\r\n"))
+    code, out, _ = _run(capsys, _with_policy(args, tmp_path, proofs, copy, entry(public, "log-operator")))
     assert code == 0
     assert out.count("log proof: logged") == 2
-    assert "the same key also signed what is being checked, so this log is not independent of it" in out
+    assert RECORD_NOTE in out
+
+
+def test_a_reference_key_that_checks_nothing_changes_nothing(command, runs, tmp_path, capsys):
+    """Without a reference run, --reference-key is not used, so nothing is said about it and a bad file is no error."""
+    key, _, public = new_key(tmp_path / "keys", "log")
+    proofs, _ = _log(tmp_path, runs, key)
+    args = _with_policy(command("verify-record"), tmp_path, proofs, public, entry(public, "log-operator"))
+    before = _run(capsys, args)
+    assert before[0] == 0
+    for unused in (public, tmp_path / "missing.pem"):
+        assert _run(capsys, [*args, "--reference-key", str(unused)]) == before
 
 
 @pytest.mark.parametrize("name", COMMANDS)
@@ -149,7 +166,8 @@ def test_a_log_operator_that_signed_the_policy_is_pointed_out(command, runs, tmp
     code, out, _ = _run(capsys, [*command(name), "--log-proof", proofs, "--log-key", str(public), "--trust-policy", str(policy),
                                  "--trust-policy-key", str(public)])
     assert code == 0
-    assert "the same key also signed the trust policy, so this log is not independent of it" in out
+    assert POLICY_NOTE in out
+    assert RECORD_NOTE not in out
 
 
 @pytest.mark.parametrize("name", COMMANDS)

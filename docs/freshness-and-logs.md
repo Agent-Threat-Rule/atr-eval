@@ -84,7 +84,7 @@ as you gave it. Get it from the log operator, not from the run folder: the comma
 `--log-root` alone names no key, so the policy has nothing to check: it works the same with and without one.
 
 A policy may list the key that signed the Test Record, or the policy itself, as `log-operator`. The key is then accepted, and the
-output says that the log is not independent of it. If you want a witness, list only operators that are independent of whoever ran
+output says that both come from the same party. If you want a witness, list only operators that are independent of whoever ran
 the tests. The command cannot tell that two different keys belong to the same party.
 
 With several sources, the file holds `{"byReceiptSha256": {"<receipt sha256>": <proof>, ...}}`, with one proof for each.
