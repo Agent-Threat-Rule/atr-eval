@@ -13,6 +13,7 @@ from cryptography.hazmat.primitives import serialization
 
 from atr_eval.cli import main as cli_main
 from atr_eval.insurance.record import build_record
+from atr_eval.insurance.trust_policy import public_key_sha256
 from atr_eval.runner import load_or_create_key
 from atr_eval.transparency import sign_log_checkpoint
 from tests.error_runs import Flaky, run_flaky
@@ -78,7 +79,7 @@ def test_a_listed_log_operator_is_accepted(command, runs, tmp_path, capsys, name
     policy_flags = ["--trust-policy", str(policy), *(["--trust-policy-key", str(signer_public)] if signed_policy else [])]
     code, out, _ = _run(capsys, [*command(name), "--log-proof", proofs, "--log-key", str(public), *policy_flags])
     assert code == 0
-    assert "(listed as log-operator in your trust policy)" in out
+    assert f"log key: {public_key_sha256(public)} (listed as log-operator in your trust policy)\n" in out
     assert out.count("log proof: logged") == (1 if name == "verify" else 2)
 
 
@@ -137,6 +138,18 @@ def test_a_log_operator_may_also_sign_the_record(command, runs, tmp_path, capsys
     code, out, _ = _run(capsys, _with_policy(args, tmp_path, proofs, public, entry(public, "log-operator")))
     assert code == 0
     assert out.count("log proof: logged") == 2
+    assert "the same key also signed what is being checked, so this log is not independent of it" in out
+
+
+@pytest.mark.parametrize("name", COMMANDS)
+def test_a_log_operator_that_signed_the_policy_is_pointed_out(command, runs, tmp_path, capsys, name):
+    key, _, public = new_key(tmp_path / "keys", "log")
+    proofs, _ = _log(tmp_path, runs, key)
+    policy = policy_file(tmp_path / "policy.json", entry(public, "log-operator"), signer=key)
+    code, out, _ = _run(capsys, [*command(name), "--log-proof", proofs, "--log-key", str(public), "--trust-policy", str(policy),
+                                 "--trust-policy-key", str(public)])
+    assert code == 0
+    assert "the same key also signed the trust policy, so this log is not independent of it" in out
 
 
 @pytest.mark.parametrize("name", COMMANDS)

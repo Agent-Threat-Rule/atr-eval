@@ -6,7 +6,8 @@
 
 - `verify` and `insurance verify-record` accepted any `--log-key`, even one that the reader's `--trust-policy` marks as
   revoked. With a policy, the log key must now be listed there as `log-operator` and not be revoked. Without a policy
-  nothing changes, and `--log-root` alone works with or without one.
+  nothing changes, and `--log-root` alone works with or without one. The output says so when the listed log key also signed the
+  Test Record or the policy.
 
 ### Reference run key
 
