@@ -9,9 +9,11 @@ from collections.abc import Callable
 from pathlib import Path
 
 import pytest
+from cryptography.hazmat.primitives import serialization
 
 from atr_eval.cli import main as cli_main
 from atr_eval.insurance.record import build_record
+from atr_eval.runner import load_or_create_key
 from atr_eval.transparency import sign_log_checkpoint
 from tests.error_runs import Flaky, run_flaky
 from tests.merkle_tree import proof
@@ -112,14 +114,49 @@ def test_a_log_root_alone_works_with_a_policy(command, runs, tmp_path, capsys, n
     assert "log key:" not in out
 
 
+def _with_policy(command: list[str], tmp_path: Path, proofs: str, log_key: Path, *listed: dict) -> list[str]:
+    policy = policy_file(tmp_path / "policy.json", *listed)
+    return [*command, "--log-proof", proofs, "--log-key", str(log_key), "--trust-policy", str(policy)]
+
+
 @pytest.mark.parametrize("name", COMMANDS)
-def test_a_key_that_signed_what_is_checked_cannot_be_the_log_key(command, runs, tmp_path, capsys, name):
-    """Even when the policy lists it as a log operator. For verify-record that covers the key of the record itself."""
+def test_the_key_of_the_receipts_is_refused_even_when_listed(command, runs, tmp_path, capsys, name):
+    proofs, _ = _log(tmp_path, runs, load_or_create_key())
+    signer = runs[0] / "signer.pub.pem"
+    code, out, _ = _run(capsys, _with_policy(command(name), tmp_path, proofs, signer, entry(signer, "log-operator")))
+    assert code == (1 if name == "verify" else 2)
+    assert "untrusted-log-root (the log key is the key that signed the receipt)" in out
+    assert "log proof: logged" not in out
+
+
+def test_a_log_operator_may_also_sign_the_record(command, runs, tmp_path, capsys):
+    """The proof covers the source receipts, which another key signed."""
+    args = command("verify-record")
+    private, public = tmp_path / "keys" / "record.key.pem", tmp_path / "keys" / "record.pub.pem"
+    proofs, _ = _log(tmp_path, runs, serialization.load_pem_private_key(private.read_bytes(), None))
+    code, out, _ = _run(capsys, _with_policy(args, tmp_path, proofs, public, entry(public, "log-operator")))
+    assert code == 0
+    assert out.count("log proof: logged") == 2
+
+
+@pytest.mark.parametrize("name", COMMANDS)
+def test_the_policy_and_not_the_place_of_the_file_decides(command, runs, tmp_path, capsys, name):
     args = command(name)
-    signer = tmp_path / "keys" / "record.pub.pem" if name == "verify-record" else runs[0] / "signer.pub.pem"
-    key, _, _ = new_key(tmp_path / "keys", "log")
+    key, _, inside = new_key(runs[0], "log")
     proofs, _ = _log(tmp_path, runs, key)
-    policy = policy_file(tmp_path / "policy.json", entry(signer, "log-operator"))
-    code, out, err = _run(capsys, [*args, "--log-proof", proofs, "--log-key", str(signer), "--trust-policy", str(policy)])
+    code, out, _ = _run(capsys, _with_policy(args, tmp_path, proofs, inside, entry(inside, "log-operator")))
+    assert code == 0
+    assert "log proof: logged" in out
+    code, out, err = _run(capsys, _with_policy(args, tmp_path, proofs, inside))
     assert (code, out) == (2, "")
-    assert "also signed what is being checked" in err
+    assert "it is not listed" in err
+
+
+@pytest.mark.parametrize("name", COMMANDS)
+def test_a_listed_key_must_still_have_signed_the_checkpoint(command, runs, tmp_path, capsys, name):
+    _, _, public = new_key(tmp_path / "keys", "log")
+    other, _, _ = new_key(tmp_path / "keys", "other")
+    proofs, _ = _log(tmp_path, runs, other)
+    code, out, _ = _run(capsys, _with_policy(command(name), tmp_path, proofs, public, entry(public, "log-operator")))
+    assert code == (1 if name == "verify" else 2)
+    assert "untrusted-log-root (the checkpoint is malformed or not signed with the log key)" in out

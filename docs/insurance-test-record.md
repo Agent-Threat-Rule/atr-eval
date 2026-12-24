@@ -152,10 +152,10 @@ A `--log-key` given with a policy must be listed there as `log-operator`: see
 [freshness-and-logs.md](freshness-and-logs.md#is-the-receipt-in-a-public-log).
 
 A policy may be a DSSE envelope with predicate type `https://agentthreatrule.org/eval/trust-policy/v0.1`, checked with
-`--trust-policy-key`. The key has to reach the reader some other way than the policy. A policy, manifest or key inside the
-folder being checked is refused, and so is a policy or manifest signed with the key under test. When a policy and its key
-lie in one folder the output says so. A policy has no date, so an older signed copy still verifies: compare the digest that
-is printed.
+`--trust-policy-key`. The key has to reach the reader some other way than the policy. A policy, a manifest or the key
+of either is refused when it lies inside the folder being checked, and so is a policy or manifest signed with the key under
+test. When a policy and its key lie in one folder the output says so. A policy has no date, so an older signed copy still
+verifies: compare the digest that is printed.
 
 ## Which release made it
 

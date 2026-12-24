@@ -55,7 +55,7 @@ class ReaderChecks:
 
 def load_checks(args: argparse.Namespace, received: list[Path], signing_keys: list[Path]) -> ReaderChecks:
     """Read the flags, before anything else is checked. `received` are the folders under test and `signing_keys` the keys
-    they are checked with: neither may also supply what the reader checks them against."""
+    they are checked with: neither may also supply the trust policy, the release manifest or the key of either."""
     policy_path, policy_key = args.trust_policy, args.trust_policy_key
     manifest_path, manifest_key = getattr(args, "release_manifest", None), getattr(args, "manifest_key", None)
     expect_set, log_key = getattr(args, "expect_set", None), getattr(args, "log_key", None)
@@ -74,7 +74,8 @@ def load_checks(args: argparse.Namespace, received: list[Path], signing_keys: li
         signed = _signed_by("trust policy", policy_path, policy_key, signing_keys) if policy_key else "not signed, taken as your own"
         origin.append(f"trust policy: digest {policy.digest}; {signed}")
     if policy is not None and log_key is not None:
-        origin.append(_check_log_key(log_key, policy, signing_keys))
+        require_role(policy, log_key, "log-operator", "the --log-key")
+        origin.append(f"log key: {public_key_sha256(log_key)} (listed as log-operator in your trust policy)")
     if manifest_path is not None and manifest_key is not None:
         manifest = load_release_manifest(manifest_path, manifest_key, trust_policy=policy)
         signed = _signed_by("release manifest", manifest_path, manifest_key, signing_keys)
@@ -89,14 +90,6 @@ def _refuse_received(path: Path | None, received: list[Path]) -> None:
     for folder in received:
         if path.resolve().is_relative_to(folder.resolve()):
             raise TrustPolicyError(f"{path} is inside {folder}, which is what is being checked: use a file you got another way")
-
-
-def _check_log_key(key: Path, policy: TrustPolicy, signing_keys: list[Path]) -> str:
-    require_role(policy, key, "log-operator", "the --log-key")
-    sha = public_key_sha256(key)
-    if any(public_key_sha256(other) == sha for other in signing_keys):
-        raise TrustPolicyError("the --log-key also signed what is being checked, so its log says nothing about that")
-    return f"log key: {sha} (listed as log-operator in your trust policy)"
 
 
 def _signed_by(what: str, path: Path, key: Path, signing_keys: list[Path]) -> str:

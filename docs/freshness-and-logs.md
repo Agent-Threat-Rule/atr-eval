@@ -79,9 +79,8 @@ A proof alone can be made up, so one of these is required, and when both are giv
 - `--log-root`: the root hash, which you got from the log itself.
 
 With [`--trust-policy`](insurance-test-record.md#whose-key-signed-it), the `--log-key` must be listed there with the role
-`log-operator` and not be revoked, and it must not be a key that signed what is being checked, such as the Test Record.
-Otherwise the command stops before it checks anything. Without a policy, the key is taken as you gave it.
-Get it from the log operator, not from the run folder: the command does not refuse a log key that lies there.
+`log-operator` and not be revoked. Otherwise the command stops before it checks anything. Without a policy, the key is taken
+as you gave it. Get it from the log operator, not from the run folder: the command does not refuse a log key that lies there.
 `--log-root` alone names no key, so the policy has nothing to check: it works the same with and without one.
 
 With several sources, the file holds `{"byReceiptSha256": {"<receipt sha256>": <proof>, ...}}`, with one proof for each.
