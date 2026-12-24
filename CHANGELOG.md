@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+### Runner digest and run folder names
+
+- `runner.digest` no longer covers the insurance modules that no run calls: `c2_page`, `exposure`, `gate_matrix`, `readout`,
+  `shadow` and `uw_mapping`. `record`, `first_page` and `render` still count: the first two compute signed fields, and
+  `render` is handed the Test Record before it is signed. Modules are now left out by their path in the package, so another
+  file with the same name counts.
+- Line endings no longer change `runner.digest`, so a CRLF checkout and an LF checkout of the same code agree.
+- The digest of the same code is therefore a new value. Receipts still verify, but a receipt from before this change cannot be
+  pooled with a later one, a re-performance of it is `not_comparable`, and a release manifest needs the new digest.
+- A run folder name now ends in eight random characters, after the time, agent and mode, so two runs of one agent started in
+  the same second no longer fail. The run log and the local ledger use the folder name as the `runId`.
+
 ### Reference run key
 
 - `insurance build-record` and `verify-record` checked `--reference-run` with the `signer.pub.pem` inside the source folder,

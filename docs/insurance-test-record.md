@@ -167,6 +167,9 @@ The set digest is recomputed from the tests the receipt lists, and the output sa
 Then the set is reported as `set-not-recomputed`, since only the signer says what its digest covers, and `--expect-set` fails.
 For a receipt of your own tests, `verify --rescore --atomics FOLDER` supplies them; `verify-record` knows the shipped tests only.
 
+The runner digest covers the Python files of `atr-eval` except those that only present or check results (`VIEW_MODULES` in
+`atr_eval/runner.py`), and line endings do not count. The verifier digest covers every module.
+
 A runner digest is what the runner reported about itself, so a match does not prove that the released code ran. In the same
 way, a changed copy of `atr-eval` could report a false verifier status. The check finds a wrong or old copy, not a dishonest one.
 

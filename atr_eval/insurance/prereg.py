@@ -10,7 +10,6 @@ import functools
 import hashlib
 import json
 import os
-import secrets
 import sys
 import time
 from collections.abc import Callable, Iterator
@@ -140,10 +139,8 @@ class RunLog:
         digest = prereg_hash(json.loads(Path(path).read_text(encoding="utf-8")))
         return cls(Path(os.environ.get("ATR_EVAL_RUN_MANIFEST", str(Path(path).with_name("run-manifest.jsonl")))), digest)
 
-    def start(self, folder: str) -> str:
-        """Log the start and return the hash the receipt carries. Two runs started in one second share a folder name, so
-        the id has a random part."""
-        run_id = f"{folder}-{secrets.token_hex(4)}"
+    def start(self, run_id: str) -> str:
+        """Log the start and return the hash the receipt carries. `run_id` is the name of the run folder, which is unique."""
         append_manifest(self.manifest, {"preregHash": self.prereg, "runId": run_id, "status": "started"})
         self.run_id = run_id
         return self.prereg
