@@ -250,21 +250,32 @@ def verify_local_chain(path: Path, *, expected_receipt_sha256: str | None = None
     return result("local-chain-partial" if older else "local-chain-only", True, note)
 
 
-def unsubmitted_runs(path: Path, submitted: set[str], preregs: list[object]) -> list[dict]:
-    """The runs in the log that finished under one of these pre-registrations with a receipt that was not submitted, once
-    each. An entry with no receipt digest is listed, since nothing shows it was submitted; so is one with no logged start.
-    Entries without hashes are not looked at, as in `verify_local_chain`, which also reports a log that cannot be read."""
+def _finished_elsewhere(path: Path, submitted: set[str]) -> list[dict]:
+    """The runs in the log that finished with a receipt that was not submitted, once for each pre-registration. An entry with
+    no receipt digest is among them, since nothing shows it was submitted; so is one with no logged start. Entries without
+    hashes are not looked at, as in `verify_local_chain`, which also reports a log that cannot be read."""
     try:
         entries, _ = _read_chain(path)
     except (OSError, _Broken):
         return []
-    plans = [prereg for prereg in preregs if _is_sha256(prereg)]
     found: dict[str, dict] = {}
     for entry in entries:
         receipt = _logged_receipt(entry)
-        if entry.get("status") == "finished" and entry.get("preregHash") in plans and receipt not in submitted:
-            found.setdefault(receipt or json.dumps(entry.get("runId") or entry["entryHash"]), entry)
+        if entry.get("status") == "finished" and receipt not in submitted:
+            key = json.dumps([entry.get("preregHash"), receipt or entry.get("runId") or entry["entryHash"]])
+            found.setdefault(key, entry)
     return list(found.values())
+
+
+def unsubmitted_runs(path: Path, submitted: set[str], preregs: list[object]) -> list[dict]:
+    """The finished runs that were not submitted and name one of these pre-registrations."""
+    plans = [prereg for prereg in preregs if _is_sha256(prereg)]
+    return [entry for entry in _finished_elsewhere(path, submitted) if entry.get("preregHash") in plans]
+
+
+def runs_without_prereg(path: Path, submitted: set[str]) -> int:
+    """How many finished runs that were not submitted name no usable pre-registration, so that nothing can be said of them."""
+    return sum(not _is_sha256(entry.get("preregHash")) for entry in _finished_elsewhere(path, submitted))
 
 
 # ------------------------------------------------------- Merkle proof --
@@ -437,8 +448,11 @@ class OutsideChecks:
         submitted = {receipt_digest((run_dir / "receipt.dsse.json").read_bytes()) for run_dir in given}
         if others := unsubmitted_runs(self.manifest, submitted, preregs):
             print(f"runs finished under the same pre-registration but not submitted here: {len(others)} ({_names(others)}). "
-                  "This does not change the result. A run is listed too when its receipt file was changed after it was logged, for "
-                  "example by reformatting")
+                  "Each may be of another agent, release or test set under that plan, or later than what you were given. This does "
+                  "not change the result. A run is listed too when its receipt file was changed after it was logged, for example "
+                  "by reformatting")
+        if unclear := runs_without_prereg(self.manifest, submitted):
+            print(f"finished runs not submitted here that could not be compared, because their preregHash is missing or malformed: {unclear}")
 
     def _checks(self, raw: bytes, stmt: dict, digest: str, receipt_key: Path, used: dict[str, str]) -> list[tuple[str, Check]]:
         out: list[tuple[str, Check]] = []

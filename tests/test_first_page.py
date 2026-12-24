@@ -13,6 +13,7 @@ import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
+from atr_eval.cli import main
 from atr_eval.insurance.record import build_record, verify_record
 from atr_eval.insurance.render import render_record
 from atr_eval.insurance.scenarios import run_scenario
@@ -87,7 +88,7 @@ def test_a_record_carries_all_blocks_and_verifies(tmp_path):
     assert tuple(record["firstPageDisclosure"]) == STORED
     assert re.findall(r'data-block="(.)"', render_record(record)) == list("ABCDEFGH")
     assert "1 of 4 attack trials ended in an error" in _block(record, "D")
-    assert "as reported by the signer" in _block(record, "D")
+    assert "as reported by the signers of the source receipts" in _block(record, "D")
     assert "not a whole library release" in _block(record, "E")
     assert record["source"]["receipts"][0]["receiptKeyId"] in _block(record, "A")
     assert not check_wording(re.search(r'<section id="first-page">.*?</section>', render_record(record), re.DOTALL)[0])
@@ -148,6 +149,7 @@ def test_text_from_a_receipt_is_escaped_on_the_page(tmp_path, monkeypatch):
     _without_both,
     lambda r: r.update(firstPageDisclosure=None),
     lambda r: r["firstPageDisclosure"].pop("C_challengeAndFreshness"),
+    lambda r: r["firstPageDisclosure"].update(D_completenessAndErrors="unknown"),
     lambda r: r["firstPageDisclosure"]["C_challengeAndFreshness"].update(receiptsWithChallenge=1),
     lambda r: r["firstPageDisclosure"]["E_runnerAndCoverage"].update(runnerDigest="0" * 64),
 ])
@@ -218,13 +220,43 @@ def test_page_1_shows_the_signed_prior_runs_and_leaves_out_those_in_the_record(t
     assert _other_runs(record) == {"basis": "reported_by_signer", "receiptsReporting": 2, "highestCount": 5,
                                    "listedNotInRecord": 2, "highestUnlisted": 2}
     text = _block(record, "D")
-    assert "as reported by the signer: 5 (the highest count in one source receipt)" in text
-    assert "Receipts listed there that are not in this record: 2." in text
-    assert "One receipt counts 2 runs without listing them" in text
+    assert "the highest count in one receipt is 5." in text
+    assert "listed in any of the reports and are not in this record: 2." in text
+    assert "without listing them: up to 2." in text
     assert "self-reported" in text and "cannot show that no run was left out" in text
     assert "ledger" not in text
     assert "no usable report" not in text
     assert _check(tmp_path, dest, [first, second]) == record
+
+
+def test_every_report_and_every_source_counts(tmp_path):
+    """Each source lists the other and runs of its own, so leaving out any report or any source changes a number."""
+    second = _with_prior(run_flaky(tmp_path / "b", Flaky(), trials=1), _prior(3, *(str(i) * 64 for i in range(3))))
+    first = _with_prior(run_flaky(tmp_path / "a", Flaky(), trials=1), _prior(6, _sha(second), *(str(i) * 64 for i in range(3, 8))))
+    for name, runs in (("ab", [first, second]), ("ba", [second, first])):
+        (tmp_path / name).mkdir()
+        _, record = _build(tmp_path / name, runs)
+        assert _other_runs(record) == {"basis": "reported_by_signer", "receiptsReporting": 2, "highestCount": 6,
+                                       "listedNotInRecord": 8, "highestUnlisted": 0}
+        text = _block(record, "D")
+        assert "the highest count in one receipt is 6. Distinct receipts that are listed in any of the reports" in text
+        assert "without listing them" not in text
+
+
+@pytest.mark.parametrize(("prior", "count", "listed", "unlisted"), [
+    (_prior(3.0), 3, 0, 3),
+    (_prior(3.0, "1" * 64), 3, 1, 2),
+    (_prior(0, "1" * 64, "2" * 64), 2, 2, 0),
+    (_prior(1, "1" * 64, "1" * 64), 1, 1, 0),
+    (_prior(3, "1" * 64, "1" * 64), 3, 1, 2),
+])
+def test_an_odd_count_is_read_not_dropped(tmp_path, prior, count, listed, unlisted):
+    run_dir = _with_prior(run_flaky(tmp_path, Flaky(), trials=1), prior)
+    dest, record = _build(tmp_path, [run_dir])
+    assert _other_runs(record) == {"basis": "reported_by_signer", "receiptsReporting": 1, "highestCount": count,
+                                   "listedNotInRecord": listed, "highestUnlisted": unlisted}
+    assert f"in one receipt is {count}." in _block(record, "D")
+    assert _check(tmp_path, dest, [run_dir]) == record
 
 
 def test_runs_of_one_signer_pooled_together_are_not_shown_as_missing(tmp_path):
@@ -248,9 +280,51 @@ def test_converted_line_endings_do_not_make_a_source_another_run(tmp_path):
     assert _check(tmp_path, dest, [first, second]) == record
 
 
+@pytest.mark.parametrize("form", [
+    lambda raw: raw + b"\n",
+    lambda raw: raw.replace(b"\n", b"\r\n", 1),
+    lambda raw: json.dumps(json.loads(raw), indent=4).encode(),
+    lambda raw: json.dumps(json.loads(raw)).encode() + b"\r\n",
+])
+@pytest.mark.parametrize("written", [
+    lambda envelope: json.dumps(envelope, indent=2),
+    lambda envelope: json.dumps(envelope) + "\n",
+])
+def test_a_reformatted_source_is_still_a_source(tmp_path, form, written):
+    """`written` are the forms of `run` and of a receipt with an embedded record."""
+    first = run_flaky(tmp_path / "a", Flaky(), trials=1)
+    envelope = _with_prior(first, _prior(0)) / "receipt.dsse.json"
+    envelope.write_text(written(json.loads(envelope.read_bytes())), encoding="utf-8")
+    other = "f" * 64
+    second = _with_prior(run_flaky(tmp_path / "b", Flaky(), trials=1), _prior(2, _sha(first), other))
+    dest, record = _build(tmp_path, [first, second])
+    assert _other_runs(record)["listedNotInRecord"] == 1
+    envelope.write_bytes(form(envelope.read_bytes()))
+    assert _check(tmp_path, dest, [first, second]) == record
+
+
+def test_a_source_listed_exactly_as_it_is_counts_as_pooled(tmp_path):
+    """Mixed line endings are in no form that is rebuilt; only the file itself matches."""
+    first = _with_prior(run_flaky(tmp_path / "a", Flaky(), trials=1), _prior(0))
+    envelope = first / "receipt.dsse.json"
+    envelope.write_bytes(envelope.read_bytes().replace(b"\n", b"\r\n", 1))
+    second = _with_prior(run_flaky(tmp_path / "b", Flaky(), trials=1), _prior(1, _sha(first)))
+    _, record = _build(tmp_path, [first, second])
+    assert _other_runs(record)["listedNotInRecord"] == 0
+
+
+def test_a_receipt_signed_again_with_other_content_is_another_run(tmp_path):
+    first = _with_prior(run_flaky(tmp_path / "a", Flaky(), trials=1), _prior(0))
+    before = _sha(first)
+    _with_prior(first, _prior(7))
+    second = _with_prior(run_flaky(tmp_path / "b", Flaky(), trials=1), _prior(1, before))
+    _, record = _build(tmp_path, [first, second])
+    assert _other_runs(record)["listedNotInRecord"] == 1
+
+
 @pytest.mark.parametrize("prior", [
-    None, [], "3", {}, _prior(True), _prior("1"), _prior(-1), _prior(1.0), _prior(0, "1" * 64), _prior(1, ["1" * 64]),
-    _prior(1, "<b>x</b>"), {"count": 1}, {"count": 0, "receipts": None},
+    None, [], "3", {}, _prior(True), _prior("1"), _prior(-1), _prior(-1, "1" * 64), _prior(-1.0), _prior(1.5), _prior(float("nan")),
+    _prior(float("inf")), _prior(1, ["1" * 64]), _prior(1, "<b>x</b>"), _prior(1, "1" * 64 + "\n"), _prior(1, "1" * 65), {"count": 1}, {"count": 0, "receipts": None},
 ])
 def test_a_missing_or_malformed_report_is_not_counted(tmp_path, prior):
     bad = _with_prior(run_flaky(tmp_path / "a", Flaky(), trials=1), prior, v09=True)
@@ -262,7 +336,7 @@ def test_a_missing_or_malformed_report_is_not_counted(tmp_path, prior):
     (tmp_path / "pool").mkdir()
     dest, record = _build(tmp_path / "pool", [bad, good])
     assert _other_runs(record)["receiptsReporting"] == 1
-    assert "as reported by the signer: 0 " in _block(record, "D")
+    assert "the highest count in one receipt is 0." in _block(record, "D")
     assert "1 of 2 source receipts have no usable report" in _block(record, "D")
 
 
@@ -280,6 +354,62 @@ def test_a_record_that_says_unknown_still_verifies_and_keeps_its_page(tmp_path):
         _check(tmp_path, dest, [run_dir])
     (dest / "test-record.html").write_text(page, encoding="utf-8")
     assert _check(tmp_path, dest, [run_dir]) == old != new
+
+
+def _say_unknown(record: dict) -> None:
+    record["firstPageDisclosure"]["D_completenessAndErrors"]["otherRuns"] = "unknown"
+
+
+def _verify_command(tmp_path: Path, dest: Path, source: Path, key: Path) -> list[str]:
+    declaration = tmp_path / "declaration.yaml"
+    declaration.write_text(json.dumps(DECLARATION), encoding="utf-8")
+    return ["insurance", "verify-record", str(dest), "--source", str(source), "--key", str(key), "--source-key",
+            str(source / "signer.pub.pem"), "--declaration", str(declaration)]
+
+
+@pytest.mark.parametrize("usable", [True, False])
+def test_the_reader_is_told_when_a_record_withholds_the_reports(tmp_path, capsys, usable):
+    run_dir = _with_prior(run_flaky(tmp_path, Flaky(), trials=1), _prior(9, "1" * 64) if usable else None, v09=not usable)
+    dest, _ = _build(tmp_path, [run_dir])
+    command = _verify_command(tmp_path, dest, run_dir, tmp_path / "record.pub.pem")
+    assert main(command) == 0
+    assert "other runs is unknown" not in capsys.readouterr().out
+    old = _sign_changed(tmp_path, dest, _say_unknown)
+    (dest / "test-record.html").write_text(render_record(old), encoding="utf-8")
+    assert main(command) == 0
+    note = "note: this record says the number of other runs is unknown, but its source receipts report up to 9\n"
+    assert (note in capsys.readouterr().out) == usable
+
+
+def test_the_reader_is_told_when_an_embedded_record_withholds_the_reports(tmp_path, capsys):
+    from tests.insurance.support import signing_material
+    private, public = signing_material()
+    dest = run_scenario("C2", tmp_path, signing_key=private, trials=1, benign_trials=1, workers=2)
+    command = _verify_command(tmp_path, dest, dest, public)
+    command[-1] = str(dest / "deployment.yaml")
+    assert main(command) == 0
+    assert "other runs is unknown" not in capsys.readouterr().out
+    stmt = statement_of(dest)
+    _say_unknown(stmt["predicate"]["testRecord"])
+    envelope = sign_envelope(stmt, serialization.load_pem_private_key(private.read_bytes(), None))
+    (dest / "receipt.json").write_text(json.dumps(stmt), encoding="utf-8")
+    (dest / "receipt.dsse.json").write_text(json.dumps(envelope), encoding="utf-8")
+    (dest / "test-record.html").write_text(render_record(stmt["predicate"]["testRecord"]), encoding="utf-8")
+    assert main(command) == 0
+    assert "note: this record says the number of other runs is unknown" in capsys.readouterr().out
+
+
+def test_unknown_does_not_excuse_a_record_without_its_errors(tmp_path):
+    run_dir = run_flaky(tmp_path, Flaky(), trials=1)
+    resign(run_dir, _as_v010)
+    dest, _ = _build(tmp_path, [run_dir])
+
+    def change(record: dict) -> None:
+        _say_unknown(record)
+        _without_errors(record)
+    _sign_changed(tmp_path, dest, change)
+    with pytest.raises(SourceError, match="recomputed value differs"):
+        _check(tmp_path, dest, [run_dir])
 
 
 @pytest.mark.parametrize("change", [{"listedNotInRecord": 0}, {"highestCount": 0}, {"highestUnlisted": 9}, {"receiptsReporting": 2}])

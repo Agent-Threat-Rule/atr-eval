@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import html
+import json
 import re
 from pathlib import Path
 
@@ -45,27 +46,40 @@ def first_page_disclosure(sources: list[VerifiedRun]) -> dict:
 
 
 def _reported(prior: object) -> tuple[int, set[str]] | None:
-    """The count and the receipt digests of a signed ``priorRuns``, or None when it is missing or malformed: a v0.9 receipt
-    is not checked against a schema."""
+    """The count and the distinct receipt digests of a signed ``priorRuns``, or None when it is missing or malformed: a v0.9
+    receipt is not checked against a schema. A count below the number of receipts listed is raised to it."""
     count, listed = (prior.get("count"), prior.get("receipts")) if isinstance(prior, dict) else (None, None)
-    if not isinstance(count, int) or isinstance(count, bool) or not isinstance(listed, list) or count < len(listed):
+    if isinstance(count, float) and count.is_integer():  # JSON Schema takes 3.0 for an integer
+        count = int(count)
+    if not isinstance(count, int) or isinstance(count, bool) or count < 0 or not isinstance(listed, list):
         return None
     if not all(isinstance(digest, str) and _HEX64.fullmatch(digest) for digest in listed):
         return None
-    return count, set(listed)
+    distinct = set(listed)
+    return max(count, len(distinct)), distinct
 
 
 def _file_digests(run_dir: Path) -> set[str]:
-    """The digests ``priorRuns`` can list this receipt under. It lists the bytes of the file, so both line endings count:
-    a checkout that converts them must not turn a source of the record into another run."""
-    lf = (run_dir / "receipt.dsse.json").read_bytes().replace(b"\r\n", b"\n")
-    return {hashlib.sha256(raw).hexdigest() for raw in (lf, lf.replace(b"\n", b"\r\n"))}
+    """The digests ``priorRuns`` can list this receipt under. It lists the bytes of the file, and reformatting the file must
+    not turn a source of the record into another run. So these are the file as it is and the two forms ``atr-eval`` writes
+    (``run`` and an embedded record), with either line ending. All hold the same envelope, so no other receipt matches."""
+    raw = (run_dir / "receipt.dsse.json").read_bytes()
+    envelope = json.loads(raw)
+    forms = {raw}
+    for text in (raw, json.dumps(envelope, indent=2).encode(), json.dumps(envelope).encode() + b"\n"):
+        lf = text.replace(b"\r\n", b"\n")
+        forms |= {lf, lf.replace(b"\n", b"\r\n")}
+    return {hashlib.sha256(form).hexdigest() for form in forms}
+
+
+def _reports(statements: list[dict]) -> list[tuple[int, set[str]]]:
+    return [r for r in (_reported(s["predicate"].get("priorRuns")) for s in statements) if r]
 
 
 def _other_runs(sources: list[VerifiedRun]) -> dict | str:
     """What the receipts sign about earlier runs of the same release. The ledgers of several keys, or of one key at several
     times, can overlap, so counts are not added up. Listed receipts that are sources of this record are left out."""
-    reports = [r for r in (_reported(s.statement["predicate"].get("priorRuns")) for s in sources) if r]
+    reports = _reports([source.statement for source in sources])
     if not reports:
         return OTHER_RUNS_UNKNOWN
     pooled = set().union(*(_file_digests(source.run_dir) for source in sources))
@@ -79,7 +93,8 @@ def _other_runs(sources: list[VerifiedRun]) -> dict | str:
 
 
 def keep_unknown_other_runs(derived: dict, signed: dict) -> dict:
-    """Records built before page 1 showed ``priorRuns`` say "unknown". They still verify, with the page they have."""
+    """Records built before page 1 showed ``priorRuns`` say "unknown". They still verify, with the page they have. A new
+    record can say it too, which ``withheld_reports_note`` points out. To end this exception, remove both functions."""
     stored = signed.get("firstPageDisclosure")
     block = stored.get("D_completenessAndErrors") if isinstance(stored, dict) else None
     page = derived.get("firstPageDisclosure")
@@ -87,6 +102,16 @@ def keep_unknown_other_runs(derived: dict, signed: dict) -> dict:
         return derived
     completeness = {**page["D_completenessAndErrors"], "otherRuns": OTHER_RUNS_UNKNOWN}
     return {**derived, "firstPageDisclosure": {**page, "D_completenessAndErrors": completeness}}
+
+
+def withheld_reports_note(record: dict, statements: list[dict]) -> str | None:
+    """What to tell a reader whose record says "unknown" although its source receipts have usable reports."""
+    stored = record.get("firstPageDisclosure")
+    reports = _reports(statements)
+    if not stored or not reports or stored["D_completenessAndErrors"]["otherRuns"] != OTHER_RUNS_UNKNOWN:
+        return None
+    return ("note: this record says the number of other runs is unknown, but its source receipts report up to "
+            f"{max(count for count, _ in reports)}")
 
 
 def first_page_html(record: dict) -> str:
@@ -148,10 +173,11 @@ def _other_runs_text(other: dict | str, total: int) -> str:
         return f"How many other runs were made is {other}."
     silent = total - other["receiptsReporting"]
     missing = f" {silent} of {total} source receipts have no usable report." if silent else ""
-    unlisted = (f" One receipt counts {other['highestUnlisted']} runs without listing them, so they cannot be compared with this "
-                "record.") if other["highestUnlisted"] else ""
-    return (f"Earlier runs of the same release, as reported by the signer: {other['highestCount']} (the highest count in one "
-            f"source receipt). Receipts listed there that are not in this record: {other['listedNotInRecord']}.{unlisted}{missing} "
+    unlisted = (f" Runs that a single receipt counts without listing them: up to {other['highestUnlisted']}. Those cannot be "
+                "compared with this record.") if other["highestUnlisted"] else ""
+    return ("Earlier runs of the same release, as reported by the signers of the source receipts: the highest count in one "
+            f"receipt is {other['highestCount']}. Distinct receipts that are listed in any of the reports and are not in this "
+            f"record: {other['listedNotInRecord']}.{unlisted}{missing} "
             "These numbers are self-reported, may include runs of other tests, and cannot show that no run was left out.")
 
 

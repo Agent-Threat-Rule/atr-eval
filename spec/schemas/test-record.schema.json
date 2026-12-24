@@ -878,7 +878,7 @@
               "description": "source receipts that sign their error trials (receipt/v0.11)"
             },
             "otherRuns": {
-              "description": "Earlier runs of the same release, from the priorRuns the source receipts sign. Self-reported: it cannot show that no run was left out. \"unknown\" when no source receipt has a usable priorRuns, and in records built before this was reported.",
+              "description": "Earlier runs of the same release, from the priorRuns the source receipts sign. Self-reported: it cannot show that no run was left out. \"unknown\" when no source receipt has a usable priorRuns, and in records built before this was reported; verify-record prints a note when a record says it although a source receipt has one.",
               "anyOf": [
                 {
                   "const": "unknown"
@@ -905,7 +905,7 @@
                     "highestCount": {
                       "type": "integer",
                       "minimum": 0,
-                      "description": "the highest priorRuns count in one source receipt"
+                      "description": "the highest priorRuns count in one source receipt; a count below the number of distinct receipts listed is raised to it"
                     },
                     "listedNotInRecord": {
                       "type": "integer",

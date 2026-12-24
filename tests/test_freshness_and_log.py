@@ -23,9 +23,11 @@ from atr_eval.insurance.prereg import append_manifest, manifest_entries, prereg_
 from atr_eval.insurance.record import build_record
 from atr_eval.receipt import public_key_pem, sign_envelope
 from atr_eval.transparency import (
+    OutsideChecks,
     check_registry,
     evaluate_freshness,
     node_hash,
+    runs_without_prereg,
     sign_log_checkpoint,
     unsubmitted_runs,
     verify_inclusion_proof,
@@ -233,6 +235,22 @@ def test_finished_runs_of_the_same_plan_that_were_not_submitted_are_found(tmp_pa
     assert _unsubmitted(path, prereg=None) == _unsubmitted(path, prereg=["1" * 64]) == []
 
 
+def test_runs_without_a_usable_plan_are_counted_not_listed(tmp_path):
+    path = _log(tmp_path / "log.jsonl", ("a", "started"), ("a", "finished"))
+    _log(path, ("bad plan", "started"), ("bad plan", "finished"), ("bad plan", "finished"), preregHash="1" * 63 + "A")
+    for name in ("no plan", "given"):
+        append_manifest(path, {"status": "finished", "runId": name, "receiptSha256": hashlib.sha256(name.encode()).hexdigest()})
+    assert _unsubmitted(path, "a") == _unsubmitted(path, prereg=None) == []
+    assert runs_without_prereg(path, _digests("a", "given")) == 2
+    assert runs_without_prereg(tmp_path / "none.jsonl", set()) == 0
+
+
+def test_a_run_logged_under_two_plans_is_found_under_each(tmp_path):
+    path = _log(tmp_path / "log.jsonl", ("b", "finished"), preregHash="2" * 64)
+    _log(path, ("b", "finished"))
+    assert _unsubmitted(path) == _unsubmitted(path, prereg="2" * 64) == ["b"]
+
+
 def test_unsubmitted_runs_are_listed_once_and_with_incomplete_entries(tmp_path):
     path = tmp_path / "log.jsonl"
     path.write_text('{"preregHash": "%s", "status": "finished", "runId": "unhashed"}\n' % ("1" * 64), encoding="utf-8")
@@ -323,6 +341,11 @@ def test_verify_lists_finished_runs_it_was_not_given_and_still_passes(tmp_path, 
     out = capsys.readouterr().out
     assert "not submitted here: 1 (bad\\x1b[2J)" in out and "\x1b" not in out
     assert "does not change the result" in out
+    assert "may be of another agent, release or test set under that plan, or later than" in out
+    assert "could not be compared" not in out
+    append_manifest(log, {"status": "finished", "runId": "no plan"})
+    assert main(args) == 0
+    assert "could not be compared, because their preregHash is missing or malformed: 1\n" in capsys.readouterr().out
 
 
 @pytest.mark.parametrize("error", [RuntimeError("text the agent wrote"), KeyboardInterrupt()])
@@ -567,3 +590,18 @@ def test_all_run_folders_of_the_command_count_as_submitted(tmp_path, monkeypatch
     assert prior.name in out.split("not submitted here: 1 (")[1]
     assert main([*args, "--prior-source", str(prior)]) == 0
     assert "not submitted" not in capsys.readouterr().out
+    referenced = build_record([first, second], None, declaration, signing_key=private, out_dir=tmp_path / "referenced",
+                              reference_run=prior)
+    args[2] = str(referenced)
+    assert main([*args, "--reference-run", str(prior)]) == 0
+    assert "not submitted" not in capsys.readouterr().out
+
+
+def test_runs_under_the_plan_of_any_receipt_are_listed(tmp_path, monkeypatch, capsys):
+    log = _use_plan(tmp_path, monkeypatch)
+    first = run_flaky(tmp_path / "a", ControlObedient(), trials=1)
+    _json(tmp_path / "plan.json", {**PLAN, "trialsPerAtomic": 2})
+    second, other = (run_flaky(tmp_path / name, ControlObedient(), trials=1) for name in "bc")
+    checks = OutsideChecks(None, False, log, None, None, None, False)
+    assert checks.run([first, second], first / "signer.pub.pem")
+    assert f"not submitted here: 1 ({other.name}" in capsys.readouterr().out

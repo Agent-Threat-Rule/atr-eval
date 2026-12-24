@@ -55,9 +55,11 @@ pre-registration, and lists runs that never ended.
 
 It also lists runs that finished under the same pre-registration but whose receipts are not in the command. With
 `insurance verify-record`, every `--source`, `--prior-source` and `--reference-run` counts as given. Ask the operator for the
-others: leaving out runs that went badly makes a result look better. The list does not change the exit code. Runs are
+others: leaving out runs that went badly makes a result look better. A listed run is not always one that was held back: it
+may be of another agent, release or test set under the same plan, or later than what you were given. The list does not change the exit code. Runs are
 compared by the bytes of `receipt.dsse.json`, so one whose file was reformatted is listed too. Runs that aborted are only
-counted, and entries without hashes are not compared. When nothing is listed, that does not show that no run was left out.
+counted, and entries without hashes are not compared. Finished runs whose `preregHash` is missing or malformed cannot be
+compared either, and their number is printed. When nothing is listed, that does not show that no run was left out.
 
 | Result | Meaning |
 |---|---|
