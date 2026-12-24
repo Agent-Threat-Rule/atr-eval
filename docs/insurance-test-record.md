@@ -170,7 +170,8 @@ For a receipt of your own tests, `verify --rescore --atomics FOLDER` supplies th
 The runner digest covers the Python files of `atr-eval` except those that no trial calls (`VIEW_MODULES` in
 `atr_eval/runner.py`), and line endings do not count. Most of those only present or check results, but `inspect_receipt.py`
 builds and signs receipts from Inspect logs, and `verify.py` supplies the verdicts that the numbers in a Test Record are
-computed from. A change to either does not show in the runner digest. The verifier digest covers every module.
+computed from, the id of the key that signed each source, whether that key is an external one, and the number of rescore
+problems. A change to either does not show in the runner digest. The verifier digest covers every module.
 
 A runner digest is what the runner reported about itself, so a match does not prove that the released code ran. In the same
 way, a changed copy of `atr-eval` could report a false verifier status. The check finds a wrong or old copy, not a dishonest one.

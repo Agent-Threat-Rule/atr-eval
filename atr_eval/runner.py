@@ -497,10 +497,10 @@ def _copy_evidence(rows: list[dict], work: Path, run_dir: Path) -> None:
 # code ran the trials. They are paths inside the package: a bare name such as render.py would also match the module that shows
 # a tool result to the agent, or a file added later in another folder.
 # Most only present or check results. Two also feed what is signed, so a change to them can change a signed document without
-# changing this digest: inspect_receipt.py builds and signs the receipt of an Inspect log, and signed_verdicts in verify.py
-# supplies the rows that the numbers of a signed Test Record are computed from. insurance/source.py and record.py also call
-# verify.py and trust_policy.py to check a run before a Test Record is signed. The other insurance modules listed here are only
-# called by their own `atr-eval insurance` command.
+# changing this digest. inspect_receipt.py builds and signs the receipt of an Inspect log. verify.py supplies the verdicts that
+# the numbers of a signed Test Record are computed from, and its receiptKeyId, trustedKey, verificationLabel and rescoreProblems.
+# insurance/source.py and record.py also call trust_policy.py, which can refuse a key but adds nothing to the record. The other
+# insurance modules listed here are only called by their own `atr-eval insurance` command.
 # A receipt cannot vouch for the code its reader checks it with; the reader compares their own copy with a release manifest
 # (verifier_digest in release_manifest.py), which covers every module.
 VIEW_MODULES = frozenset({
