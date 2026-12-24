@@ -122,18 +122,18 @@ def check_record(checks: ReaderChecks, args: argparse.Namespace, record: dict) -
     """Print the checks of a verified Test Record and raise if one fails. Every source is checked, and so are the runs behind
     a prior record and the reference run, whose results the record also uses."""
     _print_origin(checks)
-    folder_key = args.source[0] / "signer.pub.pem"  # verify-record checks the reference run with this key
+    reference_key = getattr(args, "reference_key", None) or args.source_key  # verify-record checks the reference run with this
     if checks.policy is not None:
         _print_tier("Test Record key", args.key, checks.policy)
         source = _print_tier("source key", args.source_key, checks.policy)
         if args.reference_run:
-            _print_tier("reference run key", folder_key, checks.policy)
+            _print_tier("reference run key", reference_key, checks.policy)
         if not source.trusted and any(r["verified"]["trustedKey"] for r in record["source"]["receipts"]):
             print("note: whoever built the record marked the source key as trusted; your trust policy does not")
     # A prior record may cover another set, and the record says so itself, so --expect-set is only for its own sources.
     runs = [(f"source {n}", folder, args.source_key, checks.expect_set) for n, folder in enumerate(args.source, 1)]
     runs += [(f"prior source {n}", folder, args.source_key, None) for n, folder in enumerate(args.prior_source or [], 1)]
-    runs += [("reference run", args.reference_run, folder_key, None)] if args.reference_run else []
+    runs += [("reference run", args.reference_run, reference_key, None)] if args.reference_run else []
     problems = []
     for label, folder, key, expect_set in runs:
         found = _check_statement(checks, f"{label}: ", verified_statement(folder, key), expect_set, all_versions)
