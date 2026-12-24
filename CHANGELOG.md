@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Log key and trust policy
+
+- `verify` and `insurance verify-record` accepted any `--log-key`, even one that the reader's `--trust-policy` marks as
+  revoked. With a policy, the log key must now be listed there as `log-operator`, not be revoked, and not be a key that
+  signed what is being checked. Without a policy nothing changes, and `--log-root` alone works with or without one.
+
 ### Reference run key
 
 - `insurance build-record` and `verify-record` checked `--reference-run` with the `signer.pub.pem` inside the source folder,

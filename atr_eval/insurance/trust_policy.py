@@ -163,6 +163,15 @@ def _parse_key(item: object, what: str) -> TrustPolicyKey:
     return TrustPolicyKey(entry["keyId"], entry["publicKeySha256"], entry["role"], entry.get("org", ""), entry.get("revoked", False))
 
 
+def require_role(policy: TrustPolicy, key: Path, role: str, whose: str) -> None:
+    """Refuse a key that signs something other than a run unless the reader's policy lists it for that, and not as revoked."""
+    entry = policy.find_by_sha256(public_key_sha256(key))
+    if entry is not None and entry.role == role and not entry.revoked:
+        return
+    why = "it is not listed" if entry is None else "it is marked as revoked" if entry.revoked else f"its role is {entry.role}"
+    raise TrustPolicyError(f"the trust policy does not list {whose} as a {role}: {why}")
+
+
 def evaluate_trust_tier(signing_key: Path | str, policy: TrustPolicy | None) -> TrustEvaluation:
     """The tier of a signing key, from the key and the reader's policy alone."""
     if policy is None:

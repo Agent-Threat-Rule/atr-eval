@@ -344,7 +344,8 @@ def add_flags(parser: argparse.ArgumentParser) -> None:
     group.add_argument("--local-manifest", type=Path, help="the operator's run log (JSONL); the receipt must end a run in it")
     group.add_argument("--log-proof", type=Path, help="JSON inclusion proof (RFC 6962) of receipt.dsse.json in a log; needs "
                        "--log-key or --log-root, and with several sources one proof for each under byReceiptSha256")
-    group.add_argument("--log-key", type=Path, help="the log operator's public key (PEM); it must have signed the proof's root")
+    group.add_argument("--log-key", type=Path, help="the log operator's public key (PEM); it must have signed the "
+                       "proof's root, and with --trust-policy be listed there as log-operator")
     group.add_argument("--log-root", help="the log's root hash, obtained from the log itself (64 hex digits)")
 
 

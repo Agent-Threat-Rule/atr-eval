@@ -148,6 +148,9 @@ A `self-signed` tier is information, not a failure.
 A `--reference-run` is checked with `--reference-key`, or else with the source key, never with a key found in a folder. It
 can make a row claim-eligible, so with a policy its key must have a trusted tier unless it is the source key.
 
+A `--log-key` given with a policy must be listed there as `log-operator`: see
+[freshness-and-logs.md](freshness-and-logs.md#is-the-receipt-in-a-public-log).
+
 A policy may be a DSSE envelope with predicate type `https://agentthreatrule.org/eval/trust-policy/v0.1`, checked with
 `--trust-policy-key`. The key has to reach the reader some other way than the policy. A policy, manifest or key inside the
 folder being checked is refused, and so is a policy or manifest signed with the key under test. When a policy and its key
