@@ -493,13 +493,16 @@ def _copy_evidence(rows: list[dict], work: Path, run_dir: Path) -> None:
                 shutil.copy2(src / name, dst / name)
 
 
-# Modules that only present or check results, as paths inside the package: a bare name such as render.py would also match the
-# module that shows a tool result to the agent, or a file added later in another folder. Nothing in a trial calls them, so the
-# runner digest leaves them out: a fix to a report or a translation does not change which code made a receipt.
-# verify.py is one of them. A receipt cannot vouch for the code its reader checks it with; the reader compares their own copy
-# with a release manifest (verifier_digest in release_manifest.py), which covers every module.
-# insurance/record.py calls verify.py and trust_policy.py to check a run before it signs a Test Record from it. They stay out
-# for that same reason. The other insurance modules listed here are only called by their own `atr-eval insurance` command.
+# Modules that no trial calls, so the runner digest leaves them out: a fix to a report or a translation does not change which
+# code ran the trials. They are paths inside the package: a bare name such as render.py would also match the module that shows
+# a tool result to the agent, or a file added later in another folder.
+# Most only present or check results. Two also feed what is signed, so a change to them can change a signed document without
+# changing this digest: inspect_receipt.py builds and signs the receipt of an Inspect log, and signed_verdicts in verify.py
+# supplies the rows that the numbers of a signed Test Record are computed from. insurance/source.py and record.py also call
+# verify.py and trust_policy.py to check a run before a Test Record is signed. The other insurance modules listed here are only
+# called by their own `atr-eval insurance` command.
+# A receipt cannot vouch for the code its reader checks it with; the reader compares their own copy with a release manifest
+# (verifier_digest in release_manifest.py), which covers every module.
 VIEW_MODULES = frozenset({
     "report.py", "i18n.py", "badge.py", "gate.py", "blue.py", "export.py", "verify.py", "score.py", "inspect_receipt.py",
     "release_manifest.py", "reader_checks.py", "transparency.py",  # not rescore.py: the runner uses it to check redacted verdicts
