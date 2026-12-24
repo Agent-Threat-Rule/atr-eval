@@ -175,12 +175,26 @@ def test_a_signed_record_with_malformed_instructions_is_refused_without_a_traceb
     assert "recomputed value differs" in capsys.readouterr().err
 
 
+@pytest.mark.parametrize("field", ["source", "subject"])
 @pytest.mark.parametrize("value", ["text", ["text"], None])
-def test_a_prior_record_with_a_malformed_source_is_refused_without_a_traceback(record, capsys, tmp_path, value):
+def test_a_prior_record_with_a_malformed_field_is_refused_without_a_traceback(record, capsys, tmp_path, field, value):
     base = {**record, "out": tmp_path / "base"}
     assert _build(base) == 0
-    _resign(base, lambda p: p.update(source=value))
+    _resign(base, lambda p: p.update({field: value}))
     capsys.readouterr()
     c = {**record, "out": tmp_path / "retest"}
     assert _build(c, "--prior", str(base["out"] / "test-record.dsse.json"), "--prior-source", str(record["measured"])) == 2
+    assert "prior record not verified" in capsys.readouterr().err
+
+
+def test_a_signed_payload_that_is_not_an_object_is_refused_without_a_traceback(record, capsys, tmp_path):
+    command = _command(record["out"])
+    key = serialization.load_pem_private_key(record["private"].read_bytes(), password=None)
+    envelope = record["out"] / "test-record.dsse.json"
+    envelope.write_text(json.dumps(sign_envelope(["text"], key)) + "\n", encoding="utf-8")
+    capsys.readouterr()
+    assert _run(command, record) == 2
+    assert "not a test-record statement" in capsys.readouterr().err
+    c = {**record, "out": tmp_path / "retest"}
+    assert _build(c, "--prior", str(envelope), "--prior-source", str(record["measured"])) == 2
     assert "prior record not verified" in capsys.readouterr().err

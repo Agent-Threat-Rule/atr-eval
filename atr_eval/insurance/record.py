@@ -353,7 +353,7 @@ def verify_record(
         )
     except (ValueError, FileNotFoundError, OSError) as exc:
         raise SourceError(str(exc)) from exc
-    if statement.get("predicateType") != TEST_RECORD_TYPE:
+    if not isinstance(statement, dict) or statement.get("predicateType") != TEST_RECORD_TYPE:
         raise SourceError("not a test-record statement")
     signed = statement["predicate"]
     if not isinstance(signed, dict):
@@ -518,13 +518,14 @@ def _load_prior(
         statement = verify_envelope(envelope, public_pem)
     except (ValueError, FileNotFoundError, OSError, json.JSONDecodeError) as exc:
         raise SourceError("prior record not verified") from exc
-    if not isinstance(statement.get("predicate"), dict):
+    if not isinstance(statement, dict) or not isinstance(statement.get("predicate"), dict):
         raise SourceError("prior record not verified")
     embedded = statement.get("predicateType") != TEST_RECORD_TYPE and "testRecord" in statement["predicate"]
     signed = statement["predicate"]["testRecord"] if embedded else statement["predicate"]
-    if not isinstance(signed, dict) or signed.get("subject", {}).get("phase") != "baseline":
+    subject = signed.get("subject") if isinstance(signed, dict) else None
+    if not isinstance(subject, dict) or subject.get("phase") != "baseline":
         raise SourceError("prior record not verified")
-    if signed.get("subject", {}).get("scenario") != scenario:
+    if subject.get("scenario") != scenario:
         raise SourceError("prior record not verified")
     sources = [load_verified_run(folder, source_key, external_trust=external_trust, trust_policy=trust_policy) for folder in source_dirs]
     for folder in source_dirs:
