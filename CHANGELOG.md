@@ -7,7 +7,8 @@
 - `insurance build-record` and `verify-record` checked `--reference-run` with the `signer.pub.pem` inside the source folder,
   so a swapped folder key could bring in a reference run signed by anyone and make a row claim-eligible. The reference run
   is now checked with the new `--reference-key`, or else with the source key (`--key` / `--source-key`). With
-  `--trust-policy`, a reference key other than the source key must have a trusted tier.
+  `--trust-policy`, a reference key other than the source key must have a trusted tier. `--reference-key` without
+  `--reference-run` is an error.
 
 ### Trust policy, release manifest and expected set
 
@@ -99,6 +100,10 @@ one needs an updated `atr-eval`.
 
 - For a record built with `--reference-run`, the recorded `recordVerifyCommand` now ends in `--reference-run REFERENCE_RUN`.
   Before, running that command failed with `recomputed value differs`. Records signed before this change still verify.
+- When a key other than the source key signed the reference run, the command also ends in `--reference-key REFERENCE_KEY`. A
+  record of that kind built from an unreleased `main` between these two changes no longer verifies and has to be built again.
+- An `atr-eval` from before these changes rejects a new record that has a reference run, with `recomputed value differs`, so
+  verifying one needs an updated `atr-eval`.
 
 ### Insurance Test Record
 

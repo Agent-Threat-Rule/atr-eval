@@ -146,7 +146,8 @@ their own. `verify-record` prints the tier of the source key and of the key that
 A `self-signed` tier is information, not a failure.
 
 A `--reference-run` is checked with `--reference-key`, or else with the source key, never with a key found in a folder. It
-can make a row claim-eligible, so with a policy its key must have a trusted tier unless it is the source key.
+can make a row claim-eligible, so with a policy its key must have a trusted tier unless it is the source key. The
+`recordVerifyCommand` in the record names the reference run, and also `--reference-key` when another key signed it.
 
 A policy may be a DSSE envelope with predicate type `https://agentthreatrule.org/eval/trust-policy/v0.1`, checked with
 `--trust-policy-key`. The key has to reach the reader some other way than the policy. A policy, manifest or key inside the

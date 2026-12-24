@@ -63,6 +63,9 @@ _APPROVAL_LINE = (
     "They do not block tool calls. The scripted agent either calls allow-listed mock tools directly or calls none of them."
 )
 
+_REFERENCE_RUN_ARGS = " --reference-run REFERENCE_RUN"
+_REFERENCE_KEY_ARGS = " --reference-key REFERENCE_KEY"
+
 
 def derive_test_record(
     sources: list[VerifiedRun],
@@ -149,9 +152,11 @@ def derive_test_record(
             "modelId": str(ref.statement["predicate"]["profile"]["model"]["id"]),
             "atomicDigest": ref.statement["predicate"]["atomicSet"]["digest"]["sha256"],
         }]
-        # The recorded command must name the reference run, or the recomputed metrics differ.
+        # The recorded command must name the reference run, or the recomputed metrics differ, and its key when the source
+        # key did not sign it, or the reference run is refused.
         instructions = source["verificationInstructions"]
-        instructions["recordVerifyCommand"] = str(instructions["recordVerifyCommand"]) + " --reference-run REFERENCE_RUN"
+        own_key = "" if ref.key_id == sources[0].key_id else _REFERENCE_KEY_ARGS
+        instructions["recordVerifyCommand"] = str(instructions["recordVerifyCommand"]) + _REFERENCE_RUN_ARGS + own_key
     if not legacy:
         hashes = {source.statement["predicate"].get("preregHash") for source in sources}
         if len(hashes) == 1 and None not in hashes:
@@ -548,6 +553,8 @@ def _reference_key(
     key that signed the sources: an unlisted key must not add a result the sources' own signer did not sign.
     """
     if reference_run is None:
+        if reference_key is not None:
+            raise SourceError("--reference-key needs --reference-run")
         return None
     source = Path(source_key or sources[0].run_dir / "signer.pub.pem")
     key = Path(reference_key or source)
@@ -746,15 +753,22 @@ def _align_historical_flags(derived: dict, signed: dict) -> dict:
         flags.pop("notAnEndorsement", None)
         flags["notCertificate"] = True
         derived = {**derived, "limitationFlags": flags}
-    # Records built before the recorded verify command named the reference run still verify.
-    command = ((signed.get("source") or {}).get("verificationInstructions") or {}).get("recordVerifyCommand")
-    if signed.get("source", {}).get("referenceRuns") and isinstance(command, str) and "--reference-run" not in command:
-        source = dict(derived["source"])
-        instructions = dict(source["verificationInstructions"])
-        instructions["recordVerifyCommand"] = str(instructions["recordVerifyCommand"]).replace(" --reference-run REFERENCE_RUN", "")
-        source["verificationInstructions"] = instructions
-        derived = {**derived, "source": source}
-    return derived
+    return _align_verify_command(derived, signed)
+
+
+def _align_verify_command(derived: dict, signed: dict) -> dict:
+    """Records built before the recorded verify command named the reference run still verify. A signed record can hold any
+    JSON type here: one with the wrong type is left alone, so that the comparison refuses it."""
+    source = signed.get("source")
+    instructions = source.get("verificationInstructions") if isinstance(source, dict) else None
+    command = instructions.get("recordVerifyCommand") if isinstance(instructions, dict) else None
+    if not isinstance(source, dict) or not source.get("referenceRuns"):
+        return derived
+    if not isinstance(command, str) or "--reference-run" in command:
+        return derived
+    ours = derived["source"]["verificationInstructions"]
+    older = str(ours["recordVerifyCommand"]).replace(_REFERENCE_RUN_ARGS, "").replace(_REFERENCE_KEY_ARGS, "")
+    return {**derived, "source": {**derived["source"], "verificationInstructions": {**ours, "recordVerifyCommand": older}}}
 
 
 _LEGACY_PAYLOADS = frozenset({
