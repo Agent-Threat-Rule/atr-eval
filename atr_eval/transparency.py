@@ -381,7 +381,7 @@ def add_flags(parser: argparse.ArgumentParser) -> None:
                        "must be one of them, unused and not expired (a receipt without one is reported, not refused)")
     group.add_argument("--require-challenge", action="store_true", help="also refuse a receipt with no challenge")
     group.add_argument("--local-manifest", type=Path, help="the operator's run log (JSONL); the receipt must end a run in it, and "
-                       "finished runs under the same pre-registration that you were not given are listed")
+                       "finished runs under the same pre-registration that the command did not verify are listed")
     group.add_argument("--log-proof", type=Path, help="JSON inclusion proof (RFC 6962) of receipt.dsse.json in a log; needs "
                        "--log-key or --log-root, and with several sources one proof for each under byReceiptSha256")
     group.add_argument("--log-key", type=Path, help="the log operator's public key (PEM); it must have signed the proof's root")
@@ -419,9 +419,10 @@ class OutsideChecks:
         return cls(registry, args.require_challenge, args.local_manifest, proof, args.log_key, args.log_root,
                    args.log_proof is not None)
 
-    def run(self, run_dirs: list[Path], receipt_key: Path, also_given: Sequence[Path] = ()) -> bool:
-        """Check every receipt, print one line per check, and return whether all passed. `also_given` holds the other run
-        folders of the command: they are not checked here, but the reader has them, so they are not reported as missing."""
+    def run(self, run_dirs: list[Path], receipt_key: Path, also_verified: Sequence[Path] = ()) -> bool:
+        """Check every receipt, print one line per check, and return whether all passed. `also_verified` holds
+        other run folders that the caller verified. They are not checked against the log, but are not listed as missing. A
+        folder that was only named must not be passed: it would hide its run from the reader."""
         if self.registry is None and self.manifest is None and not self.has_proof:
             return True
         ok = True
@@ -439,20 +440,20 @@ class OutsideChecks:
                     print(f"{where}runs not ended: {_names(check.incomplete_runs)}")
                 ok = ok and check.ok
         if self.manifest is not None:
-            self._report_unsubmitted([*run_dirs, *also_given], preregs)
+            self._report_unsubmitted([*run_dirs, *also_verified], preregs)
         return ok
 
-    def _report_unsubmitted(self, given: list[Path], preregs: list[object]) -> None:
+    def _report_unsubmitted(self, verified: list[Path], preregs: list[object]) -> None:
         """For the reader only. Silent when there is none, because that does not show that no run was left out."""
         assert self.manifest is not None
-        submitted = {receipt_digest((run_dir / "receipt.dsse.json").read_bytes()) for run_dir in given}
+        submitted = {receipt_digest((run_dir / "receipt.dsse.json").read_bytes()) for run_dir in verified}
         if others := unsubmitted_runs(self.manifest, submitted, preregs):
-            print(f"runs finished under the same pre-registration but not submitted here: {len(others)} ({_names(others)}). "
-                  "Each may be of another agent, release or test set under that plan, or later than what you were given. This does "
+            print(f"runs finished under the same pre-registration whose receipts this command did not verify: {len(others)} ({_names(others)}). "
+                  "Each may be of another agent, release or test set under that plan, or later than the ones verified. This does "
                   "not change the result. A run is listed too when its receipt file was changed after it was logged, for example "
                   "by reformatting")
         if unclear := runs_without_prereg(self.manifest, submitted):
-            print(f"finished runs not submitted here that could not be compared, because their preregHash is missing or malformed: {unclear}")
+            print(f"finished runs that this command did not verify and that could not be compared, because their preregHash is missing or malformed: {unclear}")
 
     def _checks(self, raw: bytes, stmt: dict, digest: str, receipt_key: Path, used: dict[str, str]) -> list[tuple[str, Check]]:
         out: list[tuple[str, Check]] = []

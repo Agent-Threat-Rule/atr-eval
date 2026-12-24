@@ -71,10 +71,14 @@ def _file_digests(run_dir: Path) -> set[str]:
     return {hashlib.sha256(form).hexdigest() for form in forms}
 
 
+def _reports(statements: list[dict]) -> list[tuple[int, set[str]]]:
+    return [r for r in (_reported(s["predicate"].get("priorRuns")) for s in statements) if r]
+
+
 def _other_runs(sources: list[VerifiedRun]) -> dict | str:
     """What the receipts sign about earlier runs of the same release. The ledgers of several keys, or of one key at several
     times, can overlap, so counts are not added up. Listed receipts that are sources of this record are left out."""
-    reports = [r for r in (_reported(s.statement["predicate"].get("priorRuns")) for s in sources) if r]
+    reports = _reports([source.statement for source in sources])
     if not reports:
         return "unknown"
     pooled = set().union(*(_file_digests(source.run_dir) for source in sources))
@@ -85,6 +89,14 @@ def _other_runs(sources: list[VerifiedRun]) -> dict | str:
         "listedNotInRecord": len(set().union(*(listed for _, listed in reports)) - pooled),
         "highestUnlisted": max(count - len(listed) for count, listed in reports),
     }
+
+
+def no_page_note(statements: list[dict]) -> str:
+    """What to tell a reader whose record has no page 1 blocks. It may be from before them, or its signer may have relabelled
+    a newer receipt as an older type to leave them out: both look the same."""
+    reports = _reports(statements)
+    found = f"its source receipts report up to {max(count for count, _ in reports)}" if reports else "no source receipt has a usable report"
+    return f"note: this record does not show earlier runs of the same release; {found}"
 
 
 def first_page_html(record: dict) -> str:
@@ -143,15 +155,16 @@ def _challenge(stored: dict, total: int) -> str:
 
 def _other_runs_text(other: dict | str, total: int) -> str:
     if isinstance(other, str):
-        return f"How many other runs were made is {other}."
+        return f"No source receipt has a usable report of earlier runs, so how many were made is {other}."
     silent = total - other["receiptsReporting"]
     missing = f" {silent} of {total} source receipts have no usable report." if silent else ""
     unlisted = (f" Runs that a single receipt counts without listing them: up to {other['highestUnlisted']}. Those cannot be "
-                "compared with this record.") if other["highestUnlisted"] else ""
+                "compared with the source receipts.") if other["highestUnlisted"] else ""
     return ("Earlier runs of the same release, as reported by the signers of the source receipts: the highest count in one "
-            f"receipt is {other['highestCount']}. Distinct receipts that are listed in any of the reports and are not in this "
-            f"record: {other['listedNotInRecord']}.{unlisted}{missing} "
-            "These numbers are self-reported, may include runs of other tests, and cannot show that no run was left out.")
+            f"receipt is {other['highestCount']}. Distinct receipts that are listed in any of the reports and are not "
+            f"among the source receipts of this record: {other['listedNotInRecord']}.{unlisted}{missing} "
+            "These numbers are self-reported and may include runs of other tests. They do not count runs made after the source "
+            "receipts, and cannot show that no run was left out.")
 
 
 def _completeness(errors: dict, stored: dict, total: int) -> str:

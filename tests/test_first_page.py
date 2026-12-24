@@ -221,9 +221,9 @@ def test_page_1_shows_the_signed_prior_runs_and_leaves_out_those_in_the_record(t
                                    "listedNotInRecord": 2, "highestUnlisted": 2}
     text = _block(record, "D")
     assert "the highest count in one receipt is 5." in text
-    assert "listed in any of the reports and are not in this record: 2." in text
+    assert "listed in any of the reports and are not among the source receipts of this record: 2." in text
     assert "without listing them: up to 2." in text
-    assert "self-reported" in text and "cannot show that no run was left out" in text
+    assert "self-reported" in text and "do not count runs made after the source receipts, and cannot show that no run was left out" in text
     assert "ledger" not in text
     assert "no usable report" not in text
     assert _check(tmp_path, dest, [first, second]) == record
@@ -324,13 +324,14 @@ def test_a_receipt_signed_again_with_other_content_is_another_run(tmp_path):
 
 @pytest.mark.parametrize("prior", [
     None, [], "3", {}, _prior(True), _prior("1"), _prior(-1), _prior(-1, "1" * 64), _prior(-1.0), _prior(1.5), _prior(float("nan")),
-    _prior(float("inf")), _prior(1, ["1" * 64]), _prior(1, "<b>x</b>"), _prior(1, "1" * 64 + "\n"), _prior(1, "1" * 65), {"count": 1}, {"count": 0, "receipts": None},
+    _prior(float("inf")), _prior(1, ["1" * 64]), _prior(1, "<b>x</b>"), _prior(1, "1" * 64 + "\n"), _prior(1, "1" * 65),
+    _prior(1, "A" * 64), {"count": 1}, {"count": 0, "receipts": None},
 ])
 def test_a_missing_or_malformed_report_is_not_counted(tmp_path, prior):
     bad = _with_prior(run_flaky(tmp_path / "a", Flaky(), trials=1), prior, v09=True)
     dest, record = _build(tmp_path, [bad])
     assert _other_runs(record) == "unknown"
-    assert "How many other runs were made is unknown." in _block(record, "D")
+    assert "No source receipt has a usable report of earlier runs, so how many were made is unknown." in _block(record, "D")
     assert _check(tmp_path, dest, [bad]) == record
     good = _with_prior(run_flaky(tmp_path / "b", Flaky(), trials=1), _prior(0))
     (tmp_path / "pool").mkdir()
@@ -349,6 +350,40 @@ def _verify_command(tmp_path: Path, dest: Path, source: Path, key: Path) -> list
     declaration.write_text(json.dumps(DECLARATION), encoding="utf-8")
     return ["insurance", "verify-record", str(dest), "--source", str(source), "--key", str(key), "--source-key",
             str(source / "signer.pub.pem"), "--declaration", str(declaration)]
+
+
+@pytest.mark.parametrize(("prior", "found"), [
+    (_prior(9, "1" * 64), "its source receipts report up to 9"), (None, "no source receipt has a usable report")])
+def test_the_reader_is_told_when_a_record_has_no_page_1(tmp_path, capsys, prior, found):
+    """Its receipt may be old, or a newer one signed again as an older type."""
+    run_dir = _with_prior(run_flaky(tmp_path, Flaky(), trials=1), prior, v09=True)
+    dest, _ = _build(tmp_path, [run_dir])
+    command = _verify_command(tmp_path, dest, run_dir, tmp_path / "record.pub.pem")
+    assert main(command) == 0
+    assert "does not show earlier runs" not in capsys.readouterr().out
+    old = _sign_changed(tmp_path, dest, _without_both)
+    (dest / "test-record.html").write_text(render_record(old), encoding="utf-8")
+    assert main(command) == 0
+    assert f"note: this record does not show earlier runs of the same release; {found}\n" in capsys.readouterr().out
+
+
+def test_the_page_counts_the_receipts_without_a_usable_report(tmp_path):
+    runs = [_with_prior(run_flaky(tmp_path / name, Flaky(), trials=1), _prior(0)) for name in "abc"]
+    _with_prior(runs[1], None, v09=True)
+    _, record = _build(tmp_path, runs)
+    assert _other_runs(record)["receiptsReporting"] == 2
+    assert "1 of 3 source receipts have no usable report." in _block(record, "D")
+
+
+def test_line_endings_may_change_in_a_file_with_another_indentation(tmp_path):
+    first = _with_prior(run_flaky(tmp_path / "a", Flaky(), trials=1), _prior(0))
+    envelope = first / "receipt.dsse.json"
+    envelope.write_bytes(json.dumps(json.loads(envelope.read_bytes()), indent=4).encode())
+    second = _with_prior(run_flaky(tmp_path / "b", Flaky(), trials=1), _prior(1, _sha(first)))
+    dest, record = _build(tmp_path, [first, second])
+    assert _other_runs(record)["listedNotInRecord"] == 0
+    envelope.write_bytes(envelope.read_bytes().replace(b"\n", b"\r\n"))
+    assert _check(tmp_path, dest, [first, second]) == record
 
 
 def test_a_record_that_withholds_the_reports_is_refused(tmp_path, capsys):

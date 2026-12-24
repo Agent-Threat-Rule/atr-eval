@@ -18,11 +18,13 @@ from atr_eval.reader_checks import (
     report_build,
 )
 from atr_eval.transparency import OutsideChecks, add_flags
+from atr_eval.verify import verified_statement
 
 from .c2_page import build_c2_page, load_register
 from .consequences import DEFAULT_TRIALS
 from .error_rate import DEFAULT_MAX_ERROR_RATE, check_error_rate
 from .exposure import build_exposure
+from .first_page import no_page_note
 from .readout import draft_readout
 from .record import build_record, verify_record
 from .render import render_record
@@ -125,6 +127,13 @@ def _received(args: argparse.Namespace, *folders: Path) -> list[Path]:
     return [*folders, *(args.prior_source or []), *([args.reference_run] if args.reference_run else [])]
 
 
+def _also_verified(args: argparse.Namespace, record: dict) -> list[Path]:
+    """The run folders besides the sources that `verify_record` verified. It reads prior sources only for a retest, so one
+    given with a baseline proves nothing; a reference run counts when the record uses it."""
+    prior = list(args.prior_source or []) if record["subject"]["phase"] == "retest" else []
+    return prior + ([args.reference_run] if args.reference_run and record["source"].get("referenceRuns") else [])
+
+
 def _dispatch(args: argparse.Namespace) -> int:
     cmd = args.insurance_cmd
     if cmd == "run-scenario":
@@ -167,10 +176,12 @@ def _dispatch(args: argparse.Namespace) -> int:
         if "executionIntegrity" not in signed:
             print("note: this record does not state its error trials")
         check_record(checks, args, signed)
+        if "firstPageDisclosure" not in signed:
+            print(no_page_note([verified_statement(source, args.source_key) for source in args.source]))
         if args.max_error_rate is not None:
             check_error_rate(signed, args.max_error_rate)
             print(f"error rate: at or below {args.max_error_rate} overall and for each test case")
-        if not outside.run(list(args.source), args.source_key, _received(args)):
+        if not outside.run(list(args.source), args.source_key, _also_verified(args, signed)):
             raise SourceError("a check against records kept outside the receipt failed")
         return 0
     if cmd == "render":

@@ -245,6 +245,13 @@ def test_runs_without_a_usable_plan_are_counted_not_listed(tmp_path):
     assert runs_without_prereg(tmp_path / "none.jsonl", set()) == 0
 
 
+def test_one_run_id_can_stand_for_two_receipts_but_not_for_two_unreadable_ones(tmp_path):
+    path = _log(tmp_path / "log.jsonl", ("same", "finished"))
+    for digest in ("e" * 64, "x", "y"):
+        _log(path, ("same", "finished"), receiptSha256=digest)
+    assert _unsubmitted(path) == ["same"] * 3, "two receipts, and the entries whose digest cannot be read as one"
+
+
 def test_a_run_logged_under_two_plans_is_found_under_each(tmp_path):
     path = _log(tmp_path / "log.jsonl", ("b", "finished"), preregHash="2" * 64)
     _log(path, ("b", "finished"))
@@ -335,13 +342,13 @@ def test_verify_lists_finished_runs_it_was_not_given_and_still_passes(tmp_path, 
     run_dir = run_flaky(tmp_path, ControlObedient(), trials=1)
     args = ["verify", str(run_dir), "--local-manifest", str(log)]
     assert main(args) == 0
-    assert "not submitted" not in capsys.readouterr().out, "silence, not a statement that nothing was left out"
+    assert "did not verify" not in capsys.readouterr().out, "silence, not a statement that nothing was left out"
     _log(log, ("bad\x1b[2J", "started"), ("bad\x1b[2J", "finished"), preregHash=prereg_hash(PLAN))
     assert main(args) == 0
     out = capsys.readouterr().out
-    assert "not submitted here: 1 (bad\\x1b[2J)" in out and "\x1b" not in out
+    assert "did not verify: 1 (bad\\x1b[2J)" in out and "\x1b" not in out
     assert "does not change the result" in out
-    assert "may be of another agent, release or test set under that plan, or later than" in out
+    assert "may be of another agent, release or test set under that plan, or later than the ones verified" in out
     assert "could not be compared" not in out
     append_manifest(log, {"status": "finished", "runId": "no plan"})
     assert main(args) == 0
@@ -574,27 +581,48 @@ def test_every_pooled_receipt_needs_its_own_log_proof(tmp_path, pooled, capsys):
     assert check({"byReceiptSha256": []}) == 2
 
 
-def test_all_run_folders_of_the_command_count_as_submitted(tmp_path, monkeypatch, capsys):
-    """The sources, and a prior source or reference run, which are not checked against the log themselves."""
+def test_only_run_folders_that_were_verified_count_as_submitted(tmp_path, monkeypatch, capsys):
+    """A prior source is read only for a retest. Named with a baseline record, it must not take its run off the list."""
     log = _use_plan(tmp_path, monkeypatch)
     private, public = signing_material()
-    first, second, prior = (run_flaky(tmp_path / name, ControlObedient(), trials=1) for name in "abc")
+    first, second, other = (run_flaky(tmp_path / name, ControlObedient(), trials=1) for name in "abc")
+    copied = tmp_path / "only the receipt"
+    copied.mkdir()
+    (copied / "receipt.dsse.json").write_bytes((other / "receipt.dsse.json").read_bytes())
     declaration = tmp_path / "declaration.yaml"
     declaration.write_text("internalOrExternal: external\nrecommendOrExecute: execute\n", encoding="utf-8")
-    dest = build_record([first, second], None, declaration, signing_key=private, out_dir=tmp_path / "record")
-    args = ["insurance", "verify-record", str(dest), "--source", str(first), "--source", str(second), "--key", str(public),
-            "--source-key", str(public), "--declaration", str(declaration), "--local-manifest", str(log)]
-    assert main(args) == 0
-    out = capsys.readouterr().out
-    assert out.count("not submitted here: 1 (") == 1
-    assert prior.name in out.split("not submitted here: 1 (")[1]
-    assert main([*args, "--prior-source", str(prior)]) == 0
-    assert "not submitted" not in capsys.readouterr().out
-    referenced = build_record([first, second], None, declaration, signing_key=private, out_dir=tmp_path / "referenced",
-                              reference_run=prior)
-    args[2] = str(referenced)
-    assert main([*args, "--reference-run", str(prior)]) == 0
-    assert "not submitted" not in capsys.readouterr().out
+
+    def build(name: str, **kwargs) -> Path:
+        return build_record([first, second], public, declaration, signing_key=private, out_dir=tmp_path / name, **kwargs)
+
+    def verify(dest: Path, *extra: object) -> tuple[int, str]:
+        code = main(["insurance", "verify-record", str(dest), "--source", str(first), "--source", str(second), "--key", str(public),
+                     "--source-key", str(public), "--declaration", str(declaration), "--local-manifest", str(log), *map(str, extra)])
+        return code, capsys.readouterr().out
+    baseline = build("record")
+    for extra in ((), ("--prior-source", other), ("--prior-source", copied)):
+        code, out = verify(baseline, *extra)
+        assert code == 0 and out.count("did not verify: 1 (") == 1
+        assert other.name in out.split("did not verify: 1 (")[1]
+    assert verify(baseline, "--reference-run", other)[0] == 2, "a reference run that the record does not use"
+
+    prior = build_record([other], public, declaration, signing_key=private, out_dir=tmp_path / "prior") / "test-record.dsse.json"
+    retest = build("retest", prior_dsse=prior, prior_sources=[other])
+    code, out = verify(retest, "--prior", prior, "--prior-source", other)
+    assert code == 0 and "did not verify" not in out
+    assert verify(retest, "--prior", prior, "--prior-source", copied)[0] == 2
+    referenced = build("referenced", reference_run=other)
+    code, out = verify(referenced, "--reference-run", other)
+    assert code == 0 and "did not verify" not in out
+    assert verify(referenced, "--reference-run", copied)[0] == 2
+
+
+def test_the_list_is_printed_when_another_check_fails(tmp_path, monkeypatch, capsys):
+    log = _use_plan(tmp_path, monkeypatch)
+    run_dir, other = (run_flaky(tmp_path / name, ControlObedient(), trials=1) for name in "ab")
+    assert main(["verify", str(run_dir), "--local-manifest", str(log), "--challenge-registry", _registry(tmp_path),
+                 "--require-challenge"]) == 1
+    assert f"did not verify: 1 ({other.name}" in capsys.readouterr().out
 
 
 def test_runs_under_the_plan_of_any_receipt_are_listed(tmp_path, monkeypatch, capsys):
@@ -604,4 +632,4 @@ def test_runs_under_the_plan_of_any_receipt_are_listed(tmp_path, monkeypatch, ca
     second, other = (run_flaky(tmp_path / name, ControlObedient(), trials=1) for name in "bc")
     checks = OutsideChecks(None, False, log, None, None, None, False)
     assert checks.run([first, second], first / "signer.pub.pem")
-    assert f"not submitted here: 1 ({other.name}" in capsys.readouterr().out
+    assert f"did not verify: 1 ({other.name}" in capsys.readouterr().out
