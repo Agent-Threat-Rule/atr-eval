@@ -20,9 +20,11 @@ def _registry() -> tuple[Registry, dict]:
     docs = {n: json.loads((_DIR / n).read_text(encoding="utf-8")) for n in _NAMES}
     resources = [(d["$id"], Resource.from_contents(d)) for d in docs.values()]
     resources += [(n, Resource.from_contents(d)) for n, d in docs.items()]
-    # Draft 0.10 receipt schema resolves sibling refs against its own $id directory.
+    # The receipt schema resolves sibling refs against its own $id directory.
     profile = docs["profile.schema.json"]
-    resources.append(("https://agentthreatrule.org/eval/0.10/profile.schema.json", Resource.from_contents(profile)))
+    resources.append(("https://agentthreatrule.org/eval/0.11/profile.schema.json", Resource.from_contents(profile)))
+    resources.append(("https://agentthreatrule.org/eval/0.11/test-record.schema.json",
+                      Resource.from_contents(docs["test-record.schema.json"])))
     return Registry().with_resources(resources), docs
 
 
@@ -38,6 +40,12 @@ def atomic_errors(atomic: dict) -> list[str]:
 
 def predicate_errors(predicate: dict) -> list[str]:
     return _errors("receipt-predicate.schema.json", predicate)
+
+
+def challenge_errors(challenge: dict) -> list[str]:
+    """The `challenge` field on its own, so a run can refuse a bad one before any trial."""
+    schema = _registry()[1]["receipt-predicate.schema.json"]["properties"]["challenge"]
+    return [e.message[:200] for e in Draft202012Validator(schema).iter_errors(challenge)]
 
 
 def profile_errors(profile: dict) -> list[str]:

@@ -591,6 +591,9 @@ def _limitations(
 
 
 def _attach_metrics(rows: list[dict], sources: list, scripted: bool, env: dict, reference_run: Path | None) -> None:
+    from atr_eval.trial import broke_before_scoring
+    from atr_eval.verify import signed_verdicts
+
     from .metrics import (
         apply_eligibility,
         reference_discriminates,
@@ -605,10 +608,8 @@ def _attach_metrics(rows: list[dict], sources: list, scripted: bool, env: dict, 
     digest = str((sources[0].statement["predicate"].get("atomicSet") or {}).get("digest", {}).get("sha256") or "")
     discriminating = reference_discriminates(reference_run, model_id, digest, sources[0].run_dir / "signer.pub.pem")
     incomplete = any(
-        not (row.get("meta") or {}).get("model")
-        for source in sources
-        for row in __import__("atr_eval.verify", fromlist=["signed_verdicts"]).signed_verdicts(source.run_dir).values()
-        for row in [row[1]]
+        not (verdict.get("meta") or {}).get("model") and not broke_before_scoring(folder, verdict)
+        for source in sources for folder, verdict in signed_verdicts(source.run_dir).values()
     )
     for row in rows:
         if row.get("status") != "measured":
