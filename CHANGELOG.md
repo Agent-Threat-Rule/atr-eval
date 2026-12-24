@@ -95,6 +95,11 @@ A run started with `ATR_EVAL_PREREG` already wrote `preregHash` into the receipt
 change the predicate type URI. An `atr-eval` from before this change rejects a receipt that carries `preregHash`, so verifying
 one needs an updated `atr-eval`.
 
+### Recorded verify command names the reference run
+
+- For a record built with `--reference-run`, the recorded `recordVerifyCommand` now ends in `--reference-run REFERENCE_RUN`.
+  Before, running that command failed with `recomputed value differs`. Records signed before this change still verify.
+
 ### Insurance Test Record
 
 Optional Test Record fields, schema draft 0.10. A Test Record is its own statement

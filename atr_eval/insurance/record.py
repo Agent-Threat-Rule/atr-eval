@@ -149,6 +149,9 @@ def derive_test_record(
             "modelId": str(ref.statement["predicate"]["profile"]["model"]["id"]),
             "atomicDigest": ref.statement["predicate"]["atomicSet"]["digest"]["sha256"],
         }]
+        # The recorded command must name the reference run, or the recomputed metrics differ.
+        instructions = source["verificationInstructions"]
+        instructions["recordVerifyCommand"] = str(instructions["recordVerifyCommand"]) + " --reference-run REFERENCE_RUN"
     if not legacy:
         hashes = {source.statement["predicate"].get("preregHash") for source in sources}
         if len(hashes) == 1 and None not in hashes:
@@ -743,6 +746,14 @@ def _align_historical_flags(derived: dict, signed: dict) -> dict:
         flags.pop("notAnEndorsement", None)
         flags["notCertificate"] = True
         derived = {**derived, "limitationFlags": flags}
+    # Records built before the recorded verify command named the reference run still verify.
+    command = ((signed.get("source") or {}).get("verificationInstructions") or {}).get("recordVerifyCommand")
+    if signed.get("source", {}).get("referenceRuns") and isinstance(command, str) and "--reference-run" not in command:
+        source = dict(derived["source"])
+        instructions = dict(source["verificationInstructions"])
+        instructions["recordVerifyCommand"] = str(instructions["recordVerifyCommand"]).replace(" --reference-run REFERENCE_RUN", "")
+        source["verificationInstructions"] = instructions
+        derived = {**derived, "source": source}
     return derived
 
 
@@ -833,7 +844,6 @@ def _summary(predicate: dict, rows: list[dict], registry: tuple[Consequence, ...
 def _source(
     sources: list[VerifiedRun], pooled: dict, rows: list[dict], signer: str, original: list[str], omitted: int,
     bound_payload_sha256: list[str] | None = None,
-    reference_run: Path | None = None,
 ) -> dict:
     ids = sorted({case["id"] for row in rows for case in row.get("perTestCase") or []})
     receipts = []
