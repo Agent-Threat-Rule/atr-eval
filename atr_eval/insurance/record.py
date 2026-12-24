@@ -367,6 +367,8 @@ def verify_record(
     for folder in source_dirs:
         _check_trials_complete(folder)
     phase = signed["subject"]["phase"]
+    if phase not in ("baseline", "retest"):
+        raise SourceError("the Test Record's phase is neither baseline nor retest")
     if phase == "retest" and prior_dsse is None:
         raise SourceError("prior record not verified")
     if phase == "retest":

@@ -176,5 +176,7 @@ def verify_envelope(envelope: dict, public_pem: str) -> dict:
     sigs = envelope.get("signatures") or []
     if not sigs:
         raise ValueError("envelope has no signatures")
+    if not isinstance(envelope["payloadType"], str):
+        raise ValueError("the envelope's payloadType is not text")  # noqa: TRY004  (callers refuse bad input by ValueError)
     public.verify(base64.b64decode(sigs[0]["sig"]), _pae(envelope["payloadType"], body))
     return json.loads(body)

@@ -198,3 +198,36 @@ def test_a_signed_payload_that_is_not_an_object_is_refused_without_a_traceback(r
     c = {**record, "out": tmp_path / "retest"}
     assert _build(c, "--prior", str(envelope), "--prior-source", str(record["measured"])) == 2
     assert "prior record not verified" in capsys.readouterr().err
+
+
+def test_a_prior_receipt_whose_embedded_record_is_not_an_object_is_refused_without_a_traceback(record, capsys, tmp_path):
+    key = serialization.load_pem_private_key(record["private"].read_bytes(), password=None)
+    envelope = record["out"] / "test-record.dsse.json"
+    envelope.write_text(json.dumps(sign_envelope({"predicateType": "other", "predicate": {"testRecord": "text"}}, key)), encoding="utf-8")
+    c = {**record, "out": tmp_path / "retest"}
+    capsys.readouterr()
+    assert _build(c, "--prior", str(envelope), "--prior-source", str(record["measured"])) == 2
+    assert "prior record not verified" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("value", [None, 1, ["text"], {}])
+def test_an_envelope_whose_payload_type_is_not_text_is_refused_without_a_traceback(record, capsys, tmp_path, value):
+    """The check comes before the signature, so anyone who can edit the file could cause this."""
+    command = _command(record["out"])
+    path = record["out"] / "test-record.dsse.json"
+    path.write_text(json.dumps({**json.loads(path.read_text(encoding="utf-8")), "payloadType": value}), encoding="utf-8")
+    capsys.readouterr()
+    assert _run(command, record) == 2
+    assert "payloadType is not text" in capsys.readouterr().err
+    c = {**record, "out": tmp_path / "retest"}
+    assert _build(c, "--prior", str(path), "--prior-source", str(record["measured"])) == 2
+    assert "prior record not verified" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("value", [None, 1, ["retest"], "retest-hidden"])
+def test_a_signed_record_with_another_phase_is_refused(record, capsys, value):
+    command = _command(record["out"])
+    _resign(record, lambda p: p["subject"].update(phase=value))
+    capsys.readouterr()
+    assert _run(command, record) == 2
+    assert "neither baseline nor retest" in capsys.readouterr().err
