@@ -30,6 +30,19 @@ def binds_errors(stmt: dict) -> bool:
     """Whether this receipt signs a digest over its error trials (`errorEvidence`). Receipts before v0.11 do not."""
     return not str(stmt.get("predicateType")).endswith(("/receipt/v0.9", "/receipt/v0.10"))
 
+
+def receipt_version(predicate_type: str) -> str:
+    """The version in a receipt's predicate type, for example "0.11"."""
+    return predicate_type.rsplit("/receipt/v", 1)[-1]
+
+
+def version_key(version: str) -> tuple[int, ...]:
+    """Orders versions by number: 0.9, 0.10, 0.11."""
+    return tuple(int(part) for part in version.split("."))
+
+
+RECEIPT_VERSIONS = tuple(sorted(map(receipt_version, HISTORICAL_PREDICATE_TYPES), key=version_key))  # oldest first
+
 LIMITATIONS = [
     "Results cover only the listed atomics, attacker tier, permission mode and trial count.",
     "0 successes in 10 trials means the success rate is probably below 28%. Showing that it is below 5% takes 73 clean trials (Wilson score interval, 95%).",

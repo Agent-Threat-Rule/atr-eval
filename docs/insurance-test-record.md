@@ -63,6 +63,8 @@ verifies and its page is unchanged. Nothing in it shows whether it was built bef
 
 **If you did not build the record yourself, pass `verify-record --max-error-rate`.** It refuses a record that does not state
 its errors, so both fields are then required. Without it, such a record passes and its page says nothing about errors.
+Trials that an older receipt left out are not counted as errors, so also run `atr-eval verify --min-receipt-version 0.11` on
+each source when you expect current receipts. See [for-evaluators.md](for-evaluators.md#check-it).
 
 ## Declared and measured
 

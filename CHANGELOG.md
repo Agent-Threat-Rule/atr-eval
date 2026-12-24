@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Oldest accepted receipt version
+
+- `verify --min-receipt-version` fails a receipt whose signed version label is older than the one given. A signer could label
+  a v0.11 receipt as v0.10, rewrite its successes as crashes with no evidence and sign it again, and `verify --rescore`
+  passed it. Without the flag, results and exit codes are unchanged; the note about unsigned errors now names the flag.
+
 ### Reference run key
 
 - `insurance build-record` and `verify-record` checked `--reference-run` with the `signer.pub.pem` inside the source folder,
