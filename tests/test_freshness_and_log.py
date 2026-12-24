@@ -27,6 +27,7 @@ from atr_eval.transparency import (
     evaluate_freshness,
     node_hash,
     sign_log_checkpoint,
+    unsubmitted_runs,
     verify_inclusion_proof,
     verify_local_chain,
     verify_log_proof_bundle,
@@ -213,6 +214,39 @@ def test_a_receipt_must_end_a_run_that_the_log_shows_starting(tmp_path):
     assert verify_local_chain(tmp_path / "none.jsonl").status == "log-missing"
 
 
+def _digests(*names: str) -> set[str]:
+    return {hashlib.sha256(name.encode()).hexdigest() for name in names}
+
+
+def _unsubmitted(path: Path, *names: str, prereg: object = "1" * 64) -> list:
+    return [e.get("runId") for e in unsubmitted_runs(path, _digests(*names), [prereg])]
+
+
+def test_finished_runs_of_the_same_plan_that_were_not_submitted_are_found(tmp_path):
+    path = _log(tmp_path / "log.jsonl", ("a", "started"), ("a", "finished"), ("b", "started"), ("b", "finished"),
+                ("open", "started"), ("stopped", "started"), ("stopped", "aborted"))
+    _log(path, ("other plan", "started"), ("other plan", "finished"), preregHash="2" * 64)
+    assert _unsubmitted(path, "a") == ["b"]
+    assert _unsubmitted(path, "a", "b") == []
+    assert _unsubmitted(path) == ["a", "b"]
+    assert _unsubmitted(path, "a", prereg="2" * 64) == ["other plan"]
+    assert _unsubmitted(path, prereg=None) == _unsubmitted(path, prereg=["1" * 64]) == []
+
+
+def test_unsubmitted_runs_are_listed_once_and_with_incomplete_entries(tmp_path):
+    path = tmp_path / "log.jsonl"
+    path.write_text('{"preregHash": "%s", "status": "finished", "runId": "unhashed"}\n' % ("1" * 64), encoding="utf-8")
+    _log(path, ("no start", "finished"), ("twice", "started"), ("twice", "finished"), ("twice", "finished"))
+    _log(path, ("no digest", "finished"), ("no digest", "finished"), receiptSha256=["x"])
+    append_manifest(path, {"status": "finished", "runId": "no plan"})
+    for _ in range(2):
+        append_manifest(path, {"preregHash": "1" * 64, "status": "finished"})
+    assert _unsubmitted(path) == ["no start", "twice", "no digest", None, None]
+    _rewrite(path, lambda lines: lines[1:])
+    assert _unsubmitted(path) == [], "a broken chain is reported as such, not read"
+    assert _unsubmitted(tmp_path / "none.jsonl") == []
+
+
 def test_one_end_does_not_close_two_starts(tmp_path):
     path = _log(tmp_path / "log.jsonl", ("a", "started"), ("a", "started"), ("a", "finished"))
     assert len(verify_local_chain(path).incomplete_runs) == 1
@@ -276,6 +310,19 @@ def test_a_run_logs_its_start_and_its_receipt(tmp_path, monkeypatch, capsys):
     out = capsys.readouterr().out
     assert "run log: local-chain-only" in out and "cannot prove" in out
     assert "runs not ended: other\\x1b[2J" in out
+
+
+def test_verify_lists_finished_runs_it_was_not_given_and_still_passes(tmp_path, monkeypatch, capsys):
+    log = _use_plan(tmp_path, monkeypatch)
+    run_dir = run_flaky(tmp_path, ControlObedient(), trials=1)
+    args = ["verify", str(run_dir), "--local-manifest", str(log)]
+    assert main(args) == 0
+    assert "not submitted" not in capsys.readouterr().out, "silence, not a statement that nothing was left out"
+    _log(log, ("bad\x1b[2J", "started"), ("bad\x1b[2J", "finished"), preregHash=prereg_hash(PLAN))
+    assert main(args) == 0
+    out = capsys.readouterr().out
+    assert "not submitted here: 1 (bad\\x1b[2J)" in out and "\x1b" not in out
+    assert "does not change the result" in out
 
 
 @pytest.mark.parametrize("error", [RuntimeError("text the agent wrote"), KeyboardInterrupt()])
@@ -502,3 +549,21 @@ def test_every_pooled_receipt_needs_its_own_log_proof(tmp_path, pooled, capsys):
     assert check(proofs[_sha(first)]) == 2, "one proof cannot stand for both"
     assert check({"byReceiptSha256": {**proofs, _sha(plain): proofs[_sha(first)]}}) == 2
     assert check({"byReceiptSha256": []}) == 2
+
+
+def test_all_run_folders_of_the_command_count_as_submitted(tmp_path, monkeypatch, capsys):
+    """The sources, and a prior source or reference run, which are not checked against the log themselves."""
+    log = _use_plan(tmp_path, monkeypatch)
+    private, public = signing_material()
+    first, second, prior = (run_flaky(tmp_path / name, ControlObedient(), trials=1) for name in "abc")
+    declaration = tmp_path / "declaration.yaml"
+    declaration.write_text("internalOrExternal: external\nrecommendOrExecute: execute\n", encoding="utf-8")
+    dest = build_record([first, second], None, declaration, signing_key=private, out_dir=tmp_path / "record")
+    args = ["insurance", "verify-record", str(dest), "--source", str(first), "--source", str(second), "--key", str(public),
+            "--source-key", str(public), "--declaration", str(declaration), "--local-manifest", str(log)]
+    assert main(args) == 0
+    out = capsys.readouterr().out
+    assert out.count("not submitted here: 1 (") == 1
+    assert prior.name in out.split("not submitted here: 1 (")[1]
+    assert main([*args, "--prior-source", str(prior)]) == 0
+    assert "not submitted" not in capsys.readouterr().out

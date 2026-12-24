@@ -18,9 +18,14 @@ from atr_eval.insurance.render import render_record
 from atr_eval.insurance.scenarios import run_scenario
 from atr_eval.insurance.source import SourceError
 from atr_eval.insurance.wording import check_wording
-from atr_eval.receipt import URI_BASE, public_key_pem, sign_envelope
+from atr_eval.receipt import (
+    URI_BASE,
+    load_or_create_key,
+    public_key_pem,
+    sign_envelope,
+)
 from atr_eval.schema import insurance_record_errors
-from tests.error_runs import Flaky, resign, run_flaky
+from tests.error_runs import Flaky, resign, run_flaky, statement_of
 
 DECLARATION = {"internalOrExternal": "external", "recommendOrExecute": "execute"}
 NONCE = {"nonce": "nonce-0001", "challengeId": "c1"}
@@ -82,7 +87,7 @@ def test_a_record_carries_all_blocks_and_verifies(tmp_path):
     assert tuple(record["firstPageDisclosure"]) == STORED
     assert re.findall(r'data-block="(.)"', render_record(record)) == list("ABCDEFGH")
     assert "1 of 4 attack trials ended in an error" in _block(record, "D")
-    assert "How many other runs were made is unknown" in _block(record, "D")
+    assert "as reported by the signer" in _block(record, "D")
     assert "not a whole library release" in _block(record, "E")
     assert record["source"]["receipts"][0]["receiptKeyId"] in _block(record, "A")
     assert not check_wording(re.search(r'<section id="first-page">.*?</section>', render_record(record), re.DOTALL)[0])
@@ -174,6 +179,125 @@ def test_a_record_from_before_the_fields_verifies_and_its_page_has_no_blocks(tmp
     assert _check(tmp_path, dest, [run_dir]) == old
     added = re.compile(r'\n<p class="errors">.*?</p>|\n<section id="first-page">.*?</section>', re.DOTALL)
     assert render_record(old) == added.sub("", page)
+
+
+def _with_prior(run_dir: Path, prior: object, *, v09: bool = False) -> Path:
+    """Sign the receipt again with this ``priorRuns``. Only a v0.9 receipt can leave it out or malform it: later ones are
+    checked against a schema."""
+    def change(stmt: dict) -> None:
+        if v09:
+            _as_v010(stmt)
+            stmt["predicateType"] = f"{URI_BASE}/receipt/v0.9"
+        stmt["predicate"]["priorRuns"] = prior
+        if prior is None:
+            del stmt["predicate"]["priorRuns"]
+    stmt = statement_of(run_dir)
+    change(stmt)
+    envelope = sign_envelope(stmt, load_or_create_key())  # the key it was signed with, so that a pool has one source key
+    (run_dir / "receipt.json").write_text(json.dumps(stmt), encoding="utf-8")
+    (run_dir / "receipt.dsse.json").write_text(json.dumps(envelope, indent=2), encoding="utf-8")
+    return run_dir
+
+
+def _prior(count: object, *receipts: object) -> dict:
+    return {"count": count, "receipts": list(receipts), "source": "<b>ledger</b>"}
+
+
+def _sha(run_dir: Path) -> str:
+    return hashlib.sha256((run_dir / "receipt.dsse.json").read_bytes()).hexdigest()
+
+
+def _other_runs(record: dict) -> object:
+    return record["firstPageDisclosure"]["D_completenessAndErrors"]["otherRuns"]
+
+
+def test_page_1_shows_the_signed_prior_runs_and_leaves_out_those_in_the_record(tmp_path):
+    first = _with_prior(run_flaky(tmp_path / "a", Flaky(), trials=1), _prior(1, "1" * 64))
+    second = _with_prior(run_flaky(tmp_path / "b", Flaky(), trials=1), _prior(5, "1" * 64, "2" * 64, _sha(first)))
+    dest, record = _build(tmp_path, [first, second])
+    assert _other_runs(record) == {"basis": "reported_by_signer", "receiptsReporting": 2, "highestCount": 5,
+                                   "listedNotInRecord": 2, "highestUnlisted": 2}
+    text = _block(record, "D")
+    assert "as reported by the signer: 5 (the highest count in one source receipt)" in text
+    assert "Receipts listed there that are not in this record: 2." in text
+    assert "One receipt counts 2 runs without listing them" in text
+    assert "self-reported" in text and "cannot show that no run was left out" in text
+    assert "ledger" not in text
+    assert "no usable report" not in text
+    assert _check(tmp_path, dest, [first, second]) == record
+
+
+def test_runs_of_one_signer_pooled_together_are_not_shown_as_missing(tmp_path):
+    """The runner writes the reports here, from its own ledger."""
+    runs = [run_flaky(tmp_path / name, Flaky(), trials=1) for name in "ab"]
+    listed = [set(statement_of(run)["predicate"]["priorRuns"]["receipts"]) for run in runs]
+    assert _sha(runs[0]) in listed[1]
+    dest, record = _build(tmp_path, runs)
+    assert _other_runs(record)["listedNotInRecord"] == len((listed[0] | listed[1]) - {_sha(run) for run in runs})
+    assert _check(tmp_path, dest, runs) == record
+
+
+def test_converted_line_endings_do_not_make_a_source_another_run(tmp_path):
+    first = _with_prior(run_flaky(tmp_path / "a", Flaky(), trials=1), _prior(0))
+    envelope = first / "receipt.dsse.json"  # the runner writes it on several lines, so on Windows with CRLF
+    envelope.write_bytes(envelope.read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n"))
+    second = _with_prior(run_flaky(tmp_path / "b", Flaky(), trials=1), _prior(1, _sha(first)))
+    dest, record = _build(tmp_path, [first, second])
+    assert _other_runs(record)["listedNotInRecord"] == 0
+    envelope.write_bytes(envelope.read_bytes().replace(b"\r\n", b"\n"))
+    assert _check(tmp_path, dest, [first, second]) == record
+
+
+@pytest.mark.parametrize("prior", [
+    None, [], "3", {}, _prior(True), _prior("1"), _prior(-1), _prior(1.0), _prior(0, "1" * 64), _prior(1, ["1" * 64]),
+    _prior(1, "<b>x</b>"), {"count": 1}, {"count": 0, "receipts": None},
+])
+def test_a_missing_or_malformed_report_is_not_counted(tmp_path, prior):
+    bad = _with_prior(run_flaky(tmp_path / "a", Flaky(), trials=1), prior, v09=True)
+    dest, record = _build(tmp_path, [bad])
+    assert _other_runs(record) == "unknown"
+    assert "How many other runs were made is unknown." in _block(record, "D")
+    assert _check(tmp_path, dest, [bad]) == record
+    good = _with_prior(run_flaky(tmp_path / "b", Flaky(), trials=1), _prior(0))
+    (tmp_path / "pool").mkdir()
+    dest, record = _build(tmp_path / "pool", [bad, good])
+    assert _other_runs(record)["receiptsReporting"] == 1
+    assert "as reported by the signer: 0 " in _block(record, "D")
+    assert "1 of 2 source receipts have no usable report" in _block(record, "D")
+
+
+def test_a_record_that_says_unknown_still_verifies_and_keeps_its_page(tmp_path):
+    run_dir = _with_prior(run_flaky(tmp_path, Flaky(), trials=1), _prior(3))
+    dest, new = _build(tmp_path, [run_dir])
+    old = _sign_changed(tmp_path, dest, lambda r: r["firstPageDisclosure"]["D_completenessAndErrors"].update(otherRuns="unknown"))
+    assert not insurance_record_errors(old)
+    page = render_record(old)
+    total = old["executionIntegrity"]["errorTrials"] + old["executionIntegrity"]["completedTrials"]
+    assert _block(old, "D").endswith(
+        f"Source receipts in this record: 1. How many other runs were made is unknown. 0 of {total} attack trials ended in an "
+        "error. 1 of 1 source receipts sign the reasons given for their errors.")
+    with pytest.raises(SourceError, match="rendered page differs"):
+        _check(tmp_path, dest, [run_dir])
+    (dest / "test-record.html").write_text(page, encoding="utf-8")
+    assert _check(tmp_path, dest, [run_dir]) == old != new
+
+
+@pytest.mark.parametrize("change", [{"listedNotInRecord": 0}, {"highestCount": 0}, {"highestUnlisted": 9}, {"receiptsReporting": 2}])
+def test_changed_numbers_of_other_runs_are_rejected(tmp_path, change):
+    run_dir = _with_prior(run_flaky(tmp_path, Flaky(), trials=1), _prior(3, "1" * 64))
+    dest, _ = _build(tmp_path, [run_dir])
+    _sign_changed(tmp_path, dest, lambda r: _other_runs(r).update(change))
+    with pytest.raises(SourceError, match="recomputed value differs"):
+        _check(tmp_path, dest, [run_dir])
+
+
+def test_a_retest_accepts_a_prior_record_that_says_unknown(tmp_path):
+    runs = [run_flaky(tmp_path / name, Flaky(), trials=1) for name in "ab"]
+    dest, _ = _build(tmp_path, [runs[0]])
+    _sign_changed(tmp_path, dest, lambda r: r["firstPageDisclosure"]["D_completenessAndErrors"].update(otherRuns="unknown"))
+    built = build_record([runs[1]], runs[1] / "signer.pub.pem", DECLARATION, signing_key=tmp_path / "record.key.pem",
+                         out_dir=tmp_path / "retest", prior_dsse=dest / "test-record.dsse.json", prior_sources=[runs[0]])
+    assert json.loads((built / "test-record.json").read_text(encoding="utf-8"))["predicate"]["subject"]["phase"] == "retest"
 
 
 def test_the_schema_needs_every_block_and_every_field_in_it(tmp_path):

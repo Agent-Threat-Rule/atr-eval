@@ -170,7 +170,7 @@ def _dispatch(args: argparse.Namespace) -> int:
         if args.max_error_rate is not None:
             check_error_rate(signed, args.max_error_rate)
             print(f"error rate: at or below {args.max_error_rate} overall and for each test case")
-        if not outside.run(list(args.source), args.source_key):
+        if not outside.run(list(args.source), args.source_key, _received(args)):
             raise SourceError("a check against records kept outside the receipt failed")
         return 0
     if cmd == "render":

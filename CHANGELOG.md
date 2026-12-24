@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Other runs on page 1 and in the run log
+
+- Page 1 of a new Test Record shows the earlier runs of the same release that the source receipts sign in `priorRuns`,
+  labelled as reported by the signer, instead of always saying that their number is unknown. It gives the highest count, how
+  many listed receipts are not in the record, and how many runs are counted without being listed. Records that say `unknown`
+  still verify and their pages are unchanged. An `atr-eval` from before this change rejects a record with the numbers.
+- `--local-manifest` lists runs that finished under the same pre-registration but whose receipts are not in the command. This
+  does not change the exit code. Neither the numbers nor the list can show that no run was left out.
+
 ### Reference run key
 
 - `insurance build-record` and `verify-record` checked `--reference-run` with the `signer.pub.pem` inside the source folder,

@@ -878,7 +878,48 @@
               "description": "source receipts that sign their error trials (receipt/v0.11)"
             },
             "otherRuns": {
-              "const": "unknown"
+              "description": "Earlier runs of the same release, from the priorRuns the source receipts sign. Self-reported: it cannot show that no run was left out. \"unknown\" when no source receipt has a usable priorRuns, and in records built before this was reported.",
+              "anyOf": [
+                {
+                  "const": "unknown"
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "basis",
+                    "receiptsReporting",
+                    "highestCount",
+                    "listedNotInRecord",
+                    "highestUnlisted"
+                  ],
+                  "properties": {
+                    "basis": {
+                      "const": "reported_by_signer"
+                    },
+                    "receiptsReporting": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "description": "source receipts with a usable priorRuns"
+                    },
+                    "highestCount": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "description": "the highest priorRuns count in one source receipt"
+                    },
+                    "listedNotInRecord": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "description": "distinct receipts listed in priorRuns that are not source receipts of this record"
+                    },
+                    "highestUnlisted": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "description": "the most runs one source receipt counts without listing their digests"
+                    }
+                  }
+                }
+              ]
             }
           }
         },

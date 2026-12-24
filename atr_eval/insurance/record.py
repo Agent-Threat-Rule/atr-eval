@@ -37,7 +37,7 @@ from .consequences import (
 from .declared import load_declaration
 from .delta import change_since
 from .error_rate import DEFAULT_MAX_ERROR_RATE, error_lines, execution_integrity
-from .first_page import first_page_disclosure
+from .first_page import first_page_disclosure, keep_unknown_other_runs
 from .observed import observe_execution
 from .render import render_record
 from .source import (
@@ -754,7 +754,7 @@ def _align_historical_flags(derived: dict, signed: dict) -> dict:
         instructions["recordVerifyCommand"] = str(instructions["recordVerifyCommand"]).replace(" --reference-run REFERENCE_RUN", "")
         source["verificationInstructions"] = instructions
         derived = {**derived, "source": source}
-    return derived
+    return keep_unknown_other_runs(derived, signed)
 
 
 _LEGACY_PAYLOADS = frozenset({
