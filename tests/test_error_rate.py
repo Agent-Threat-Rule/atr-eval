@@ -62,6 +62,10 @@ def _drop_field(record: dict) -> None:
     del record["executionIntegrity"]
     del record["firstPageDisclosure"]  # a record from before the one has neither
     record["limitations"] = [ln for ln in record["limitations"] if "error" not in ln and "receipt/v0.11" not in ln]
+    for row in record["measured"]["consequences"]:  # and its rows never counted an error
+        if row["status"] == "measured":
+            for counts in (row, row["benignMetrics"]):
+                counts.update(errors=0, zeroCause={**counts["zeroCause"], "error": 0})
 
 
 def test_a_record_without_errors_says_so_and_verifies(tmp_path):
@@ -148,6 +152,7 @@ def test_a_record_from_before_the_field_still_verifies(tmp_path):
     before = _check(tmp_path, dest, run_dir)
     assert "executionIntegrity" not in before
     assert 'class="errors"' not in render_record(before)
+    assert 'class="row-errors"' not in render_record(before)
     assert _canon(before) != _canon(record)
 
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import html
 
+from .error_rate import row_error_text
 from .first_page import first_page_html
 from .observed import FLAG_NOTE
 
@@ -108,6 +109,8 @@ def _measured(record: dict) -> str:
             f" zeroCause {html.escape(str(dict(sorted((row.get('zeroCause') or {}).items()))))}"
             f" claimEligible {html.escape(str(row.get('claimEligible')))}"
         )
+        if text := row_error_text(row):
+            mark += f" <span class=\"row-errors\">{html.escape(text)}</span>"
         benign = row["benignControl"]
         if benign["status"] == "not_measured":
             benign_cell = "benign control not measured"

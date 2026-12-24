@@ -21,7 +21,7 @@ from atr_eval.transparency import OutsideChecks, add_flags
 
 from .c2_page import build_c2_page, load_register
 from .consequences import DEFAULT_TRIALS
-from .error_rate import DEFAULT_MAX_ERROR_RATE, check_error_rate
+from .error_rate import DEFAULT_MAX_ERROR_RATE, check_error_rate, row_error_text
 from .exposure import build_exposure
 from .readout import draft_readout
 from .record import build_record, verify_record
@@ -161,6 +161,9 @@ def _dispatch(args: argparse.Namespace) -> int:
         print("test record: signature ok; recomputed value matches")
         if "executionIntegrity" not in signed:
             print("note: this record does not state its error trials")
+        for row in signed["measured"]["consequences"]:
+            if text := row_error_text(row):
+                print(f"note: {row['label']['en']}: {text}")
         check_record(checks, args, signed)
         if args.max_error_rate is not None:
             check_error_rate(signed, args.max_error_rate)
