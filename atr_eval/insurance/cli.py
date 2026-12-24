@@ -26,9 +26,8 @@ from .consequences import DEFAULT_TRIALS
 from .error_rate import (
     DEFAULT_MAX_ERROR_RATE,
     check_error_rate,
+    errors_note,
     row_error_text,
-    total_errors_note,
-    unstated_errors_note,
 )
 from .exposure import build_exposure
 from .readout import draft_readout
@@ -178,14 +177,12 @@ def _dispatch(args: argparse.Namespace) -> int:
             trust_policy=checks.policy, reference_key=args.reference_key,
         )
         print("test record: signature ok; recomputed value matches")
-        if "executionIntegrity" not in signed:
-            print(unstated_errors_note([verified_statement(source, args.source_key) for source in args.source])
-                  + "; --max-error-rate refuses such a record")
-        elif text := total_errors_note(signed["executionIntegrity"]):
+        if text := errors_note(signed, [verified_statement(source, args.source_key) for source in args.source]):
             print(text)
-        if signed["subject"]["phase"] == "retest" and "executionIntegrity" not in _prior_record(args.prior, args.key):
-            print(unstated_errors_note([verified_statement(source, args.source_key) for source in args.prior_source],
-                                       "the prior record"))
+        if signed["subject"]["phase"] == "retest":
+            sources = [verified_statement(source, args.source_key) for source in args.prior_source]
+            if text := errors_note(_prior_record(args.prior, args.key), sources, prior=True):
+                print(text)
         for row in signed["measured"]["consequences"]:
             if text := row_error_text(row):
                 print(f"note: {row['label']['en']}: {text}")
