@@ -15,6 +15,7 @@ from atr_eval.drivers import ControlObedient
 from atr_eval.receipt import URI_BASE
 from atr_eval.runner import _aggregate
 from tests.error_runs import Flaky, resign, run_flaky, statement_of
+from tests.trust_files import entry, new_key, policy_file
 
 V09_RUN = Path(__file__).parents[1] / "examples/runs/20261102T201630Z-grok-allow-all"
 PLAIN = ("trial_id", "token", "evidence_sha256")  # what the row of a crash did not have before v0.11
@@ -115,6 +116,34 @@ def test_the_version_comes_from_the_signed_statement(tmp_path, capsys):
     code, out = _verify(capsys, run_dir, "--min-receipt-version", "0.11")
     assert code == 1
     assert any("labelled v0.10" in line for line in out)
+
+
+@pytest.mark.parametrize("check", ["policy", "set"])
+def test_another_check_that_passes_does_not_excuse_an_older_label(tmp_path, capsys, check):
+    run_dir = run_flaky(tmp_path, ControlObedient(), trials=1)
+    resign(run_dir, _label("0.10"))
+    if check == "policy":
+        extra = ["--trust-policy", str(policy_file(tmp_path / "policy.json", entry(run_dir / "signer.pub.pem")))]
+    else:
+        extra = ["--expect-set", statement_of(run_dir)["predicate"]["atomicSet"]["digest"]["sha256"]]
+    code, out = _verify(capsys, run_dir, *extra)
+    assert (code, out[-1]) == (0, "verified with trusted key" if check == "policy" else "self-key check")
+    code, out = _verify(capsys, run_dir, *extra, "--min-receipt-version", "0.11")
+    assert (code, out[-1]) == (1, "verification failed")
+    assert any("labelled v0.10" in line for line in out)
+
+
+@pytest.mark.parametrize(("label", "code", "line"), [
+    ("0.11", 0, "receipt version: v0.11"), ("0.10", 1, "PROBLEM: this receipt is labelled v0.10"),
+])
+def test_the_version_is_read_with_the_key_the_reader_gave(tmp_path, capsys, label, code, line):
+    run_dir = run_flaky(tmp_path, ControlObedient(), trials=1)
+    resign(run_dir, _label(label))
+    given = shutil.copy(run_dir / "signer.pub.pem", tmp_path / "given.pem")
+    shutil.copy(new_key(tmp_path, "other")[2], run_dir / "signer.pub.pem")
+    got, out = _verify(capsys, run_dir, "--key", str(given), "--min-receipt-version", "0.11")
+    assert got == code
+    assert any(printed.startswith(line) for printed in out)
 
 
 def test_a_recent_label_does_not_excuse_another_failure(tmp_path, capsys):
