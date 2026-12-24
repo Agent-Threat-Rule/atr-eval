@@ -165,6 +165,16 @@ def test_the_reference_key_of_an_embedded_record_is_checked_too(case, tmp_path):
                           reference_run=case["other"], reference_key=other_key)
 
 
+def test_a_swapped_folder_key_cannot_bring_a_reference_run_into_an_embedded_record(case, tmp_path):
+    """The signature has to be what fails: with the folder key, the check would get as far as comparing the two runs."""
+    private, public = signing_material()
+    embedded = run_scenario("C2", tmp_path / "embedded", signing_key=private, trials=1, benign_trials=1, workers=2)
+    shutil.copy(case["other"] / "signer.pub.pem", embedded / "signer.pub.pem")
+    with pytest.raises(SourceError, match="source verification failed"):
+        verify_record(embedded, [embedded], public, public, declaration=embedded / "deployment.yaml",
+                      reference_run=case["other"])
+
+
 def _build_plain(c: dict, *extra: str) -> int:
     return main(["insurance", "build-record", str(c["measured"]), "--signing-key", str(c["record_private"]),
                  "--key", str(c["auditor"]), "--declaration", str(c["declaration"]), "--out", str(c["out"]), *extra])
