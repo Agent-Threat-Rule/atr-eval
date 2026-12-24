@@ -96,8 +96,8 @@ What is left open:
    | has a reference run | `--reference-run <run folder>`, and `--reference-key <key>` if another key signed it |
    | was built with `--external-trust` | `--external-trust` |
 
-   `source.verificationInstructions.recordVerifyCommand` in the record shows which of these it needs, except a repeated
-   `--source` and `--reference-key`. The builder wrote that command: use your own keys and paths, and add
+   `source.verificationInstructions.recordVerifyCommand` in the record names most of these flags, but it does not repeat
+   `--source` and may leave out `--reference-key`. The builder wrote that command: use your own keys and paths, and add
    `--max-error-rate`.
 
    The check refuses a record above your share, overall or for one test, and one that does not state its error trials.
