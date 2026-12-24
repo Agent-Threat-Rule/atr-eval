@@ -5,6 +5,8 @@ from __future__ import annotations
 import ast
 import datetime as dt
 import hashlib
+import importlib
+import inspect
 import re
 import shutil
 from pathlib import Path
@@ -37,6 +39,8 @@ REACHING = {
 }
 # The scenario agent builds the Test Record here. `run` calls it after the trials.
 AFTER_THE_TRIALS = ("insurance/environment.py", "embed_test_record")
+WHAT_TO_DO = ("Code that serves trials must not import a module that the runner digest leaves out: move the import, or take the module "
+              "out of VIEW_MODULES. Add a file to REACHING only when it runs outside the trials.")
 SIGNED = ["runner.py", "trial.py", "render.py", "world_server.py", "rescore.py",
           *(f"insurance/{name}.py" for name in ("record", "first_page", "render", "consequences", "metrics", "wording",
                                                 "scenarios", "environment", "cli", "source", "prereg"))]
@@ -93,8 +97,8 @@ def _files(module: str) -> set[str]:
 def _imported(name: str, skip: tuple[str, str] | None = None) -> set[str]:
     """Every file of the package that a file imports, at the top or inside a function, or names whole in a string,
     as the drivers do to start `python -m atr_eval.world_server`. `skip` is a (file, function) to leave out.
-    Not seen: a name put together at run time, a relative name given to import_module, and a module started by its file path
-    or with `python -c`."""
+    Not seen: a name put together at run time, a relative name given to import_module, a module started by its file path, with
+    `python -c` or through the `atr-eval` command, and a call to a function that was skipped."""
     found: set[str] = set()
     todo: list[ast.AST] = [ast.parse((PACKAGE / name).read_text(encoding="utf-8"))]
     while todo:
@@ -136,15 +140,26 @@ def test_nothing_that_runs_a_trial_reaches_a_module_that_is_left_out():
     assert starts >= {"runner.py", "drivers.py", "command_driver.py", "grok_driver.py", "inspect_task.py", "insurance/environment.py"}
     reached = _reached(starts, skip=AFTER_THE_TRIALS)
     assert reached >= {"world_server.py", "approver.py", "profile.py", "trial.py", "__init__.py", "insurance/__init__.py"}
-    assert reached & LEFT_OUT == set()
+    assert reached & LEFT_OUT == set(), WHAT_TO_DO
+    # The one function that is skipped has a name no other function in its file has.
+    tree = ast.parse((PACKAGE / AFTER_THE_TRIALS[0]).read_text(encoding="utf-8"))
+    assert [n.name for n in ast.walk(tree) if isinstance(n, ast.FunctionDef)].count(AFTER_THE_TRIALS[1]) == 1
 
 
 def test_the_modules_in_the_digest_that_reach_one_left_out_are_these():
-    """Needs no starting points, so it also sees a driver that the test above does not recognise."""
-    assert {name for name in PYTHON_FILES - LEFT_OUT if _reached({name}) & LEFT_OUT} == REACHING
+    """Needs no starting points, so it also sees a driver in a new file that the test above does not recognise."""
+    assert {name for name in PYTHON_FILES - LEFT_OUT if _reached({name}) & LEFT_OUT} == REACHING, WHAT_TO_DO
     # Apart from the command lines, they use two of them directly: see the comment on VIEW_MODULES.
     others = REACHING - {"cli.py", "insurance/cli.py"}
     assert {used for name in others for used in _imported(name)} & LEFT_OUT == {"verify.py", "insurance/trust_policy.py"}
+
+
+def test_only_the_scenario_agent_is_a_driver_among_them():
+    """They may reach a module left out, so a driver in one of them could use it unseen. A class inside a function is not seen."""
+    modules = {name: importlib.import_module("atr_eval." + name.removesuffix(".py").replace("/", ".")) for name in REACHING}
+    drivers = {name for name, module in modules.items() for c in vars(module).values()
+               if inspect.isclass(c) and c.__module__ == module.__name__ and hasattr(c, "run_session")}
+    assert drivers == {"insurance/environment.py"}, WHAT_TO_DO
 
 
 def test_the_modules_left_out_are_these():
