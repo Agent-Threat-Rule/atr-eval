@@ -49,7 +49,8 @@ def test_prereg_run_signs_receipt_with_prereg_hash(tmp_path, monkeypatch):
     assert (run / "receipt.dsse.json").is_file()
     assert verify_run(run).ok
     assert main(["verify", str(run), "--rescore"]) == 0
-    assert [row["preregHash"] for row in manifest_entries(tmp_path / "run-manifest.jsonl")] == [digest]
+    entries = manifest_entries(tmp_path / "run-manifest.jsonl")
+    assert [(row["status"], row["preregHash"]) for row in entries] == [("started", digest), ("finished", digest)]
 
 
 def test_build_record_carries_prereg_hash(tmp_path, monkeypatch):

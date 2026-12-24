@@ -18,6 +18,8 @@ atr-eval verify <執行資料夾> --key <你信任的公鑰> --rescore
 
 簽章只顯示是誰簽署、簽署後沒有任何變更，不能顯示簽署者是獨立的一方。
 
+若執行是由你要求的，你可以先給執行者一個挑戰值（challenge），再檢查收據是否與它相符。做法以及執行紀錄與日誌證明的檢查，見 [freshness-and-logs.md](freshness-and-logs.md)（英文）。
+
 ## 重新執行
 
 ```bash
