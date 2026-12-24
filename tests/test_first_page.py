@@ -14,6 +14,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from atr_eval.cli import main
+from atr_eval.insurance.first_page import no_page_note
 from atr_eval.insurance.record import build_record, verify_record
 from atr_eval.insurance.render import render_record
 from atr_eval.insurance.scenarios import run_scenario
@@ -365,6 +366,11 @@ def test_the_reader_is_told_when_a_record_has_no_page_1(tmp_path, capsys, prior,
     (dest / "test-record.html").write_text(render_record(old), encoding="utf-8")
     assert main(command) == 0
     assert f"note: this record does not show earlier runs of the same release; {found}\n" in capsys.readouterr().out
+
+
+def test_the_note_gives_the_highest_count_of_a_pool():
+    sources = [{"predicate": {"priorRuns": prior}} for prior in (_prior(2), _prior(9), None, _prior(0))]
+    assert no_page_note(sources).endswith("its source receipts report up to 9")
 
 
 def test_the_page_counts_the_receipts_without_a_usable_report(tmp_path):
