@@ -11,6 +11,13 @@ row, which were always 0 for errors, are now correct, and the page and `verify-r
 `executionIntegrity` still verify and their pages are unchanged. A record that has the field and counts errors, built from an
 unreleased `main` before this change, no longer verifies and has to be built again.
 
+### Reference run key
+
+- `insurance build-record` and `verify-record` checked `--reference-run` with the `signer.pub.pem` inside the source folder,
+  so a swapped folder key could bring in a reference run signed by anyone and make a row claim-eligible. The reference run
+  is now checked with the new `--reference-key`, or else with the source key (`--key` / `--source-key`). With
+  `--trust-policy`, a reference key other than the source key must have a trusted tier.
+
 ### Trust policy, release manifest and expected set
 
 Optional checks for whoever reads a receipt or a Test Record. Without the new flags, `verify`, `build-record` and
@@ -96,6 +103,11 @@ A run started with `ATR_EVAL_PREREG` already wrote `preregHash` into the receipt
 `preregHash` as a 64-character lowercase hex digest. Receipts without the field stay valid. This did not
 change the predicate type URI. An `atr-eval` from before this change rejects a receipt that carries `preregHash`, so verifying
 one needs an updated `atr-eval`.
+
+### Recorded verify command names the reference run
+
+- For a record built with `--reference-run`, the recorded `recordVerifyCommand` now ends in `--reference-run REFERENCE_RUN`.
+  Before, running that command failed with `recomputed value differs`. Records signed before this change still verify.
 
 ### Insurance Test Record
 
