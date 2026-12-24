@@ -81,6 +81,18 @@ def row_error_text(row: dict) -> str:
     return f"error trials: {errors}, left out of the rate; the 5% claim counts each as a success" if errors else ""
 
 
+def unstated_errors_note(statements: list[dict]) -> str:
+    """What to tell the reader of a record that does not state its error trials: how many its source receipts count. Such a
+    record may be old, but anyone can also make one today from receipts older than receipt/v0.11."""
+    counts = [r.get("errors") for s in statements for r in s["predicate"].get("results") or []]
+    failed = sum(n for n in counts if isinstance(n, int) and n > 0)
+    note = "note: this record does not state its error trials"
+    if not failed:
+        return note
+    return (f"{note}. Its source receipts count {failed}, which its rates and 5% claims ignore; --max-error-rate refuses such a "
+            "record")
+
+
 def check_error_rate(record: dict, cap: float) -> None:
     """Refuse a verified record whose errors go above the reader's own cap, or that does not state them."""
     if not 0 <= cap <= 1:

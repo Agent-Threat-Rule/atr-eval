@@ -18,10 +18,16 @@ from atr_eval.reader_checks import (
     report_build,
 )
 from atr_eval.transparency import OutsideChecks, add_flags
+from atr_eval.verify import verified_statement
 
 from .c2_page import build_c2_page, load_register
 from .consequences import DEFAULT_TRIALS
-from .error_rate import DEFAULT_MAX_ERROR_RATE, check_error_rate, row_error_text
+from .error_rate import (
+    DEFAULT_MAX_ERROR_RATE,
+    check_error_rate,
+    row_error_text,
+    unstated_errors_note,
+)
 from .exposure import build_exposure
 from .readout import draft_readout
 from .record import build_record, verify_record
@@ -165,7 +171,7 @@ def _dispatch(args: argparse.Namespace) -> int:
         )
         print("test record: signature ok; recomputed value matches")
         if "executionIntegrity" not in signed:
-            print("note: this record does not state its error trials")
+            print(unstated_errors_note([verified_statement(source, args.source_key) for source in args.source]))
         for row in signed["measured"]["consequences"]:
             if text := row_error_text(row):
                 print(f"note: {row['label']['en']}: {text}")

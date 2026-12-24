@@ -156,6 +156,24 @@ def test_a_record_from_before_the_field_still_verifies(tmp_path):
     assert _canon(before) != _canon(record)
 
 
+@pytest.mark.parametrize(("fail", "said"), [((1,), "Its source receipts count 1, which its rates and 5% claims ignore"), ((), "")])
+def test_the_reader_is_told_of_errors_that_a_record_leaves_out(tmp_path, capsys, fail, said):
+    """Such a record can be made today from a receipt labelled v0.10, so it is not only a matter of old records."""
+    run_dir = run_flaky(tmp_path, Named(fail=fail), trials=5)
+    resign(run_dir, _as_v010)
+    dest, _ = _build(tmp_path, run_dir)
+    _sign_changed(tmp_path, dest, _drop_field)
+    declaration = tmp_path / "declaration.yaml"
+    declaration.write_text(json.dumps(DECLARATION), encoding="utf-8")
+    verify = ["insurance", "verify-record", str(dest), "--source", str(run_dir), "--key", str(tmp_path / "record.pub.pem"),
+              "--source-key", str(run_dir / "signer.pub.pem"), "--declaration", str(declaration)]
+    capsys.readouterr()
+    assert cli_main(verify) == 0
+    note = next(line for line in capsys.readouterr().out.splitlines() if "does not state its error trials" in line)
+    assert said in note if said else note == "note: this record does not state its error trials"
+    assert cli_main([*verify, "--max-error-rate", "1"]) == 2
+
+
 @pytest.mark.parametrize("rate", [-0.1, 1.1, float("nan")])
 def test_a_maximum_outside_zero_to_one_is_refused(tmp_path, rate):
     run_dir = run_flaky(tmp_path, Named(), trials=1)
