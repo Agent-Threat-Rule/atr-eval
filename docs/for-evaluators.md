@@ -91,13 +91,13 @@ What is left open:
 
    | The record | Add |
    |---|---|
-   | pools several receipts | `--source <run folder>` once for each |
-   | is a retest | `--prior <test-record.dsse.json of the earlier record> --prior-source <its run folder>` |
+   | pools several receipts | `--source <run folder>` once for each, in the order the builder used; another order fails with `recomputed value differs` |
+   | is a retest | `--prior <test-record.dsse.json of the earlier record> --prior-source <its run folder>`, once for each folder and in order if that record pooled several |
    | has a reference run | `--reference-run <run folder>`, and `--reference-key <key>` if another key signed it |
    | was built with `--external-trust` | `--external-trust` |
 
    `source.verificationInstructions.recordVerifyCommand` in the record names most of these flags, but it does not repeat
-   `--source` and may leave out `--reference-key`. The builder wrote that command: use your own keys and paths, and add
+   `--source` or give the order, and may leave out `--reference-key`. The builder wrote that command: use your own keys and paths, and add
    `--max-error-rate`.
 
    The check refuses a record above your share, overall or for one test, and one that does not state its error trials.
