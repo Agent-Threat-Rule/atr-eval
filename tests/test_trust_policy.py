@@ -293,11 +293,10 @@ def test_a_revoked_key_of_a_later_source_or_the_reference_run_is_refused(run_dir
     policy = load_trust_policy(policy_file(tmp_path / "p.json", entry(second / "signer.pub.pem", revoked=True)))
     with pytest.raises(SourceError, match="source signing key: .*revoked"):
         build_record([run_dir, second], None, DECLARATION, signing_key=private, out_dir=tmp_path / "x", trust_policy=policy)
-    source_key = Path(shutil.copy(run_dir / "signer.pub.pem", tmp_path / "source.pem"))
-    shutil.copy(second / "signer.pub.pem", run_dir / "signer.pub.pem")  # the folder key checks the reference run
+    source_key = run_dir / "signer.pub.pem"
     with pytest.raises(SourceError, match="reference run signing key: .*revoked"):
         build_record(run_dir, source_key, DECLARATION, signing_key=private, out_dir=tmp_path / "x", trust_policy=policy,
-                     reference_run=second)
+                     reference_run=second, reference_key=second / "signer.pub.pem")
 
 
 def test_a_revoked_key_behind_a_prior_record_is_refused(run_dir, tmp_path):
