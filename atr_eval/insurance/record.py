@@ -39,7 +39,14 @@ from .delta import change_since
 from .error_rate import DEFAULT_MAX_ERROR_RATE, error_lines, execution_integrity
 from .observed import observe_execution
 from .render import render_record
-from .source import SourceError, VerifiedRun, load_verified_run, payload_sha256
+from .source import (
+    SourceError,
+    VerifiedRun,
+    load_verified_run,
+    payload_sha256,
+    refuse_revoked,
+)
+from .trust_policy import TRUSTED_TIERS, TrustPolicy
 from .wording import assert_clean, contains_barred, scrub_lines
 
 TEST_RECORD_TYPE = f"{URI_BASE}/test-record/v0.1"
@@ -185,16 +192,22 @@ def build_record(
     registry: tuple[Consequence, ...] = DEFAULT_REGISTRY,
     reference_run: Path | None = None,
     max_error_rate: float = DEFAULT_MAX_ERROR_RATE,
+    trust_policy: TrustPolicy | None = None,
 ) -> Path:
-    """Write ``test-record.dsse.json``. Source receipt files are not modified."""
+    """Write ``test-record.dsse.json``. Source receipt files are not modified. A ``trust_policy`` can stop the build; the
+    record does not mention it, so every reader applies their own."""
     private = _private_key(signing_key)
+    refuse_revoked(trust_policy, public_key_pem(private), "Test Record signing key")
     signer = key_id(private.public_key())
     folders = run_dir if isinstance(run_dir, list) else [run_dir]
-    sources = [load_verified_run(folder, trusted_key, external_trust=external_trust) for folder in folders]
+    sources = [load_verified_run(folder, trusted_key, external_trust=external_trust, trust_policy=trust_policy) for folder in folders]
+    if trust_policy is not None and external_trust and any(source.trust_tier not in TRUSTED_TIERS for source in sources):
+        raise SourceError("--external-trust says the source key is trusted, but the trust policy does not list it as such")
+    _check_reference_key(reference_run, sources, trust_policy)
     _require_scenario_atomics(sources, scenario)
     prior_record, prior_hash = _load_prior(
         prior_dsse, private, trusted_key, prior_sources, prior_declaration or declaration,
-        external_trust=external_trust, scenario=scenario, registry=registry,
+        external_trust=external_trust, scenario=scenario, registry=registry, trust_policy=trust_policy,
     )
     record = derive_test_record(
         sources, declaration, scenario=scenario,
@@ -295,12 +308,15 @@ def verify_record(
     prior_declaration: dict | Path | None = None,
     registry: tuple[Consequence, ...] = DEFAULT_REGISTRY,
     reference_run: Path | None = None,
+    trust_policy: TrustPolicy | None = None,
 ) -> dict:
-    """Check the signature, rebuild the Test Record, and require canonical JSON equality."""
+    """Check the signature, rebuild the Test Record, and require canonical JSON equality. With a ``trust_policy``, a revoked
+    key is refused wherever it signed: the record, any source, a prior record's sources or the reference run."""
     if trusted_key is None or not Path(trusted_key).is_file():
         raise SourceError("trusted key required")
     if declaration is None:
         raise SourceError("declaration file not found: declaration is required to recompute")
+    refuse_revoked(trust_policy, trusted_key, "Test Record signing key")
     source_key = source_key or trusted_key
     receipt_env = record_dir / "receipt.dsse.json"
     if receipt_env.is_file() and _receipt_has_test_record(receipt_env):
@@ -308,6 +324,7 @@ def verify_record(
             record_dir, source_dirs, trusted_key, source_key, declaration=declaration,
             external_trust=external_trust, prior_dsse=prior_dsse, prior_sources=prior_sources,
             prior_declaration=prior_declaration, registry=registry, reference_run=reference_run,
+            trust_policy=trust_policy,
         )
     envelope_path = record_dir / "test-record.dsse.json"
     if not envelope_path.is_file():
@@ -326,7 +343,8 @@ def verify_record(
     if len(source_dirs) != len(signed["source"]["receipts"]):
         raise SourceError("source count differs")
     signer = key_id(_public(trusted_key))
-    sources = [load_verified_run(folder, source_key, external_trust=external_trust) for folder in source_dirs]
+    sources = [load_verified_run(folder, source_key, external_trust=external_trust, trust_policy=trust_policy) for folder in source_dirs]
+    _check_reference_key(reference_run, sources, trust_policy)
     _check_unique_sources(sources)
     for folder in source_dirs:
         _check_trials_complete(folder)
@@ -337,6 +355,7 @@ def verify_record(
         prior_record, prior_hash = _load_prior(
             prior_dsse, trusted_key, source_key, prior_sources, prior_declaration or declaration,
             external_trust=external_trust, scenario=signed["subject"]["scenario"], registry=registry,
+            trust_policy=trust_policy,
         )
     else:
         prior_record, prior_hash = None, None
@@ -359,6 +378,7 @@ def _verify_embedded(
     prior_sources: list[Path] | None, prior_declaration: dict | Path | None,
     registry: tuple[Consequence, ...],
     reference_run: Path | None = None,
+    trust_policy: TrustPolicy | None = None,
 ) -> dict:
     """The insurance run path: one receipt, with testRecord inside the signed predicate."""
     try:
@@ -376,7 +396,8 @@ def _verify_embedded(
     signer = key_id(_public(trusted_key))
     stripped = _without_test_record(statement)
     bound = [_statement_sha256(stripped)]
-    sources = [load_verified_run(folder, source_key, external_trust=external_trust) for folder in source_dirs]
+    sources = [load_verified_run(folder, source_key, external_trust=external_trust, trust_policy=trust_policy) for folder in source_dirs]
+    _check_reference_key(reference_run, sources, trust_policy)
     _check_unique_sources(sources)
     for folder in source_dirs:
         _check_trials_complete(folder)
@@ -387,6 +408,7 @@ def _verify_embedded(
         prior_record, prior_hash = _load_prior(
             prior_dsse, trusted_key, source_key, prior_sources, prior_declaration or declaration,
             external_trust=external_trust, scenario=signed["subject"]["scenario"], registry=registry,
+            trust_policy=trust_policy,
         )
     else:
         prior_record, prior_hash = None, None
@@ -460,6 +482,7 @@ def _load_prior(
     external_trust: bool,
     scenario: str,
     registry: tuple[Consequence, ...] = DEFAULT_REGISTRY,
+    trust_policy: TrustPolicy | None = None,
 ) -> tuple[dict | None, str | None]:
     """Check a prior record. It must be a baseline, and it must use this same declaration and scenario.
 
@@ -483,7 +506,7 @@ def _load_prior(
         raise SourceError("prior record not verified")
     if signed.get("subject", {}).get("scenario") != scenario:
         raise SourceError("prior record not verified")
-    sources = [load_verified_run(folder, source_key, external_trust=external_trust) for folder in source_dirs]
+    sources = [load_verified_run(folder, source_key, external_trust=external_trust, trust_policy=trust_policy) for folder in source_dirs]
     for folder in source_dirs:
         _check_trials_complete(folder)
     signer = key_id(_public_from_pem(public_pem))
@@ -497,6 +520,12 @@ def _load_prior(
     if _canon(derived) != _canon(signed):
         raise SourceError("prior record not verified")
     return signed, payload_sha256(envelope)
+
+
+def _check_reference_key(reference_run: Path | None, sources: list[VerifiedRun], policy: TrustPolicy | None) -> None:
+    """The reference run is checked with the key in the first source's folder, which may not be the source key."""
+    if reference_run is not None:
+        refuse_revoked(policy, sources[0].run_dir / "signer.pub.pem", "reference run signing key")
 
 
 def _check_unique_sources(sources: list[VerifiedRun]) -> None:

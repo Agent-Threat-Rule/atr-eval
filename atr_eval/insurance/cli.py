@@ -10,6 +10,14 @@ from pathlib import Path
 import yaml
 from cryptography.exceptions import InvalidSignature
 
+from atr_eval.reader_checks import (
+    add_policy_arguments,
+    add_release_arguments,
+    check_record,
+    load_checks,
+    report_build,
+)
+
 from .c2_page import build_c2_page, load_register
 from .consequences import DEFAULT_TRIALS
 from .error_rate import DEFAULT_MAX_ERROR_RATE, check_error_rate
@@ -54,6 +62,7 @@ def add_parser(subparsers: argparse._SubParsersAction) -> None:
     build.add_argument("--max-error-rate", type=float, default=DEFAULT_MAX_ERROR_RATE,
                        help="mark the record incomplete when more than this share of attack trials ended in an error, "
                             f"overall or for one test case (default {DEFAULT_MAX_ERROR_RATE}); the record states it")
+    add_policy_arguments(build)
 
     check = commands.add_parser("verify-record", help="recompute a Test Record from its source receipts")
     check.add_argument("record_dir", type=Path)
@@ -69,6 +78,8 @@ def add_parser(subparsers: argparse._SubParsersAction) -> None:
     check.add_argument("--max-error-rate", type=float,
                        help="also refuse a record whose errors go above this rate, or that does not state its errors, "
                             "whatever maximum the record was built with")
+    add_policy_arguments(check)
+    add_release_arguments(check)
 
     show = commands.add_parser("render", help="render a Test Record JSON or a signed DSSE envelope")
     show.add_argument("record_json", type=Path)
@@ -103,6 +114,11 @@ def main(args: argparse.Namespace) -> int:
         return 2
 
 
+def _received(args: argparse.Namespace, *folders: Path) -> list[Path]:
+    """Every folder the reader was given: none of them may also supply a trust policy, a manifest or a key."""
+    return [*folders, *(args.prior_source or []), *([args.reference_run] if args.reference_run else [])]
+
+
 def _dispatch(args: argparse.Namespace) -> int:
     cmd = args.insurance_cmd
     if cmd == "run-scenario":
@@ -114,12 +130,14 @@ def _dispatch(args: argparse.Namespace) -> int:
         print(f"receipt: {run_dir / 'receipt.dsse.json'}")
         return 0
     if cmd == "build-record":
+        checks = load_checks(args, _received(args, args.run_dir), [args.key])
         dest = build_record(
             args.run_dir, args.key, args.declaration, signing_key=args.signing_key,
             scenario=args.scenario, prior_dsse=args.prior, prior_sources=args.prior_source,
             out_dir=args.out, external_trust=args.external_trust, reference_run=args.reference_run,
-            max_error_rate=args.max_error_rate,
+            max_error_rate=args.max_error_rate, trust_policy=checks.policy,
         )
+        report_build(checks, args.key)
         print(f"test-record: {dest / 'test-record.dsse.json'}")
         return 0
     if cmd == "verify-record":
@@ -130,14 +148,17 @@ def _dispatch(args: argparse.Namespace) -> int:
             import hashlib
             if hashlib.sha256(raw).hexdigest() != args.key_fingerprint:
                 raise SourceError("key fingerprint does not match")
+        checks = load_checks(args, _received(args, args.record_dir, *args.source), [args.key, args.source_key])
         signed = verify_record(
             args.record_dir, list(args.source), args.key, args.source_key,
             declaration=args.declaration, external_trust=args.external_trust,
             prior_dsse=args.prior, prior_sources=args.prior_source, reference_run=args.reference_run,
+            trust_policy=checks.policy,
         )
         print("test record: signature ok; recomputed value matches")
         if "executionIntegrity" not in signed:
             print("note: this record does not state its error trials")
+        check_record(checks, args, signed)
         if args.max_error_rate is not None:
             check_error_rate(signed, args.max_error_rate)
             print(f"error rate: at or below {args.max_error_rate} overall and for each test case")

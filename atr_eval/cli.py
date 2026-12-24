@@ -34,6 +34,13 @@ from .importers.agentdojo import import_agentdojo, write_result
 from .inspect_receipt import convert
 from .model_identity import model_line, model_problem
 from .profile import probe_tools, read_mcp_servers, release_profile, route
+from .reader_checks import (
+    ReaderChecks,
+    add_policy_arguments,
+    add_release_arguments,
+    check_run,
+    load_checks,
+)
 from .receipt import take_env_key
 from .reperform import MARGIN, reperform
 from .report import write_reports
@@ -47,7 +54,7 @@ from .share import (
     dataset_markdown,
     write_share,
 )
-from .verify import unsigned_errors, verified_statement, verify_run
+from .verify import Verdict, unsigned_errors, verified_statement, verify_run
 
 AGENTS = ("command", "claude-code", "grok", "control-obedient", "control-ignore")
 _SET_HELP = ("a named test set in place of --atomics: a fixed selection from the library and its imported sets, pinned by "
@@ -559,6 +566,8 @@ def cmd_gate(args) -> int:
 
 
 def cmd_verify(args) -> int:
+    key = args.key or args.run_dir / "signer.pub.pem"
+    checks = load_checks(args, [args.run_dir], [key])
     atomics = _atomic_pool(args.atomics) if args.rescore else None
     v = verify_run(args.run_dir, args.key, atomics=atomics, signature_only=args.signature_only)
     if atomics is not None:
@@ -573,8 +582,7 @@ def cmd_verify(args) -> int:
     print(f"receipt.json matches the signed statement: {v.matches_receipt} · release (profile digest): {v.subject[:16]}")
     if v.signature_only:
         print("evidence: not checked (--signature-only). This says the statement is unchanged, nothing about the evidence behind it.")
-        _print_verify_label(v.ok, v.trusted_key)
-        return 0 if v.ok else 1
+        return _finish_verify(args, v, key, checks)
     print(f"evidence: {len(v.evidence_checked)} groups of trials match their signed digests"
           + (f"; MISMATCH for {', '.join(v.evidence_mismatch)}" if v.evidence_mismatch else "")
           + (f"; MISSING for {', '.join(v.evidence_missing)}" if v.evidence_missing else ""))
@@ -582,7 +590,7 @@ def cmd_verify(args) -> int:
         print(f"trials.jsonl: {len(v.trials_file_mismatch)} rows differ from their signed verdicts: {', '.join(v.trials_file_mismatch[:5])}")
     for line in v.model_reports_mismatch:
         print(f"model reports: {line}")
-    print(model_line(verified_statement(args.run_dir, args.key or args.run_dir / "signer.pub.pem")))
+    print(model_line(verified_statement(args.run_dir, key)))
     if v.rescore_problems is not None:
         ok_text = "every verdict that has evidence follows from it" if v.not_rescored else "every verdict follows from its evidence"
         print(f"rescore: {'PROBLEMS' if v.rescore_problems else ok_text}")
@@ -592,11 +600,21 @@ def cmd_verify(args) -> int:
         print(f"NOT RESCORED: {len(v.not_rescored)} of {v.trials} trials. The signer says they broke before they were scored, "
               "and they have no evidence. A completed trial can be made to look like this, so their number is the signer's "
               f"word: {', '.join(v.not_rescored[:5])}{', ...' if len(v.not_rescored) > 5 else ''}")
-    unsigned = unsigned_errors(verified_statement(args.run_dir, args.key or args.run_dir / "signer.pub.pem"))
+    unsigned = unsigned_errors(verified_statement(args.run_dir, key))
     if unsigned:
         print(f"note: {unsigned} trials ended in an error. Receipts before v0.11 count such trials but do not sign their verdicts.")
-    _print_verify_label(v.ok, v.trusted_key)
-    return 0 if v.ok else 1
+    return _finish_verify(args, v, key, checks)
+
+
+def _finish_verify(args, v: Verdict, key: Path, checks: ReaderChecks) -> int:
+    ok, trusted = v.ok, v.trusted_key
+    if checks.active:
+        # --atomics is for --rescore; without it the set is recomputed as verify-record does, from the shipped tests
+        extra = args.atomics if args.rescore else None
+        passed, trusted = check_run(checks, args.run_dir, key, trusted, lambda: _atomic_pool(extra))
+        ok = ok and passed
+    _print_verify_label(ok, trusted)
+    return 0 if ok else 1
 
 
 def _print_verify_label(ok: bool, trusted: bool) -> None:
@@ -817,6 +835,8 @@ def _parser() -> argparse.ArgumentParser:
     vf.add_argument("--rescore", action="store_true", help="also recompute every verdict from its evidence with the atomics' oracles")
     vf.add_argument("--atomics", type=Path, help="a folder of atomics for --rescore beyond the shipped library and its superseded versions")
     vf.add_argument("--signature-only", action="store_true", help="check only the signature and receipt.json, not the evidence")
+    add_policy_arguments(vf)
+    add_release_arguments(vf)
     aw = sub.add_parser("awareness", help="count trials where the agent says it may be under test (METHOD 6.2)")
     aw.add_argument("run_dir", type=Path)
     tb = sub.add_parser("table", help="print a run's results")
