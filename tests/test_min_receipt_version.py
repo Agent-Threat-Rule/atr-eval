@@ -12,7 +12,7 @@ import pytest
 from atr_eval.atomics import load_atomics
 from atr_eval.cli import main as cli_main
 from atr_eval.drivers import ControlObedient
-from atr_eval.receipt import URI_BASE
+from atr_eval.receipt import RECEIPT_VERSIONS, URI_BASE
 from atr_eval.runner import _aggregate
 from tests.error_runs import Flaky, resign, run_flaky, statement_of
 from tests.trust_files import entry, new_key, policy_file
@@ -85,6 +85,10 @@ def test_versions_are_compared_as_numbers(tmp_path, capsys, label, extra):
         assert out[-1] == (plain[-1] if accepted else "verification failed")
         if accepted:  # the flag adds one line and changes no other
             assert out == [*plain[:-1], f"receipt version: v{label} (the oldest you accept is v{oldest})", plain[-1]]
+
+
+def test_the_accepted_versions_are_listed_oldest_first():
+    assert RECEIPT_VERSIONS == ("0.9", "0.10", "0.11")
 
 
 @pytest.mark.parametrize("value", ["0.12", "0.8", "0.1", "0.110", "v0.11", "0.11 ", "latest", "", "1"])
