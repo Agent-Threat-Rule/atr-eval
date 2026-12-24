@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Reference run key
+
+- `insurance build-record` and `verify-record` checked `--reference-run` with the `signer.pub.pem` inside the source folder,
+  so a swapped folder key could bring in a reference run signed by anyone and make a row claim-eligible. The reference run
+  is now checked with the new `--reference-key`, or else with the source key (`--key` / `--source-key`). With
+  `--trust-policy`, a reference key other than the source key must have a trusted tier.
+
 ### Trust policy, release manifest and expected set
 
 Optional checks for whoever reads a receipt or a Test Record. Without the new flags, `verify`, `build-record` and

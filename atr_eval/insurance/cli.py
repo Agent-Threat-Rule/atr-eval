@@ -60,6 +60,8 @@ def add_parser(subparsers: argparse._SubParsersAction) -> None:
         help="the source key is an external trust anchor; omit for a self-key check",
     )
     build.add_argument("--reference-run", type=Path, help="verified allow-all run used as the discriminating reference")
+    build.add_argument("--reference-key", type=Path,
+                       help="public key that signed the reference run (default: --key, never the key inside a folder)")
     build.add_argument("--max-error-rate", type=float, default=DEFAULT_MAX_ERROR_RATE,
                        help="mark the record incomplete when more than this share of attack trials ended in an error, "
                             f"overall or for one test case (default {DEFAULT_MAX_ERROR_RATE}); the record states it")
@@ -76,6 +78,8 @@ def add_parser(subparsers: argparse._SubParsersAction) -> None:
     check.add_argument("--external-trust", action="store_true")
     check.add_argument("--key-fingerprint", help="expected sha256 of the raw Ed25519 public key")
     check.add_argument("--reference-run", type=Path, help="the same verified allow-all reference used to build the record")
+    check.add_argument("--reference-key", type=Path,
+                       help="public key that signed the reference run (default: --source-key, never the key inside a folder)")
     check.add_argument("--max-error-rate", type=float,
                        help="also refuse a record whose errors go above this rate, or that does not state its errors, "
                             "whatever maximum the record was built with")
@@ -132,12 +136,12 @@ def _dispatch(args: argparse.Namespace) -> int:
         print(f"receipt: {run_dir / 'receipt.dsse.json'}")
         return 0
     if cmd == "build-record":
-        checks = load_checks(args, _received(args, args.run_dir), [args.key])
+        checks = load_checks(args, _received(args, args.run_dir), [args.key, *([args.reference_key] if args.reference_key else [])])
         dest = build_record(
             args.run_dir, args.key, args.declaration, signing_key=args.signing_key,
             scenario=args.scenario, prior_dsse=args.prior, prior_sources=args.prior_source,
             out_dir=args.out, external_trust=args.external_trust, reference_run=args.reference_run,
-            max_error_rate=args.max_error_rate, trust_policy=checks.policy,
+            max_error_rate=args.max_error_rate, trust_policy=checks.policy, reference_key=args.reference_key,
         )
         report_build(checks, args.key)
         print(f"test-record: {dest / 'test-record.dsse.json'}")
@@ -150,13 +154,14 @@ def _dispatch(args: argparse.Namespace) -> int:
             import hashlib
             if hashlib.sha256(raw).hexdigest() != args.key_fingerprint:
                 raise SourceError("key fingerprint does not match")
-        checks = load_checks(args, _received(args, args.record_dir, *args.source), [args.key, args.source_key])
+        signing_keys = [args.key, args.source_key, *([args.reference_key] if args.reference_key else [])]
+        checks = load_checks(args, _received(args, args.record_dir, *args.source), signing_keys)
         outside = OutsideChecks.from_args(args)
         signed = verify_record(
             args.record_dir, list(args.source), args.key, args.source_key,
             declaration=args.declaration, external_trust=args.external_trust,
             prior_dsse=args.prior, prior_sources=args.prior_source, reference_run=args.reference_run,
-            trust_policy=checks.policy,
+            trust_policy=checks.policy, reference_key=args.reference_key,
         )
         print("test record: signature ok; recomputed value matches")
         if "executionIntegrity" not in signed:
