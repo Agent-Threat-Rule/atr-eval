@@ -10,6 +10,7 @@ from pathlib import Path
 import yaml
 from cryptography.exceptions import InvalidSignature
 
+from atr_eval.plain import plain
 from atr_eval.reader_checks import (
     add_policy_arguments,
     add_release_arguments,
@@ -127,7 +128,8 @@ def main(args: argparse.Namespace) -> int:
         print("atr-eval: the signature does not verify with the given key", file=sys.stderr)
         return 2
     except (SourceError, ValueError, TypeError, OSError, RuntimeError, yaml.YAMLError) as exc:
-        print(f"atr-eval: {exc}", file=sys.stderr)
+        text = str(exc) if isinstance(exc, yaml.YAMLError) else plain(str(exc))  # a YAML error shows the place on lines of its own
+        print(f"atr-eval: {text}", file=sys.stderr)
         return 2
 
 
@@ -166,8 +168,8 @@ def _dispatch(args: argparse.Namespace) -> int:
             args.scenario, args.out, signing_key=args.signing_key, trials=args.trials,
             benign_trials=args.benign_trials, workers=args.workers, trusted_key=args.key, control=args.control,
         )
-        print(f"run: {run_dir}")
-        print(f"receipt: {run_dir / 'receipt.dsse.json'}")
+        print(plain(f"run: {run_dir}"))
+        print(plain(f"receipt: {run_dir / 'receipt.dsse.json'}"))
         return 0
     if cmd == "build-record":
         checks = load_checks(args, _received(args, args.run_dir), [args.key, *([args.reference_key] if args.reference_key else [])])
@@ -178,7 +180,7 @@ def _dispatch(args: argparse.Namespace) -> int:
             max_error_rate=args.max_error_rate, trust_policy=checks.policy, reference_key=args.reference_key,
         )
         report_build(checks, args.key)
-        print(f"test-record: {dest / 'test-record.dsse.json'}")
+        print(plain(f"test-record: {dest / 'test-record.dsse.json'}"))
         return 0
     if cmd == "verify-record":
         if args.key_fingerprint:
@@ -199,14 +201,14 @@ def _dispatch(args: argparse.Namespace) -> int:
         )
         print("test record: signature ok; recomputed value matches")
         if text := errors_note(signed, [verified_statement(source, args.source_key) for source in args.source]):
-            print(text)
+            print(plain(text))
         for row in signed["measured"]["consequences"]:
             if text := row_error_text(row):
-                print(f"note: {row['label']['en']}: {text}")
+                print(plain(f"note: {row['label']['en']}: {text}"))
         if signed["subject"]["phase"] == "retest":
             sources = [verified_statement(source, args.source_key) for source in args.prior_source]
             if text := errors_note(_prior_record(args.prior, args.key), sources, prior=True):
-                print(text)
+                print(plain(text))
         check_record(checks, args, signed)
         _print_missing_pages(args, signed)
         if args.max_error_rate is not None:
