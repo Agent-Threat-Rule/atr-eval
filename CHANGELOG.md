@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.5.0 (draft)
+## 0.5.0 (draft, 2026-12-25)
 
 ### Upgrading from 0.4.0
 

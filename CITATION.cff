@@ -10,7 +10,7 @@ authors:
     given-names: Adam
 license: MIT
 version: 0.5.0
-date-released: 2026-11-09
+date-released: 2026-12-25
 repository-code: "https://github.com/Agent-Threat-Rule/atr-eval"
 url: "https://agentthreatrule.org"
 keywords:
