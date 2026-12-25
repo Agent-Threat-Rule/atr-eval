@@ -24,6 +24,7 @@ from .insurance.trust_policy import (
     public_key_sha256,
     require_role,
 )
+from .plain import plain
 from .release_manifest import check_release, load_release_manifest
 from .verify import verified_statement
 
@@ -114,7 +115,7 @@ def check_run(checks: ReaderChecks, run_dir: Path, key: Path, trusted: bool,
         ok, trusted = tier.trust_tier != UNTRUSTED, tier.trusted
     problems = _check_statement(checks, "", verified_statement(run_dir, key), checks.expect_set, pool)
     for line in problems:
-        print(f"PROBLEM: {line}")
+        print(plain(f"PROBLEM: {line}"))
     return ok and not problems, trusted
 
 
@@ -157,19 +158,19 @@ def _check_statement(checks: ReaderChecks, label: str, stmt: dict, expect_set: s
         return []
     found = check_release(stmt, checks.manifest, expect_set=expect_set, pool=pool)
     release = f" ({found.release})" if found.release else ""
-    print(f"{label}runner: {found.runner_status}{release}; verifier: {found.verifier_status}; library: {found.library_status}")
+    print(plain(f"{label}runner: {found.runner_status}{release}; verifier: {found.verifier_status}; library: {found.library_status}"))
     for line in found.notes:
-        print(f"{label}note: {line}")
+        print(plain(f"{label}note: {line}"))
     return found.problems
 
 
 def _print_origin(checks: ReaderChecks) -> None:
     for line in checks.origin:
-        print(line)
+        print(plain(line))
 
 
 def _print_tier(whose: str, key: Path, policy: TrustPolicy) -> TrustEvaluation:
     found = evaluate_trust_tier(key, policy)
     org = f", {found.org}" if found.org and found.trust_tier != SELF_SIGNED else ""
-    print(f"trust tier of the {whose}: {found.trust_tier} ({found.reason}{org})")
+    print(plain(f"trust tier of the {whose}: {found.trust_tier} ({found.reason}{org})"))
     return found
