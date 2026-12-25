@@ -182,7 +182,9 @@ NOT_CHECKED = ". --max-error-rate does not check the prior record"
 
 
 def _notes(capsys) -> list[str]:
-    return [line for line in capsys.readouterr().out.splitlines() if line.startswith("note: ") and " record " in line]
+    """The notes about error trials. What a record says about earlier runs is tested in test_first_page.py."""
+    return [line for line in capsys.readouterr().out.splitlines()
+            if line.startswith("note: ") and " record " in line and "does not show earlier runs" not in line]
 
 
 @pytest.mark.parametrize(("fail", "said"), [((1,), COUNTED.format(1)), ((), "")])

@@ -30,6 +30,7 @@ from .error_rate import (
     row_error_text,
 )
 from .exposure import build_exposure
+from .first_page import no_page_note
 from .readout import draft_readout
 from .record import build_record, verify_record
 from .render import render_record
@@ -141,6 +142,23 @@ def _received(args: argparse.Namespace, *folders: Path) -> list[Path]:
     return [*folders, *(args.prior_source or []), *([args.reference_run] if args.reference_run else [])]
 
 
+def _also_verified(args: argparse.Namespace, record: dict) -> list[tuple[str, Path, Path]]:
+    """The run folders besides the sources that `verify_record` verified, each with its role and the key of its
+    receipt. It verifies prior sources only for a retest, so one given with a baseline proves nothing; a reference run
+    counts when the record uses it."""
+    prior = list(args.prior_source or []) if record["subject"]["phase"] == "retest" else []
+    reference = [args.reference_run] if args.reference_run and record["source"].get("referenceRuns") else []
+    return ([("reference run", folder, args.reference_key or args.source_key) for folder in reference]
+            + [("prior source", folder, args.source_key) for folder in prior])
+
+
+def _print_missing_pages(args: argparse.Namespace, record: dict) -> None:
+    if "firstPageDisclosure" not in record:
+        print(no_page_note([verified_statement(source, args.source_key) for source in args.source]))
+    if record["subject"]["phase"] == "retest" and "firstPageDisclosure" not in _prior_record(args.prior, args.key):
+        print(no_page_note([verified_statement(source, args.source_key) for source in args.prior_source], "the prior record"))
+
+
 def _dispatch(args: argparse.Namespace) -> int:
     cmd = args.insurance_cmd
     if cmd == "run-scenario":
@@ -190,10 +208,11 @@ def _dispatch(args: argparse.Namespace) -> int:
             if text := errors_note(_prior_record(args.prior, args.key), sources, prior=True):
                 print(text)
         check_record(checks, args, signed)
+        _print_missing_pages(args, signed)
         if args.max_error_rate is not None:
             check_error_rate(signed, args.max_error_rate)
             print(f"error rate: at or below {args.max_error_rate} overall and for each test case")
-        if not outside.run(list(args.source), args.source_key):
+        if not outside.run(list(args.source), args.source_key, _also_verified(args, signed)):
             raise SourceError("a check against records kept outside the receipt failed")
         return 0
     if cmd == "render":
