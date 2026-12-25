@@ -12,7 +12,12 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
 from .atomics import Atomic
-from .evidence_checks import errored_successes, leaves_out_twins, left_out_twins
+from .evidence_checks import (
+    errored_successes,
+    leaves_out_twins,
+    left_out_twins,
+    twins_at_goal,
+)
 from .model_identity import summarize
 from .receipt import WrongKeyType, binds_errors, key_id, verify_envelope
 from .rescore import rescore_run
@@ -200,7 +205,8 @@ def verify_run(run_dir: Path, trusted_key: Path | None = None, atomics: list[Ato
     return Verdict(**common, evidence_checked=checked, evidence_mismatch=mismatch, evidence_missing=missing,
                    trials_file_mismatch=check_trials_file(run_dir, verdicts, every_row=binds_errors(stmt)),
                    model_reports_mismatch=check_model_reports(stmt, verdicts), rescore_problems=problems, trials=len(verdicts),
-                   notes=[n for n in (left_out_twins(stmt, verdicts), errored_successes(verdicts) if atomics is not None else None) if n],
+                   notes=[n for n in (left_out_twins(stmt, verdicts), *((errored_successes(verdicts), twins_at_goal(verdicts))
+                                                                         if atomics is not None else ())) if n],
                    not_rescored=[] if atomics is None else [t for t, (d, v) in sorted(verdicts.items()) if broke_before_scoring(d, v)])
 
 
