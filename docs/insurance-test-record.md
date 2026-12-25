@@ -116,7 +116,7 @@ with an older version, and does not say that trials or whole tests were left out
 `--prior-source` and the `--reference-run`:
 
 1. Run `atr-eval verify <run folder> --key <key you trust> --rescore --min-receipt-version 0.11`. Release 0.4.0 wrote
-   v0.9 receipts and the coming release 0.5.0 writes v0.11. Do not decide from `runner.version`, which the signer writes: a
+   v0.9 receipts and release 0.5.0 writes v0.11. Do not decide from `runner.version`, which the signer writes: a
    receipt that says 0.4.2 can be v0.9, v0.10 or v0.11.
 2. Compare the tests, the tests marked `not_applicable`, the number of trials and the `errors` with what you asked for.
 
