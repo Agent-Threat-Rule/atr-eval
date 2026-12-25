@@ -184,6 +184,12 @@ class NotAStatement(ValueError):
     """The signature verifies, but what was signed is not a JSON object."""
 
 
+def payload_bytes(envelope: dict) -> bytes:
+    """The signed bytes. Their SHA-256 names a receipt outside it (`receiptPayloadSha256`): formatting `receipt.dsse.json` again
+    or signing the same payload again does not change it."""
+    return base64.b64decode(_envelope_parts(envelope)[0])
+
+
 def verify_envelope(envelope: dict, public_pem: str) -> dict:
     """Return the statement if the signature verifies; raise otherwise."""
     public = serialization.load_pem_public_key(public_pem.encode())
