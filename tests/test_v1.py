@@ -134,3 +134,16 @@ def test_published_schemas_match_the_runner():
     pkg = Path(__file__).parent.parent / "atr_eval" / "schemas"
     for f in sorted(pkg.glob("*.json")):
         assert (HUB_SCHEMAS / f.name).read_bytes() == f.read_bytes(), f.name
+
+
+@pytest.mark.parametrize(("label", "specification", "draft"), [
+    ("0.9", {"version": "0.9"}, "0.9"), ("0.11", {"version": "0.11"}, "0.11"), ("0.10", {"version": "0.10"}, "0.10"),
+    ("0.9", None, "0.9"), ("0.9", "text", "0.9"), ("0.9", {}, "0.9")])
+def test_the_oscal_export_names_the_draft_of_the_receipt(control_run, label, specification, draft):
+    """Nothing checks a v0.9 receipt against a schema, so its specification may be missing or not an object."""
+    stmt = json.loads((control_run / "receipt.json").read_text())
+    stmt["predicateType"] = f"https://agentthreatrule.org/eval/receipt/v{label}"
+    stmt["predicate"]["specification"] = specification
+    results = to_oscal(stmt)["assessment-results"]
+    assert results["import-ap"]["href"] == f"#atr-agent-hijacking-tests-{draft}-draft"
+    assert f"specification, draft {draft}. " in results["results"][0]["description"]
