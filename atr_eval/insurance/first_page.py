@@ -91,12 +91,17 @@ def _other_runs(sources: list[VerifiedRun]) -> dict | str:
     }
 
 
-def no_page_note(statements: list[dict]) -> str:
-    """What to tell a reader whose record has no page 1 blocks. It may be from before them, or its signer may have relabelled
-    a newer receipt as an older type to leave them out: both look the same."""
+def no_page_note(statements: list[dict], record: str = "this record") -> str:
+    """What to tell a reader when a record has no page 1 blocks. ``statements`` are its source receipts. It may be
+    from before those blocks, or its signer may have relabelled a newer receipt as an older type to leave them out: both
+    look the same."""
     reports = _reports(statements)
-    found = f"its source receipts report up to {max(count for count, _ in reports)}" if reports else "no source receipt has a usable report"
-    return f"note: this record does not show earlier runs of the same release; {found}"
+    silent = len(statements) - len(reports)
+    found = "no source receipt has a usable report"
+    if reports:
+        found = f"its source receipts report up to {max(count for count, _ in reports)}"
+        found += f", and {silent} of {len(statements)} have no usable report" if silent else ""
+    return f"note: {record} does not show earlier runs of the same release; {found}"
 
 
 def first_page_html(record: dict) -> str:

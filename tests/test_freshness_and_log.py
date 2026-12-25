@@ -610,11 +610,45 @@ def test_only_run_folders_that_were_verified_count_as_submitted(tmp_path, monkey
     retest = build("retest", prior_dsse=prior, prior_sources=[other])
     code, out = verify(retest, "--prior", prior, "--prior-source", other)
     assert code == 0 and "did not verify" not in out
+    assert f"verified in another role: prior source: {other.name}" in out
     assert verify(retest, "--prior", prior, "--prior-source", copied)[0] == 2
     referenced = build("referenced", reference_run=other)
     code, out = verify(referenced, "--reference-run", other)
     assert code == 0 and "did not verify" not in out
+    assert f"verified in another role: reference run: {other.name}" in out
     assert verify(referenced, "--reference-run", copied)[0] == 2
+
+
+def test_every_run_verified_in_another_role_is_named_with_it(tmp_path, monkeypatch, capsys):
+    log = _use_plan(tmp_path, monkeypatch)
+    private, public = signing_material()
+    source, *prior_runs, reference = (run_flaky(tmp_path / name, ControlObedient(), trials=1) for name in "abcd")
+    declaration = tmp_path / "declaration.yaml"
+    declaration.write_text("internalOrExternal: external\nrecommendOrExecute: execute\n", encoding="utf-8")
+    prior = build_record(prior_runs, public, declaration, signing_key=private, out_dir=tmp_path / "prior") / "test-record.dsse.json"
+    dest = build_record([source], public, declaration, signing_key=private, out_dir=tmp_path / "record", prior_dsse=prior,
+                        prior_sources=prior_runs, reference_run=reference)
+    assert main(["insurance", "verify-record", str(dest), "--source", str(source), "--key", str(public), "--source-key", str(public),
+                 "--declaration", str(declaration), "--local-manifest", str(log), "--prior", str(prior), "--prior-source",
+                 str(prior_runs[0]), "--prior-source", str(prior_runs[1]), "--reference-run", str(reference)]) == 0
+    line = next(ln for ln in capsys.readouterr().out.splitlines() if "in another role" in ln)
+    ids = {e["receiptSha256"]: e["runId"] for e in manifest_entries(log) if e["status"] == "finished"}
+    a, b, c = (ids[_sha(run)] for run in (*prior_runs, reference))
+    assert f"role: reference run: {c}; prior source: {a}, {b}. This record's rates do not count their trials" in line
+    assert ids[_sha(source)] not in line
+
+
+def test_a_verified_run_logged_without_a_plan_is_not_counted_as_unclear(tmp_path, monkeypatch, capsys):
+    log = _use_plan(tmp_path, monkeypatch)
+    run_dir = run_flaky(tmp_path, ControlObedient(), trials=1)
+    append_manifest(log, {"status": "finished", "runId": "again", "receiptSha256": _sha(run_dir)})
+    assert main(["verify", str(run_dir), "--local-manifest", str(log)]) == 0
+    assert "could not be compared" not in capsys.readouterr().out
+    checks = OutsideChecks(None, False, log, None, None, None, False)
+    other = run_flaky(tmp_path / "b", ControlObedient(), trials=1)
+    append_manifest(log, {"status": "finished", "runId": "reference", "receiptSha256": _sha(other)})
+    assert checks.run([run_dir], run_dir / "signer.pub.pem", [("reference run", other)])
+    assert "could not be compared" not in capsys.readouterr().out
 
 
 def test_the_list_is_printed_when_another_check_fails(tmp_path, monkeypatch, capsys):

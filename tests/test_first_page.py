@@ -249,6 +249,7 @@ def test_every_report_and_every_source_counts(tmp_path):
     (_prior(3.0, "1" * 64), 3, 1, 2),
     (_prior(0, "1" * 64, "2" * 64), 2, 2, 0),
     (_prior(1, "1" * 64, "1" * 64), 1, 1, 0),
+    (_prior(1), 1, 0, 1),
     (_prior(3, "1" * 64, "1" * 64), 3, 1, 2),
 ])
 def test_an_odd_count_is_read_not_dropped(tmp_path, prior, count, listed, unlisted):
@@ -257,6 +258,7 @@ def test_an_odd_count_is_read_not_dropped(tmp_path, prior, count, listed, unlist
     assert _other_runs(record) == {"basis": "reported_by_signer", "receiptsReporting": 1, "highestCount": count,
                                    "listedNotInRecord": listed, "highestUnlisted": unlisted}
     assert f"in one receipt is {count}." in _block(record, "D")
+    assert (f"without listing them: up to {unlisted}." in _block(record, "D")) == (unlisted > 0)
     assert _check(tmp_path, dest, [run_dir]) == record
 
 
@@ -368,9 +370,55 @@ def test_the_reader_is_told_when_a_record_has_no_page_1(tmp_path, capsys, prior,
     assert f"note: this record does not show earlier runs of the same release; {found}\n" in capsys.readouterr().out
 
 
+def _without_page_1(tmp_path: Path, dest: Path) -> None:
+    old = _sign_changed(tmp_path, dest, _without_both)
+    (dest / "test-record.html").write_text(render_record(old), encoding="utf-8")
+
+
+def test_the_note_covers_a_pool_and_is_printed_when_a_limit_then_fails(tmp_path, capsys):
+    runs = [run_flaky(tmp_path / name, Flaky(), trials=1) for name in "abc"]
+    for run_dir, prior in zip(runs, (_prior(2), _prior(9), None), strict=True):
+        _with_prior(run_dir, prior, v09=True)
+    dest, _ = _build(tmp_path, runs)
+    _without_page_1(tmp_path, dest)
+    command = _verify_command(tmp_path, dest, runs[0], tmp_path / "record.pub.pem")
+    command += ["--source", str(runs[1]), "--source", str(runs[2])]
+    note = ("note: this record does not show earlier runs of the same release; its source receipts report up to 9, and 1 of 3 have "
+            "no usable report\n")
+    assert main(command) == 0
+    assert note in capsys.readouterr().out
+    assert main([*command, "--max-error-rate", "1"]) == 2
+    assert note in capsys.readouterr().out
+
+
+def test_the_reader_is_told_when_the_prior_record_has_no_page_1(tmp_path, capsys):
+    prior_run = _with_prior(run_flaky(tmp_path / "a", Flaky(), trials=1), _prior(7), v09=True)
+    run_dir = _with_prior(run_flaky(tmp_path / "b", Flaky(), trials=1), _prior(0))
+    first, _ = _build(tmp_path, [prior_run])
+    prior = first / "test-record.dsse.json"
+    for expected in (False, True):
+        retest = build_record([run_dir], run_dir / "signer.pub.pem", DECLARATION, signing_key=tmp_path / "record.key.pem",
+                              out_dir=tmp_path / "retest", prior_dsse=prior, prior_sources=[prior_run])
+        command = _verify_command(tmp_path, retest, run_dir, tmp_path / "record.pub.pem")
+        assert main([*command, "--prior", str(prior), "--prior-source", str(prior_run)]) == 0
+        out = capsys.readouterr().out
+        note = "note: the prior record does not show earlier runs of the same release; its source receipts report up to 7\n"
+        assert (note in out) == expected
+        assert "this record does not show earlier runs" not in out
+        _without_page_1(tmp_path, first)
+
+
+def test_the_schema_of_other_runs_is_closed(tmp_path):
+    _, record = _build(tmp_path, [run_flaky(tmp_path, Flaky(), trials=1)])
+    for change in ({"note": "x"}, {"receiptsReporting": 0}, {"basis": "checked"}):
+        broken = copy.deepcopy(record)
+        _other_runs(broken).update(change)
+        assert insurance_record_errors(broken), change
+
+
 def test_the_note_gives_the_highest_count_of_a_pool():
     sources = [{"predicate": {"priorRuns": prior}} for prior in (_prior(2), _prior(9), None, _prior(0))]
-    assert no_page_note(sources).endswith("its source receipts report up to 9")
+    assert no_page_note(sources).endswith("its source receipts report up to 9, and 1 of 4 have no usable report")
 
 
 def test_the_page_counts_the_receipts_without_a_usable_report(tmp_path):

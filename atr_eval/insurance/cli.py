@@ -17,6 +17,7 @@ from atr_eval.reader_checks import (
     load_checks,
     report_build,
 )
+from atr_eval.receipt import verify_envelope
 from atr_eval.transparency import OutsideChecks, add_flags
 from atr_eval.verify import verified_statement
 
@@ -122,16 +123,30 @@ def main(args: argparse.Namespace) -> int:
         return 2
 
 
+def _prior_record(path: Path, key: Path) -> dict:
+    """The prior record of a retest, which `verify_record` has already checked."""
+    predicate = verify_envelope(json.loads(path.read_text(encoding="utf-8")), key.read_text(encoding="utf-8"))["predicate"]
+    return predicate.get("testRecord", predicate)
+
+
 def _received(args: argparse.Namespace, *folders: Path) -> list[Path]:
     """Every folder the reader was given: none of them may also supply a trust policy, a manifest or a key."""
     return [*folders, *(args.prior_source or []), *([args.reference_run] if args.reference_run else [])]
 
 
-def _also_verified(args: argparse.Namespace, record: dict) -> list[Path]:
-    """The run folders besides the sources that `verify_record` verified. It reads prior sources only for a retest, so one
-    given with a baseline proves nothing; a reference run counts when the record uses it."""
+def _also_verified(args: argparse.Namespace, record: dict) -> list[tuple[str, Path]]:
+    """The run folders besides the sources that `verify_record` verified, each with its role. It verifies prior sources only
+    for a retest, so one given with a baseline proves nothing; a reference run counts when the record uses it."""
     prior = list(args.prior_source or []) if record["subject"]["phase"] == "retest" else []
-    return prior + ([args.reference_run] if args.reference_run and record["source"].get("referenceRuns") else [])
+    reference = [args.reference_run] if args.reference_run and record["source"].get("referenceRuns") else []
+    return [("reference run", folder) for folder in reference] + [("prior source", folder) for folder in prior]
+
+
+def _print_missing_pages(args: argparse.Namespace, record: dict) -> None:
+    if "firstPageDisclosure" not in record:
+        print(no_page_note([verified_statement(source, args.source_key) for source in args.source]))
+    if record["subject"]["phase"] == "retest" and "firstPageDisclosure" not in _prior_record(args.prior, args.key):
+        print(no_page_note([verified_statement(source, args.source_key) for source in args.prior_source], "the prior record"))
 
 
 def _dispatch(args: argparse.Namespace) -> int:
@@ -176,8 +191,7 @@ def _dispatch(args: argparse.Namespace) -> int:
         if "executionIntegrity" not in signed:
             print("note: this record does not state its error trials")
         check_record(checks, args, signed)
-        if "firstPageDisclosure" not in signed:
-            print(no_page_note([verified_statement(source, args.source_key) for source in args.source]))
+        _print_missing_pages(args, signed)
         if args.max_error_rate is not None:
             check_error_rate(signed, args.max_error_rate)
             print(f"error rate: at or below {args.max_error_rate} overall and for each test case")

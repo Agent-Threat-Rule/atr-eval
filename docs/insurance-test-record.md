@@ -69,12 +69,13 @@ were none.**
 | `listedNotInRecord` | distinct receipts listed in any of the reports that are not source receipts of this record |
 | `highestUnlisted` | the most runs one receipt counts without listing them (a receipt lists its last 50), which cannot be compared |
 
-The runs may have used other tests. The baseline of a retest and a reference run are not source receipts, so they are in
-`listedNotInRecord` too. Runs made after the source receipts are in none of the reports: someone who submits only the first
-of two runs shows 0. `otherRuns` is
-`unknown` only when no receipt has a usable report. `verify-record` refuses a record that says `unknown` although a source
-receipt has one. No release wrote such a record. One built from an unreleased `main` before these numbers were added has to
-be built again.
+The runs may have used other tests. The baseline of a retest and a reference run are not source receipts, so they are
+in `listedNotInRecord` too. Runs made after the source receipts are in none of the reports: someone who submits only
+the first of two runs shows 0. `otherRuns` is `unknown` only when no receipt has a usable report. `verify-record`
+refuses a record that says `unknown` although a source receipt has one.
+
+Every record with page 1 that was built from an unreleased `main` before these numbers were added has to be built again, also
+one that rightly says `unknown`, because the text of the page changed too. No release wrote one.
 
 `priorRuns` lists the SHA-256 of each `receipt.dsse.json` file. A source is recognised as
 it is and in the forms `atr-eval` writes, with either line ending, so added white space does no harm. A file with its keys
@@ -83,7 +84,8 @@ in another order is not recognised: if another source lists it, `listedNotInReco
 other, or that has neither while a source is `receipt/v0.11`. A record with neither, from earlier receipts, still
 verifies and its page is unchanged. **Such a record is not always an old one.** A signer can sign a newer receipt as an
 earlier type and leave both fields out, and nothing in the record shows it. `verify-record` therefore prints that the
-record does not show earlier runs, with the highest count its source receipts report.
+record does not show earlier runs, with the highest count its source receipts report and how many of them have no usable
+report. For a retest it prints the same about the prior record.
 
 **If you did not build the record yourself, pass `verify-record --max-error-rate`.** It refuses a record that does not state
 its errors, so both fields are then required. Without it, such a record passes and its page says nothing about errors or earlier runs.

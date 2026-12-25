@@ -194,6 +194,10 @@ def receipt_digest(raw: bytes) -> str:
     return hashlib.sha256(raw).hexdigest()
 
 
+def _folder_digest(run_dir: Path) -> str:
+    return receipt_digest((run_dir / "receipt.dsse.json").read_bytes())
+
+
 def _logged_receipt(entry: dict) -> str | None:
     digest = entry.get("receiptSha256")
     return digest if _is_sha256(digest) else None
@@ -419,10 +423,10 @@ class OutsideChecks:
         return cls(registry, args.require_challenge, args.local_manifest, proof, args.log_key, args.log_root,
                    args.log_proof is not None)
 
-    def run(self, run_dirs: list[Path], receipt_key: Path, also_verified: Sequence[Path] = ()) -> bool:
+    def run(self, run_dirs: list[Path], receipt_key: Path, also_verified: Sequence[tuple[str, Path]] = ()) -> bool:
         """Check every receipt, print one line per check, and return whether all passed. `also_verified` holds
-        other run folders that the caller verified. They are not checked against the log, but are not listed as missing. A
-        folder that was only named must not be passed: it would hide its run from the reader."""
+        other run folders that the caller verified, each with its role. They are not checked against the log, and are listed
+        by role instead of as not verified. A folder that was only named must not be passed."""
         if self.registry is None and self.manifest is None and not self.has_proof:
             return True
         ok = True
@@ -440,19 +444,28 @@ class OutsideChecks:
                     print(f"{where}runs not ended: {_names(check.incomplete_runs)}")
                 ok = ok and check.ok
         if self.manifest is not None:
-            self._report_unsubmitted([*run_dirs, *also_verified], preregs)
+            self._report_unsubmitted(run_dirs, also_verified, preregs)
         return ok
 
-    def _report_unsubmitted(self, verified: list[Path], preregs: list[object]) -> None:
+    def _report_unsubmitted(self, run_dirs: list[Path], also_verified: Sequence[tuple[str, Path]], preregs: list[object]) -> None:
         """For the reader only. Silent when there is none, because that does not show that no run was left out."""
         assert self.manifest is not None
-        submitted = {receipt_digest((run_dir / "receipt.dsse.json").read_bytes()) for run_dir in verified}
-        if others := unsubmitted_runs(self.manifest, submitted, preregs):
+        submitted = {_folder_digest(run_dir) for run_dir in run_dirs}
+        roles: dict[str, set[str]] = {}
+        for role, folder in also_verified:
+            roles.setdefault(role, set()).add(_folder_digest(folder))
+        known = set().union(*roles.values())
+        elsewhere = unsubmitted_runs(self.manifest, submitted, preregs)
+        if parts := [f"{role}: {_names(runs)}" for role, digests in roles.items()
+                     if (runs := [e for e in elsewhere if _logged_receipt(e) in digests])]:
+            print("runs finished under the same pre-registration that are not sources of this record, but that this command "
+                  f"verified in another role: {'; '.join(parts)}. This record's rates do not count their trials")
+        if others := [e for e in elsewhere if _logged_receipt(e) not in known]:
             print(f"runs finished under the same pre-registration whose receipts this command did not verify: {len(others)} ({_names(others)}). "
                   "Each may be of another agent, release or test set under that plan, or later than the ones verified. This does "
                   "not change the result. A run is listed too when its receipt file was changed after it was logged, for example "
                   "by reformatting")
-        if unclear := runs_without_prereg(self.manifest, submitted):
+        if unclear := runs_without_prereg(self.manifest, submitted | known):
             print(f"finished runs that this command did not verify and that could not be compared, because their preregHash is missing or malformed: {unclear}")
 
     def _checks(self, raw: bytes, stmt: dict, digest: str, receipt_key: Path, used: dict[str, str]) -> list[tuple[str, Check]]:
