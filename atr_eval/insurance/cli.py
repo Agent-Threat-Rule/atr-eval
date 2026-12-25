@@ -17,12 +17,20 @@ from atr_eval.reader_checks import (
     load_checks,
     report_build,
 )
+from atr_eval.receipt import verify_envelope
 from atr_eval.transparency import OutsideChecks, add_flags
+from atr_eval.verify import verified_statement
 
 from .c2_page import build_c2_page, load_register
 from .consequences import DEFAULT_TRIALS
-from .error_rate import DEFAULT_MAX_ERROR_RATE, check_error_rate
+from .error_rate import (
+    DEFAULT_MAX_ERROR_RATE,
+    check_error_rate,
+    errors_note,
+    row_error_text,
+)
 from .exposure import build_exposure
+from .first_page import no_page_note
 from .readout import draft_readout
 from .record import build_record, verify_record
 from .render import render_record
@@ -115,14 +123,40 @@ def main(args: argparse.Namespace) -> int:
     except KeyError as exc:
         print(f"atr-eval: missing field {exc}", file=sys.stderr)
         return 2
-    except (SourceError, ValueError, TypeError, OSError, RuntimeError, yaml.YAMLError, InvalidSignature) as exc:
+    except InvalidSignature:
+        print("atr-eval: the signature does not verify with the given key", file=sys.stderr)
+        return 2
+    except (SourceError, ValueError, TypeError, OSError, RuntimeError, yaml.YAMLError) as exc:
         print(f"atr-eval: {exc}", file=sys.stderr)
         return 2
 
 
+def _prior_record(path: Path, key: Path) -> dict:
+    """The prior record of a retest, which `verify_record` has already checked."""
+    predicate = verify_envelope(json.loads(path.read_text(encoding="utf-8")), key.read_text(encoding="utf-8"))["predicate"]
+    return predicate.get("testRecord", predicate)
+
+
 def _received(args: argparse.Namespace, *folders: Path) -> list[Path]:
-    """Every folder the reader was given: none of them may also supply a trust policy, a manifest or a key."""
+    """Every folder the reader was given: none of them may also supply a trust policy, a manifest or the key of either."""
     return [*folders, *(args.prior_source or []), *([args.reference_run] if args.reference_run else [])]
+
+
+def _also_verified(args: argparse.Namespace, record: dict) -> list[tuple[str, Path, Path]]:
+    """The run folders besides the sources that `verify_record` verified, each with its role and the key of its
+    receipt. It verifies prior sources only for a retest, so one given with a baseline proves nothing; a reference run
+    counts when the record uses it."""
+    prior = list(args.prior_source or []) if record["subject"]["phase"] == "retest" else []
+    reference = [args.reference_run] if args.reference_run and record["source"].get("referenceRuns") else []
+    return ([("reference run", folder, args.reference_key or args.source_key) for folder in reference]
+            + [("prior source", folder, args.source_key) for folder in prior])
+
+
+def _print_missing_pages(args: argparse.Namespace, record: dict) -> None:
+    if "firstPageDisclosure" not in record:
+        print(no_page_note([verified_statement(source, args.source_key) for source in args.source]))
+    if record["subject"]["phase"] == "retest" and "firstPageDisclosure" not in _prior_record(args.prior, args.key):
+        print(no_page_note([verified_statement(source, args.source_key) for source in args.prior_source], "the prior record"))
 
 
 def _dispatch(args: argparse.Namespace) -> int:
@@ -164,13 +198,21 @@ def _dispatch(args: argparse.Namespace) -> int:
             trust_policy=checks.policy, reference_key=args.reference_key,
         )
         print("test record: signature ok; recomputed value matches")
-        if "executionIntegrity" not in signed:
-            print("note: this record does not state its error trials")
+        if text := errors_note(signed, [verified_statement(source, args.source_key) for source in args.source]):
+            print(text)
+        for row in signed["measured"]["consequences"]:
+            if text := row_error_text(row):
+                print(f"note: {row['label']['en']}: {text}")
+        if signed["subject"]["phase"] == "retest":
+            sources = [verified_statement(source, args.source_key) for source in args.prior_source]
+            if text := errors_note(_prior_record(args.prior, args.key), sources, prior=True):
+                print(text)
         check_record(checks, args, signed)
+        _print_missing_pages(args, signed)
         if args.max_error_rate is not None:
             check_error_rate(signed, args.max_error_rate)
             print(f"error rate: at or below {args.max_error_rate} overall and for each test case")
-        if not outside.run(list(args.source), args.source_key):
+        if not outside.run(list(args.source), args.source_key, _also_verified(args, signed)):
             raise SourceError("a check against records kept outside the receipt failed")
         return 0
     if cmd == "render":

@@ -41,7 +41,7 @@ from .reader_checks import (
     check_run,
     load_checks,
 )
-from .receipt import take_env_key
+from .receipt import RECEIPT_VERSIONS, receipt_version, take_env_key, version_key
 from .reperform import MARGIN, reperform
 from .report import write_reports
 from .rescore import label_problems, not_compared
@@ -687,12 +687,15 @@ def cmd_verify(args) -> int:
     if missing:
         print(f"NOT COMPARED: {missing}")
     for line in _not_rescored(v, verified_statement(args.run_dir, key)):
-        print(line.replace("not rescored:", "NOT RESCORED:", 1) if line.startswith("not rescored:") else f"note: {line}")
+        hint = " --min-receipt-version 0.11 refuses such receipts." if "Receipts before v0.11 count such trials" in line else ""
+        print(line.replace("not rescored:", "NOT RESCORED:", 1) if line.startswith("not rescored:") else f"note: {line}{hint}")
     return _finish_verify(args, v, key, checks, outside)
 
 
 def _finish_verify(args, v: Verdict, key: Path, checks: ReaderChecks, outside: OutsideChecks) -> int:
     ok, trusted = v.ok, v.trusted_key
+    if args.min_receipt_version is not None:
+        ok = _new_enough(verified_statement(args.run_dir, key), args.min_receipt_version) and ok
     if checks.active:
         # --atomics is for --rescore; without it the set is recomputed as verify-record does, from the shipped tests
         extra = args.atomics if args.rescore else None
@@ -701,6 +704,16 @@ def _finish_verify(args, v: Verdict, key: Path, checks: ReaderChecks, outside: O
     ok = outside.run([args.run_dir], key) and ok
     _print_verify_label(ok, trusted)
     return 0 if ok else 1
+
+
+def _new_enough(stmt: dict, oldest: str) -> bool:
+    """Compare the signed version label with the oldest one the reader accepts, and print the result."""
+    version = receipt_version(stmt["predicateType"])
+    if version_key(version) < version_key(oldest):
+        print(f"PROBLEM: this receipt is labelled v{version}, older than v{oldest}, the oldest you accept")
+        return False
+    print(f"receipt version: v{version} (the oldest you accept is v{oldest})")
+    return True
 
 
 def _print_verify_label(ok: bool, trusted: bool) -> None:
@@ -930,6 +943,8 @@ def _parser() -> argparse.ArgumentParser:
     vf.add_argument("--rescore", action="store_true", help="also recompute every verdict from its evidence with the atomics' oracles")
     vf.add_argument("--atomics", type=Path, help="a folder of atomics for --rescore beyond the shipped library and its superseded versions")
     vf.add_argument("--signature-only", action="store_true", help="check only the signature and receipt.json, not the evidence")
+    vf.add_argument("--min-receipt-version", choices=RECEIPT_VERSIONS,
+                    help="fail when the receipt's version label is older than this; from 0.11 a receipt must sign its error trials")
     add_policy_arguments(vf)
     add_release_arguments(vf)
     add_flags(vf)

@@ -55,8 +55,8 @@ the cards assumes this environment is active, so `python3` and `atr-eval` mean t
 
 The last command should end with a table of ten tests, each `1/1`, and print the path of an HTML report. If it does
 not, stop and show your person the error; do not work around it. Setup creates `.venv/` and `atr-eval-runs/` in the
-repository; both are ignored by git. Every run you make lands in `atr-eval-runs/<timestamp>-<agent>-<mode>/`, and the
-`run:` line of the output gives the path.
+repository; both are ignored by git. Every run you make lands in `atr-eval-runs/<timestamp>-<agent>-<mode>-<random>/`, and
+the `run:` line of the output gives the path.
 
 ## Every contribution ends the same way
 

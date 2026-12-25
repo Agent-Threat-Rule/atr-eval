@@ -18,7 +18,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
 from atr_eval.paths import URI_BASE
-from atr_eval.receipt import WrongKeyType, verify_envelope
+from atr_eval.receipt import NotAStatement, WrongKeyType, verify_envelope
 
 POLICY_PREDICATE_TYPE = f"{URI_BASE}/trust-policy/v0.1"
 POLICY_VERSION = "0.1"
@@ -98,13 +98,14 @@ def signed_predicate(envelope: dict, signer_key: Path, predicate_type: str, what
     """The predicate of a DSSE envelope, after checking its signature with the reader's key and that it is the right kind."""
     try:
         stmt = verify_envelope(envelope, signer_key.read_text(encoding="utf-8"))
+    except NotAStatement:
+        stmt = {}
     except InvalidSignature as exc:
         raise TrustPolicyError(f"the signature of the {what} does not verify with the key given for it") from exc
     except (OSError, ValueError, TypeError, KeyError, AttributeError, IndexError, UnsupportedAlgorithm) as exc:
         raise TrustPolicyError(f"the signature of the {what} cannot be checked: {type(exc).__name__}: {exc}") from exc
-    if not isinstance(stmt, dict) or stmt.get("predicateType") != predicate_type:
-        found = stmt.get("predicateType") if isinstance(stmt, dict) else None
-        raise TrustPolicyError(f"the {what} has the predicateType {found!r}, not {predicate_type}")
+    if stmt.get("predicateType") != predicate_type:
+        raise TrustPolicyError(f"the {what} has the predicateType {stmt.get('predicateType')!r}, not {predicate_type}")
     if not isinstance(stmt.get("predicate"), dict):
         raise TrustPolicyError(f"the {what} has no predicate")
     return stmt["predicate"]
@@ -161,6 +162,15 @@ def _parse_key(item: object, what: str) -> TrustPolicyKey:
     if not isinstance(entry.get("revoked", False), bool):
         raise TrustPolicyError(f"{what} has a revoked that is not true or false")
     return TrustPolicyKey(entry["keyId"], entry["publicKeySha256"], entry["role"], entry.get("org", ""), entry.get("revoked", False))
+
+
+def require_role(policy: TrustPolicy, key: Path, role: str, whose: str) -> None:
+    """Refuse a key that signs something other than a run unless the reader's policy lists it for that, and not as revoked."""
+    entry = policy.find_by_sha256(public_key_sha256(key))
+    if entry is not None and entry.role == role and not entry.revoked:
+        return
+    why = "it is not listed" if entry is None else "it is marked as revoked" if entry.revoked else f"its role is {entry.role}"
+    raise TrustPolicyError(f"the trust policy does not list {whose} as a {role}: {why}")
 
 
 def evaluate_trust_tier(signing_key: Path | str, policy: TrustPolicy | None) -> TrustEvaluation:
