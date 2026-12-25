@@ -28,6 +28,7 @@ from atr_eval.receipt import (
 )
 from atr_eval.schema import insurance_record_errors
 from tests.error_runs import Flaky, resign, run_flaky, statement_of
+from tests.insurance.support import signing_material
 
 DECLARATION = {"internalOrExternal": "external", "recommendOrExecute": "execute"}
 NONCE = {"nonce": "nonce-0001", "challengeId": "c1"}
@@ -391,21 +392,35 @@ def test_the_note_covers_a_pool_and_is_printed_when_a_limit_then_fails(tmp_path,
     assert note in capsys.readouterr().out
 
 
-def test_the_reader_is_told_when_the_prior_record_has_no_page_1(tmp_path, capsys):
-    prior_run = _with_prior(run_flaky(tmp_path / "a", Flaky(), trials=1), _prior(7), v09=True)
-    run_dir = _with_prior(run_flaky(tmp_path / "b", Flaky(), trials=1), _prior(0))
-    first, _ = _build(tmp_path, [prior_run])
+@pytest.mark.parametrize(("priors", "found"), [
+    ((_prior(2), _prior(9)), "report up to 9"), ((_prior(7), None), "report up to 7, and 1 of 2 have no usable report")])
+def test_the_reader_is_told_when_the_prior_record_has_no_page_1(tmp_path, capsys, priors, found):
+    prior_runs = [_with_prior(run_flaky(tmp_path / name, Flaky(), trials=1), prior, v09=True)
+                  for name, prior in zip("ab", priors, strict=True)]
+    run_dir = _with_prior(run_flaky(tmp_path / "c", Flaky(), trials=1), _prior(0))
+    first, _ = _build(tmp_path, prior_runs)
     prior = first / "test-record.dsse.json"
     for expected in (False, True):
         retest = build_record([run_dir], run_dir / "signer.pub.pem", DECLARATION, signing_key=tmp_path / "record.key.pem",
-                              out_dir=tmp_path / "retest", prior_dsse=prior, prior_sources=[prior_run])
+                              out_dir=tmp_path / "retest", prior_dsse=prior, prior_sources=prior_runs)
         command = _verify_command(tmp_path, retest, run_dir, tmp_path / "record.pub.pem")
-        assert main([*command, "--prior", str(prior), "--prior-source", str(prior_run)]) == 0
+        assert main([*command, "--prior", str(prior), *(arg for run in prior_runs for arg in ("--prior-source", str(run)))]) == 0
         out = capsys.readouterr().out
-        note = "note: the prior record does not show earlier runs of the same release; its source receipts report up to 7\n"
+        note = f"note: the prior record does not show earlier runs of the same release; its source receipts {found}\n"
         assert (note in out) == expected
         assert "this record does not show earlier runs" not in out
         _without_page_1(tmp_path, first)
+
+
+def test_an_embedded_prior_record_with_page_1_gets_no_note(tmp_path, capsys):
+    private, public = signing_material()
+    prior = run_scenario("C2", tmp_path / "prior", signing_key=private, trials=1, benign_trials=1, workers=2)
+    retest = run_scenario("C2", tmp_path / "retest", signing_key=private, trials=1, benign_trials=1, workers=2,
+                          prior_dsse=prior / "receipt.dsse.json", prior_sources=[prior])
+    command = _verify_command(tmp_path, retest, retest, public)
+    command[-1] = str(retest / "deployment.yaml")
+    assert main([*command, "--prior", str(prior / "receipt.dsse.json"), "--prior-source", str(prior)]) == 0
+    assert "does not show earlier runs" not in capsys.readouterr().out
 
 
 def test_the_schema_of_other_runs_is_closed(tmp_path):
@@ -463,7 +478,6 @@ def test_one_usable_report_in_a_pool_cannot_be_withheld(tmp_path):
 
 
 def test_an_embedded_record_that_withholds_the_reports_is_refused(tmp_path, capsys):
-    from tests.insurance.support import signing_material
     private, public = signing_material()
     dest = run_scenario("C2", tmp_path, signing_key=private, trials=1, benign_trials=1, workers=2)
     command = _verify_command(tmp_path, dest, dest, public)
@@ -529,7 +543,6 @@ def test_the_schema_needs_every_block_and_every_field_in_it(tmp_path):
 
 
 def test_a_record_embedded_in_a_receipt_has_the_blocks_and_verifies(tmp_path):
-    from tests.insurance.support import signing_material
     private, public = signing_material()
     dest = run_scenario("C2", tmp_path, signing_key=private, trials=1, benign_trials=1, workers=2)
     record = json.loads((dest / "receipt.json").read_text(encoding="utf-8"))["predicate"]["testRecord"]

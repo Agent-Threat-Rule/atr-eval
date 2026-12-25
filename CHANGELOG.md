@@ -15,8 +15,9 @@
   how many have no usable report. It prints the same for the prior record of a retest. An `atr-eval` from before this
   change rejects a record with the numbers.
 - `--local-manifest` lists runs that finished under the same pre-registration but whose receipts the command did not
-  verify. Runs it verified only as the reference run or as a prior source are named with that role. This does not
-  change the exit code. Neither the numbers nor the list can show that no run was left out.
+  verify. Runs it verified only as the reference run or as a prior source are named with that role, also when the log
+  leaves them out. This does not change the exit code. Neither the numbers nor the list can show that no run was left
+  out.
 
 ### Reference run key
 

@@ -194,10 +194,6 @@ def receipt_digest(raw: bytes) -> str:
     return hashlib.sha256(raw).hexdigest()
 
 
-def _folder_digest(run_dir: Path) -> str:
-    return receipt_digest((run_dir / "receipt.dsse.json").read_bytes())
-
-
 def _logged_receipt(entry: dict) -> str | None:
     digest = entry.get("receiptSha256")
     return digest if _is_sha256(digest) else None
@@ -275,6 +271,11 @@ def unsubmitted_runs(path: Path, submitted: set[str], preregs: list[object]) -> 
     """The finished runs that were not submitted and name one of these pre-registrations."""
     plans = [prereg for prereg in preregs if _is_sha256(prereg)]
     return [entry for entry in _finished_elsewhere(path, submitted) if entry.get("preregHash") in plans]
+
+
+def _logged_runs(path: Path) -> dict[str, dict]:
+    """receipt digest -> the first entry that finished with it."""
+    return {receipt: entry for entry in reversed(_finished_elsewhere(path, set())) if (receipt := _logged_receipt(entry))}
 
 
 def runs_without_prereg(path: Path, submitted: set[str]) -> int:
@@ -423,44 +424,55 @@ class OutsideChecks:
         return cls(registry, args.require_challenge, args.local_manifest, proof, args.log_key, args.log_root,
                    args.log_proof is not None)
 
-    def run(self, run_dirs: list[Path], receipt_key: Path, also_verified: Sequence[tuple[str, Path]] = ()) -> bool:
+    def run(self, run_dirs: list[Path], receipt_key: Path, also_verified: Sequence[tuple[str, Path, Path]] = ()) -> bool:
         """Check every receipt, print one line per check, and return whether all passed. `also_verified` holds
-        other run folders that the caller verified, each with its role. They are not checked against the log, and are listed
-        by role instead of as not verified. A folder that was only named must not be passed."""
+        other run folders that the caller verified, each with its role and its receipt key. They are not checked against the
+        log, and are listed by role instead of as not verified. A folder that was only named must not be passed."""
         if self.registry is None and self.manifest is None and not self.has_proof:
             return True
         ok = True
         used: dict[str, str] = {}
-        preregs: list[object] = []
+        plans: dict[str, object] = {}
         for run_dir in run_dirs:
-            raw = (run_dir / "receipt.dsse.json").read_bytes()
-            stmt = verify_envelope(json.loads(raw), receipt_key.read_text(encoding="utf-8"))
-            digest = receipt_digest(raw)
-            preregs.append(stmt["predicate"].get("preregHash"))
-            where = f"{run_dir.name}: " if len(run_dirs) > 1 else ""
+            raw, stmt, digest = _signed_receipt(run_dir, receipt_key)
+            plans[digest] = stmt["predicate"].get("preregHash")
+            where = f"{_plain(run_dir.name)}: " if len(run_dirs) > 1 else ""
             for name, check in self._checks(raw, stmt, digest, receipt_key, used):
                 print(f"{where}{name}: {check.status} ({check.note})")
                 if isinstance(check, ChainCheck) and check.incomplete_runs:
                     print(f"{where}runs not ended: {_names(check.incomplete_runs)}")
                 ok = ok and check.ok
         if self.manifest is not None:
-            self._report_unsubmitted(run_dirs, also_verified, preregs)
+            known = self._report_other_roles(plans, also_verified)
+            self._report_unsubmitted(set(plans), known, list(plans.values()))
         return ok
 
-    def _report_unsubmitted(self, run_dirs: list[Path], also_verified: Sequence[tuple[str, Path]], preregs: list[object]) -> None:
+    def _report_other_roles(self, plans: dict[str, object], also_verified: Sequence[tuple[str, Path, Path]]) -> set[str]:
+        """Name the runs that were verified, but not as a source, and return their digests. Which runs these are and their
+        pre-registrations come from the signed receipts: the operator can edit the log, so it only gives a name."""
+        assert self.manifest is not None
+        logged, known = _logged_runs(self.manifest), set()
+        same: dict[str, list[str]] = {}
+        other: dict[str, list[str]] = {}
+        for role, folder, key in also_verified:
+            _, stmt, digest = _signed_receipt(folder, key)
+            if digest in plans:
+                continue
+            known.add(digest)
+            plan = stmt["predicate"].get("preregHash")
+            group = same if _is_sha256(plan) and plan in plans.values() else other
+            group.setdefault(role, []).append(_run_name(logged.get(digest), folder))
+        for group, plan_text in ((same, "the same pre-registration"), (other, "another pre-registration or none")):
+            if group:
+                parts = "; ".join(f"{role}: {', '.join(names)}" for role, names in group.items())
+                print(f"runs that are not sources of this record, verified in another role, under {plan_text}: {parts}. "
+                      "This record's rates do not count their trials")
+        return known
+
+    def _report_unsubmitted(self, submitted: set[str], known: set[str], preregs: list[object]) -> None:
         """For the reader only. Silent when there is none, because that does not show that no run was left out."""
         assert self.manifest is not None
-        submitted = {_folder_digest(run_dir) for run_dir in run_dirs}
-        roles: dict[str, set[str]] = {}
-        for role, folder in also_verified:
-            roles.setdefault(role, set()).add(_folder_digest(folder))
-        known = set().union(*roles.values())
-        elsewhere = unsubmitted_runs(self.manifest, submitted, preregs)
-        if parts := [f"{role}: {_names(runs)}" for role, digests in roles.items()
-                     if (runs := [e for e in elsewhere if _logged_receipt(e) in digests])]:
-            print("runs finished under the same pre-registration that are not sources of this record, but that this command "
-                  f"verified in another role: {'; '.join(parts)}. This record's rates do not count their trials")
-        if others := [e for e in elsewhere if _logged_receipt(e) not in known]:
+        if others := unsubmitted_runs(self.manifest, submitted | known, preregs):
             print(f"runs finished under the same pre-registration whose receipts this command did not verify: {len(others)} ({_names(others)}). "
                   "Each may be of another agent, release or test set under that plan, or later than the ones verified. This does "
                   "not change the result. A run is listed too when its receipt file was changed after it was logged, for example "
@@ -500,7 +512,23 @@ class OutsideChecks:
         return verify_log_proof_bundle(raw, proof, log_key=self.log_key, pinned_root=self.log_root)
 
 
+def _signed_receipt(run_dir: Path, key: Path) -> tuple[bytes, dict, str]:
+    raw = (run_dir / "receipt.dsse.json").read_bytes()
+    return raw, verify_envelope(json.loads(raw), key.read_text(encoding="utf-8")), receipt_digest(raw)
+
+
+def _plain(name: object) -> str:
+    """For a terminal: names are not trusted, so anything but plain characters is escaped."""
+    return ascii(str(name))[1:-1][:120]
+
+
+def _run_name(entry: dict | None, folder: Path) -> str:
+    """Quoted, so that a name cannot pass for the text around it."""
+    if entry is not None and entry.get("runId"):
+        return ascii(str(entry["runId"])[:120])
+    return f"{folder.resolve().name[:120]!a} (folder name; not found in the log)"
+
+
 def _names(entries: list[dict]) -> str:
-    """Run names for a terminal: the log is not trusted, so anything but plain characters is escaped."""
-    names = [ascii(str(e.get("runId") or e.get("preregHash") or "?"))[1:-1][:120] for e in entries]
+    names = [_plain(e.get("runId") or e.get("preregHash") or "?") for e in entries]
     return ", ".join(names[:10]) + (f" and {len(names) - 10} more" if len(names) > 10 else "")

@@ -134,12 +134,14 @@ def _received(args: argparse.Namespace, *folders: Path) -> list[Path]:
     return [*folders, *(args.prior_source or []), *([args.reference_run] if args.reference_run else [])]
 
 
-def _also_verified(args: argparse.Namespace, record: dict) -> list[tuple[str, Path]]:
-    """The run folders besides the sources that `verify_record` verified, each with its role. It verifies prior sources only
-    for a retest, so one given with a baseline proves nothing; a reference run counts when the record uses it."""
+def _also_verified(args: argparse.Namespace, record: dict) -> list[tuple[str, Path, Path]]:
+    """The run folders besides the sources that `verify_record` verified, each with its role and the key of its
+    receipt. It verifies prior sources only for a retest, so one given with a baseline proves nothing; a reference run
+    counts when the record uses it."""
     prior = list(args.prior_source or []) if record["subject"]["phase"] == "retest" else []
     reference = [args.reference_run] if args.reference_run and record["source"].get("referenceRuns") else []
-    return [("reference run", folder) for folder in reference] + [("prior source", folder) for folder in prior]
+    return ([("reference run", folder, args.reference_key or args.source_key) for folder in reference]
+            + [("prior source", folder, args.source_key) for folder in prior])
 
 
 def _print_missing_pages(args: argparse.Namespace, record: dict) -> None:

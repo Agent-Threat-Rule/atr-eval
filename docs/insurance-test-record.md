@@ -85,7 +85,8 @@ other, or that has neither while a source is `receipt/v0.11`. A record with neit
 verifies and its page is unchanged. **Such a record is not always an old one.** A signer can sign a newer receipt as an
 earlier type and leave both fields out, and nothing in the record shows it. `verify-record` therefore prints that the
 record does not show earlier runs, with the highest count its source receipts report and how many of them have no usable
-report. For a retest it prints the same about the prior record.
+report. For a retest it prints the same about the prior record. That note is the only hint there, because
+`--max-error-rate` checks the record itself and not its prior record.
 
 **If you did not build the record yourself, pass `verify-record --max-error-rate`.** It refuses a record that does not state
 its errors, so both fields are then required. Without it, such a record passes and its page says nothing about errors or earlier runs.
