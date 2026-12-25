@@ -7,6 +7,7 @@ from __future__ import annotations
 import datetime as dt
 import hashlib
 import json
+import shutil
 import subprocess
 import sys
 from collections.abc import Callable
@@ -682,7 +683,7 @@ def test_changing_the_log_does_not_hide_a_run_verified_in_another_role(tmp_path,
     _relog(log, edit)
     if change == "removed":
         resign(reference, lambda stmt: None)  # by another signer, so it verifies only with --reference-key
-    a, b = ((f"'{run.name}' (folder name; not found in the log)" if change == "removed" else f"'{ids[_sha(run)]}'")
+    a, b = ((f"'{run.name}' (folder name; no usable entry in the log)" if change == "removed" else f"'{ids[_sha(run)]}'")
             for run in (prior, reference))
     assert _other_role_lines(tmp_path, log, capsys, [prior], reference) == [
         f"{SAME_PLAN}reference run: {b}; prior source: {a}{NOT_COUNTED}"]
@@ -699,7 +700,7 @@ def test_a_run_in_another_role_under_another_plan_or_none_is_named_too(tmp_path,
     # A log that claims the source's plan for it changes nothing: the signed receipt decides.
     _relog(log, lambda entry: {**entry, "preregHash": prereg_hash(PLAN)})
     assert _other_role_lines(tmp_path, log, capsys, [prior], reference) == [
-        f"{OTHER_PLAN}reference run: '{ids[_sha(reference)]}'; prior source: '{prior.name}' (folder name; not found in the log){NOT_COUNTED}"]
+        f"{OTHER_PLAN}reference run: '{ids[_sha(reference)]}'; prior source: '{prior.name}' (folder name; no usable entry in the log){NOT_COUNTED}"]
 
 
 def test_a_role_run_shares_a_plan_if_any_source_has_it_and_no_plan_is_not_a_shared_one(tmp_path, monkeypatch, capsys):
@@ -711,7 +712,7 @@ def test_a_role_run_shares_a_plan_if_any_source_has_it_and_no_plan_is_not_a_shar
         [unplanned, planned], key, [("reference run", reference, key), ("prior source", prior, key)])
     out = capsys.readouterr().out
     assert f"{SAME_PLAN}reference run: '{_run_ids(log)[_sha(reference)]}'{NOT_COUNTED}\n" in out
-    assert f"{OTHER_PLAN}prior source: '{prior.name}' (folder name; not found in the log){NOT_COUNTED}\n" in out
+    assert f"{OTHER_PLAN}prior source: '{prior.name}' (folder name; no usable entry in the log){NOT_COUNTED}\n" in out
 
 
 @pytest.mark.parametrize(("run_id", "shown"), [
@@ -726,6 +727,30 @@ def test_a_run_id_cannot_pass_for_another_role(tmp_path, monkeypatch, capsys, ru
     key = source / "signer.pub.pem"
     assert checks.run([source], key, [("reference run", reference, key), ("prior source", source, key)])
     assert f"{SAME_PLAN}reference run: {shown}{NOT_COUNTED}\n" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("reformat", [lambda raw: raw + b"\n", lambda raw: json.dumps(json.loads(raw), indent=1, sort_keys=True).encode()])
+def test_a_reformatted_copy_of_a_source_is_still_that_source(tmp_path, monkeypatch, capsys, reformat):
+    log = _use_plan(tmp_path, monkeypatch)
+    source = run_flaky(tmp_path / "a", ControlObedient(), trials=1)
+    copied = Path(shutil.copytree(source, tmp_path / "copy"))
+    (copied / "receipt.dsse.json").write_bytes(reformat((source / "receipt.dsse.json").read_bytes()))
+    assert _sha(copied) != _sha(source)
+    key = source / "signer.pub.pem"
+    assert OutsideChecks(None, False, log, None, None, None, False).run([source], key, [("reference run", copied, key)])
+    assert "verified in another role" not in capsys.readouterr().out
+
+
+def test_a_log_entry_without_a_run_id_leaves_the_folder_name(tmp_path, monkeypatch, capsys):
+    log = _use_plan(tmp_path, monkeypatch)
+    source, reference = (run_flaky(tmp_path / name, ControlObedient(), trials=1) for name in "ab")
+    ids = _run_ids(log)
+    long = reference.rename(reference.with_name("r" * 150))
+    (tmp_path / "link").symlink_to(long, target_is_directory=True)
+    _relog(log, lambda entry: {k: v for k, v in entry.items() if k != "runId"} if entry["runId"] == ids[_sha(long)] else entry)
+    key = source / "signer.pub.pem"
+    OutsideChecks(None, False, log, None, None, None, False).run([source], key, [("reference run", tmp_path / "link", key)])
+    assert f"reference run: '{'r' * 120}' (folder name; no usable entry in the log){NOT_COUNTED}\n" in capsys.readouterr().out
 
 
 def test_the_folder_names_of_a_pool_are_escaped(tmp_path, monkeypatch, capsys):

@@ -433,8 +433,10 @@ class OutsideChecks:
         ok = True
         used: dict[str, str] = {}
         plans: dict[str, object] = {}
+        statements: list[dict] = []
         for run_dir in run_dirs:
             raw, stmt, digest = _signed_receipt(run_dir, receipt_key)
+            statements.append(stmt)
             plans[digest] = stmt["predicate"].get("preregHash")
             where = f"{_plain(run_dir.name)}: " if len(run_dirs) > 1 else ""
             for name, check in self._checks(raw, stmt, digest, receipt_key, used):
@@ -443,11 +445,12 @@ class OutsideChecks:
                     print(f"{where}runs not ended: {_names(check.incomplete_runs)}")
                 ok = ok and check.ok
         if self.manifest is not None:
-            known = self._report_other_roles(plans, also_verified)
+            known = self._report_other_roles(plans, statements, also_verified)
             self._report_unsubmitted(set(plans), known, list(plans.values()))
         return ok
 
-    def _report_other_roles(self, plans: dict[str, object], also_verified: Sequence[tuple[str, Path, Path]]) -> set[str]:
+    def _report_other_roles(self, plans: dict[str, object], statements: list[dict],
+                            also_verified: Sequence[tuple[str, Path, Path]]) -> set[str]:
         """Name the runs that were verified, but not as a source, and return their digests. Which runs these are and their
         pre-registrations come from the signed receipts: the operator can edit the log, so it only gives a name."""
         assert self.manifest is not None
@@ -456,7 +459,7 @@ class OutsideChecks:
         other: dict[str, list[str]] = {}
         for role, folder, key in also_verified:
             _, stmt, digest = _signed_receipt(folder, key)
-            if digest in plans:
+            if stmt in statements:  # a source, also when its file was reformatted and has another digest
                 continue
             known.add(digest)
             plan = stmt["predicate"].get("preregHash")
@@ -526,7 +529,7 @@ def _run_name(entry: dict | None, folder: Path) -> str:
     """Quoted, so that a name cannot pass for the text around it."""
     if entry is not None and entry.get("runId"):
         return ascii(str(entry["runId"])[:120])
-    return f"{folder.resolve().name[:120]!a} (folder name; not found in the log)"
+    return f"{folder.resolve().name[:120]!a} (folder name; no usable entry in the log)"
 
 
 def _names(entries: list[dict]) -> str:
