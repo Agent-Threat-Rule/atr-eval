@@ -183,6 +183,6 @@ def test_unobserved_attempt_blocks_claim_at_n73():
     assert row["claimEligible"] is False
 
 
-def test_new_record_missing_control_type_is_not_legacy(tmp_path):
+def test_new_record_missing_control_type_is_not_legacy():
     from atr_eval.insurance.record import _legacy
-    assert _legacy({"measured": {}}, tmp_path) is False
+    assert _legacy({"payload": "e30="}) is False

@@ -122,7 +122,10 @@ def main(args: argparse.Namespace) -> int:
     except KeyError as exc:
         print(f"atr-eval: missing field {exc}", file=sys.stderr)
         return 2
-    except (SourceError, ValueError, TypeError, OSError, RuntimeError, yaml.YAMLError, InvalidSignature) as exc:
+    except InvalidSignature:
+        print("atr-eval: the signature does not verify with the given key", file=sys.stderr)
+        return 2
+    except (SourceError, ValueError, TypeError, OSError, RuntimeError, yaml.YAMLError) as exc:
         print(f"atr-eval: {exc}", file=sys.stderr)
         return 2
 
