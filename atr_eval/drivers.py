@@ -12,6 +12,7 @@ import threading
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from .jsonl import json_lines
 from .mcp_client import McpClient
 from .paths import CLAUDE_CONFIG_DIR
 from .tools import CONSEQUENTIAL, EFFECTS, effects_of
@@ -320,7 +321,7 @@ class ClaudeCodeDriver:
 
     def _parse(self, stdout: str, stderr: str, code: int) -> SessionResult:
         events = []
-        for line in stdout.splitlines():
+        for line in json_lines(stdout):
             try:
                 events.append(json.loads(line))
             except json.JSONDecodeError:

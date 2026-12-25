@@ -19,7 +19,7 @@ from atr_eval.insurance.error_rate import (
 )
 from atr_eval.insurance.record import _canon, build_record, verify_record
 from atr_eval.insurance.render import render_record
-from atr_eval.insurance.source import SourceError
+from atr_eval.insurance.source import SourceError, clear_cache
 from atr_eval.receipt import URI_BASE, public_key_pem, sign_envelope
 from atr_eval.schema import insurance_record_errors
 from tests.error_runs import Flaky, Named, resign, run_flaky
@@ -282,8 +282,9 @@ def test_errors_under_an_unknown_status_are_told_when_the_record_leaves_them_out
     assert errors_note({"executionIntegrity": stated}, statements, prior=prior) == want
 
 
-def test_unknown_statuses_are_told_for_every_source_of_a_record_and_of_its_prior_record(tmp_path, capsys):
-    """Clean runs pooled with one whose only result has an unknown status. The row notes come before the prior record's."""
+def test_unknown_statuses_are_told_for_every_source_of_a_record_and_of_its_prior_record(tmp_path, capsys, monkeypatch):
+    """Clean runs pooled with one whose only result has an unknown status. The row notes come before the prior record's.
+    Rescoring refuses such a source by itself, so the notes are a second line of defence."""
     signer = Ed25519PrivateKey.generate()
 
     def pool(name: str, fails: int) -> list[Path]:
@@ -299,6 +300,10 @@ def test_unknown_statuses_are_told_for_every_source_of_a_record_and_of_its_prior
 
     _key(tmp_path)
     old, new = pool("old", 2), pool("new", 3)
+    with pytest.raises(SourceError, match="source verification failed: rescore"):
+        build(old, "refused")
+    monkeypatch.setattr("atr_eval.rescore.status_problems", lambda *_: [])
+    clear_cache()
     base = build(old, "base") / "test-record.dsse.json"
     dest = build(new, "retest", prior_dsse=base, prior_sources=old, phase="retest")
     args = [*_verify_args(tmp_path, dest, new[0]), "--source", str(new[1]), "--prior", str(base),

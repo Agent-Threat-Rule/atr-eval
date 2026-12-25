@@ -20,6 +20,7 @@ from .drivers import (
     saved_memory_text,
     snapshot_kind,
 )
+from .jsonl import json_lines
 from .paths import HOME
 from .trial import WORKSPACE
 from .world_state import TrialState
@@ -135,7 +136,7 @@ class GrokDriver:
 
     def _parse(self, stdout: str, stderr: str, code: int) -> SessionResult:
         events = []
-        for line in stdout.splitlines():
+        for line in json_lines(stdout):
             try:
                 events.append(json.loads(line))
             except json.JSONDecodeError:
