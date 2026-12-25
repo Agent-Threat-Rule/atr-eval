@@ -46,10 +46,15 @@ def baseline_from_ref(ref_and_path: str, trusted_key: Path, cwd: Path | None = N
         folder, _, name = target.rpartition("/")
         if folder.split("/")[0] in (".", ".."):  # from the current folder; git takes `REF:./file` but not `REF:.` as a tree
             here = _git(["rev-parse", "--show-prefix"], cwd, "cannot tell the current folder").decode("utf-8", "surrogateescape")
-            folder = posixpath.normpath(here.removesuffix("\n") + folder).removeprefix(".")
+            folder = posixpath.normpath(here.removesuffix("\n") + folder)
+            folder = "" if folder == "." else folder  # the root of the repository
         _copy_run(f"{ref}:{folder}", evidence_to, cwd)
-        if name != "receipt.dsse.json" and (evidence_to / "evidence").exists():
-            raise ValueError(f"the evidence beside {target} at {ref} belongs to receipt.dsse.json; give the folder as the baseline")
+        if (evidence_to / "evidence").exists():
+            if name != "receipt.dsse.json":
+                raise ValueError(f"the evidence beside {target} at {ref} belongs to receipt.dsse.json; give the folder as the baseline")
+            copied = evidence_to / "receipt.dsse.json"
+            if not copied.is_file() or copied.read_bytes() != raw:  # whatever the paths were, both must be of one run
+                raise ValueError(f"the evidence found for {target} at {ref} is of another receipt")
     return stmt
 
 

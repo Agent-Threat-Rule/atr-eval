@@ -26,7 +26,7 @@
   the receipt is kept, `gate` notes that the baseline's numbers are only what its signer states. This does not change the exit
   code. In git, `evidence` that is a link or a file is an error, and so is another receipt file in a folder with evidence.
 - `gate`, `export` and `report` name the trials that could not be recomputed because the signer says they broke before they
-  were scored, and `gate` says what differs in a run it refuses. `gate --baseline FOLDER/FILE` with a file other than the
+  were scored, and for receipts before v0.11 how many trials ended in an error, and `gate` says what differs in a run it refuses. `gate --baseline FOLDER/FILE` with a file other than the
   receipt is an error; before, the receipt beside it was used without a word.
 - `--atomics` with a folder that holds no tests is an error, also for `score` and `verify --rescore`.
 - **Runs that did not pass `verify --rescore` no longer pass these commands.** That includes the archived runs with library

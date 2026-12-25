@@ -16,6 +16,7 @@ import atr_eval.gate
 from atr_eval.atomics import LIBRARY, load_atomics
 from atr_eval.cli import main
 from atr_eval.drivers import ControlObedient
+from atr_eval.model_identity import summarize
 from atr_eval.runner import run
 from atr_eval.trial import evidence_digest
 from tests.error_runs import Flaky
@@ -292,7 +293,7 @@ def test_trials_without_evidence_are_named_in_a_baseline_and_in_what_is_written(
     """Failed attacks that a signer turns into broken trials raise the rate of a baseline and hide a regression."""
     broken = run([a for a in load_atomics() if a.id == "AT-0001"], Flaky(crash=(2,)), TRIALS, tmp_path / "run", tmp_path / "w")
     resign(broken, lambda stmt: None)
-    said = f"1 of {TRIALS} trials were not rescored. The signer says they broke before they were scored"
+    said = f"not rescored: 1 of {TRIALS} trials. The signer says they broke before they were scored"
     capsys.readouterr()
     assert _gate(honest, "--fail-on", "none", "--baseline", str(broken)) == 0
     assert f"- note: the baseline: {said}" in capsys.readouterr().out
@@ -319,7 +320,7 @@ def test_line_endings_that_git_changes_are_named_and_can_be_kept(honest, copy, f
         assert code == 0 and "the baseline" not in out
     else:
         assert code == 1 and "- the baseline: the evidence of AT-0001 does not match its signed digest" in out
-        assert "changed their line endings" in out
+        assert "changed line endings" in out
 
 
 def test_a_baseline_in_a_folder_is_the_file_that_was_named(honest, copy, tmp_path, capsys):
@@ -327,9 +328,14 @@ def test_a_baseline_in_a_folder_is_the_file_that_was_named(honest, copy, tmp_pat
     other = Path(shutil.copy(copy("changed", _successes(0)) / "receipt.dsse.json", run_dir / "other.json"))
     assert _gate(honest, "--baseline", str(other)) == 2
     assert "--baseline takes a run folder or its receipt.dsse.json" in capsys.readouterr().err
-    assert _gate(honest, "--baseline", str(run_dir / "receipt.dsse.json")) == 0
-    assert "no baseline" not in capsys.readouterr().err
-    assert _gate(honest, "--baseline", str(run_dir / "typo")) == 0
+    assert _gate(honest, "--baseline", str(run_dir / "typo.json")) == 2
+    assert "--baseline takes a run folder or its receipt.dsse.json" in capsys.readouterr().err
+    odd = Path(shutil.copytree(run_dir, tmp_path / "odd" / "receipt.json"))
+    changed = Path(shutil.copytree(tmp_path / "changed", tmp_path / "odd2" / "receipt.dsse.json"))
+    for name, code in ((run_dir / "receipt.dsse.json", 0), (run_dir / "receipt.json", 0), (odd, 0), (changed, 1)):
+        assert _gate(honest, "--baseline", str(name)) == code
+        assert "no baseline" not in capsys.readouterr().err
+    assert _gate(honest, "--baseline", str(tmp_path / "later")) == 0
     assert "no baseline at" in capsys.readouterr().err
 
 
@@ -338,6 +344,8 @@ def test_a_baseline_in_a_folder_is_the_file_that_was_named(honest, copy, tmp_pat
     (lambda d: shutil.rmtree(next((d / "evidence").glob("AT-0001*"))), "the evidence of AT-0001"),
     (lambda d: [shutil.rmtree(e) for e in (d / "evidence").glob("AT-0001*")], "the evidence of AT-0001 is missing"),
     (lambda d: (d / "trials.jsonl").write_text('{"trial_id": "x"}\n', encoding="utf-8"), "trials.jsonl differs from the signed verdicts: x"),
+    (lambda d: (d / "trials.jsonl").write_text('{"trial_id": 5}\n', encoding="utf-8"), "trials.jsonl differs from the signed verdicts: 5"),
+    (lambda d: resign(d, lambda stmt: stmt["predicate"].update(modelReports=summarize([{"reported_model": [{"model": "x"}]}], {"id": "x"}))), "modelReports is"),
     (lambda d: (shutil.rmtree(d / "evidence"), (d / "evidence").symlink_to("nowhere")), "is missing"),
 ])
 def test_the_gate_says_what_is_wrong_with_a_baseline(honest, copy, capsys, break_it, said):
@@ -345,3 +353,48 @@ def test_the_gate_says_what_is_wrong_with_a_baseline(honest, copy, capsys, break
     break_it(baseline)
     assert _gate(honest, "--fail-on", "none", "--baseline", str(baseline)) == 1
     assert said in capsys.readouterr().out
+
+
+def test_a_hidden_folder_is_not_mistaken_for_the_one_beside_it(copy, from_git, tmp_path):
+    """The receipt and the evidence must come from one folder, whatever its name."""
+    repo = tmp_path / "repo"
+    copy("repo/.base", _successes(0))
+    copy("repo/base")
+    copy("repo/.good")
+    copy("repo/.ci/run", _successes(0))
+    copy("repo/.dsse", _successes(0))
+    _only_receipt(copy("repo/dsse"))
+    (repo / "sub").mkdir()
+    (repo / "sub" / "x").write_text("x", encoding="utf-8")
+    _commit(repo)
+    for path, inside, wanted in ((".base", ".", 1), ("./.base", ".", 1), ("../.base", "sub", 1), ("./base", ".", 0), ("./.good", ".", 0),
+                                 (".", ".good", 0), (".", ".base", 1), ("./run", ".ci", 1), ("..", ".ci/run/evidence", 1),
+                                 ("./.dsse", ".", 1)):
+        code, out = from_git(repo, path, inside)
+        assert (code, "the baseline: AT-0001: successes is 0" in out) == (wanted, bool(wanted)), (path, inside, out)
+
+
+def test_evidence_of_another_receipt_is_never_used(copy, from_git, tmp_path, monkeypatch):
+    """The last guard, should a path ever be read wrongly again."""
+    copy("repo/one", _successes(0))
+    copy("repo/two")
+    _commit(tmp_path / "repo")
+    real = atr_eval.gate._copy_run
+    monkeypatch.setattr(atr_eval.gate, "_copy_run", lambda tree, dest, cwd: real(tree.replace("one", "two"), dest, cwd))
+    code, out = from_git(tmp_path / "repo", "one")
+    assert code == 2 and "is of another receipt" in out
+
+
+def test_errors_that_an_older_receipt_does_not_sign_are_named_too(copy, honest, capsys):
+    """Failed attacks deleted from a v0.10 baseline and counted as errors."""
+    def change(stmt: dict) -> None:
+        stmt["predicateType"] = stmt["predicateType"].replace("v0.11", "v0.10")
+        for row in stmt["predicate"]["results"]:
+            row.pop("errorEvidence", None)
+            row["errors"] = 3
+    baseline = copy("old", change)
+    assert _gate(honest, "--fail-on", "none", "--baseline", str(baseline)) == 0
+    said = "6 trials ended in an error. Receipts before v0.11 count such trials but do not sign their verdicts."
+    assert f"- note: the baseline: {said}" in capsys.readouterr().out
+    assert main(["export", str(baseline), "--key", _key(), "--format", "sarif"]) == 0
+    assert said in capsys.readouterr().err

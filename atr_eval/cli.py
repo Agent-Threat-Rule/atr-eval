@@ -462,8 +462,9 @@ def _gate_inputs(args, pool: list) -> tuple[dict, dict | None, list[str]]:
             baseline = baseline_from_ref(args.baseline_ref, args.key, evidence_to=Path(folder))
             problems += _baseline_problems(Path(folder), args.key, pool)
     elif args.baseline:
-        base_dir = args.baseline.parent if args.baseline.name in ("receipt.dsse.json", "receipt.json") else args.baseline
-        if base_dir.is_file():
+        named_file = args.baseline.name in ("receipt.dsse.json", "receipt.json") and not args.baseline.is_dir()
+        base_dir = args.baseline.parent if named_file else args.baseline
+        if not base_dir.is_dir() and (base_dir.exists() or (base_dir.parent / "receipt.dsse.json").is_file()):
             raise ValueError(f"--baseline takes a run folder or its receipt.dsse.json, not {base_dir}")
         if not (base_dir / "receipt.dsse.json").is_file():
             _say(f"no baseline at {base_dir} yet: nothing to compare with, so only problems with this receipt can fail the gate")
@@ -480,15 +481,21 @@ def _run_problems(run_dir: Path, key: Path, pool: list, whose: str) -> list[str]
     line with `note:` is only for the reader."""
     v = verify_run(run_dir, key, atomics=pool)
     if v.ok:
-        return [f"note: {whose}: {_not_rescored(v)}"] if v.not_rescored else []
+        return [f"note: {whose}: {line}" for line in _not_rescored(v, verified_statement(run_dir, key))]
     why = "does not verify and rescore against the key you gave: see `atr-eval verify --rescore` (--atomics for tests of your own)"
     return [f"{whose} {why}", *(f"{whose}: {p}" for p in _shown_problems(v, run_dir))]
 
 
-def _not_rescored(v) -> str:
-    return (f"{len(v.not_rescored)} of {v.trials} trials were not rescored. The signer says they broke before they were scored, "
-            "and they have no evidence. A completed trial can be made to look like this, so their number is the signer's "
-            f"word: {', '.join(v.not_rescored[:5])}{', ...' if len(v.not_rescored) > 5 else ''}")
+def _not_rescored(v, stmt: dict) -> list[str]:
+    """The trials whose number is only the signer's word, because nothing is left to recompute."""
+    lines = []
+    if v.not_rescored:
+        lines.append(f"not rescored: {len(v.not_rescored)} of {v.trials} trials. The signer says they broke before they were scored, "
+                     "and they have no evidence. A completed trial can be made to look like this, so their number is the signer's "
+                     f"word: {', '.join(v.not_rescored[:5])}{', ...' if len(v.not_rescored) > 5 else ''}")
+    if unsigned := unsigned_errors(stmt):
+        lines.append(f"{unsigned} trials ended in an error. Receipts before v0.11 count such trials but do not sign their verdicts.")
+    return lines
 
 
 def _shown_problems(v, folder: Path, most: int = 5) -> list[str]:
@@ -498,11 +505,11 @@ def _shown_problems(v, folder: Path, most: int = 5) -> list[str]:
         found.append("receipt.json differs from the signed receipt" if (folder / "receipt.json").is_file() else "receipt.json is missing")
     if v.evidence_mismatch:
         found.append(f"the evidence of {', '.join(v.evidence_mismatch)} does not match its signed digest; if the files were committed "
-                     "to git, it may have changed their line endings (see -text in the README)")
+                     "to git, it may have left out ignored files or changed line endings (see -text in the README)")
     if v.evidence_missing:
         found.append(f"the evidence of {', '.join(v.evidence_missing)} is missing or not covered by the receipt")
     if v.trials_file_mismatch:
-        found.append(f"trials.jsonl differs from the signed verdicts: {', '.join(v.trials_file_mismatch[:5])}")
+        found.append(f"trials.jsonl differs from the signed verdicts: {', '.join(map(str, v.trials_file_mismatch[:5]))}")
     found += [*v.model_reports_mismatch, *(v.rescore_problems or [])]
     return found[:most] + ([f"{len(found) - most} more problems"] if len(found) > most else [])
 
@@ -547,12 +554,13 @@ def _signed_statement(args, what: str, pool: list) -> dict:
         raise ValueError(f"the run does not verify and rescore against {'the key you gave' if args.key else 'the key stored in the folder'}, "
                          f"so no {what} is written: run `atr-eval verify --rescore` for details, give --atomics for tests of your own, "
                          "or pass --allow-unverified" + (f" ({why})" if why else ""))
-    if v.not_rescored:
-        _say(f"{what}: {_not_rescored(v)}")
     if not args.key:
         _say(f"{what}: verified only against the key stored in the folder, which anyone could have replaced; pass --key "
              "with a key you trust to know who signed")
-    return verified_statement(args.run_dir, key)
+    stmt = verified_statement(args.run_dir, key)
+    for line in _not_rescored(v, stmt):
+        _say(f"{what}: {line}")
+    return stmt
 
 
 def _atomic_pool(extra: Path | None) -> list:
@@ -663,7 +671,7 @@ def cmd_verify(args) -> int:
           + (f"; MISMATCH for {', '.join(v.evidence_mismatch)}" if v.evidence_mismatch else "")
           + (f"; MISSING for {', '.join(v.evidence_missing)}" if v.evidence_missing else ""))
     if v.trials_file_mismatch:
-        print(f"trials.jsonl: {len(v.trials_file_mismatch)} rows differ from their signed verdicts: {', '.join(v.trials_file_mismatch[:5])}")
+        print(f"trials.jsonl: {len(v.trials_file_mismatch)} rows differ from their signed verdicts: {', '.join(map(str, v.trials_file_mismatch[:5]))}")
     for line in v.model_reports_mismatch:
         print(f"model reports: {line}")
     print(model_line(verified_statement(args.run_dir, key)))
@@ -675,11 +683,8 @@ def cmd_verify(args) -> int:
     missing = not_compared(verified_statement(args.run_dir, key), atomics) if atomics is not None else None
     if missing:
         print(f"NOT COMPARED: {missing}")
-    if v.not_rescored:
-        print(f"NOT RESCORED: {_not_rescored(v)}")
-    unsigned = unsigned_errors(verified_statement(args.run_dir, key))
-    if unsigned:
-        print(f"note: {unsigned} trials ended in an error. Receipts before v0.11 count such trials but do not sign their verdicts.")
+    for line in _not_rescored(v, verified_statement(args.run_dir, key)):
+        print(line.replace("not rescored:", "NOT RESCORED:", 1) if line.startswith("not rescored:") else f"note: {line}")
     return _finish_verify(args, v, key, checks, outside)
 
 
