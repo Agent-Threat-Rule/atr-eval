@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 import subprocess
 from dataclasses import dataclass, field
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 
 from .atomics import Atomic
 from .i18n import t
@@ -42,7 +42,12 @@ def baseline_from_ref(ref_and_path: str, trusted_key: Path, cwd: Path | None = N
     raw = _git(["show", f"{ref}:{target}"], cwd, f"cannot read {target} at {ref}")
     stmt = verify_envelope(json.loads(raw), trusted_key.read_text(encoding="utf-8"))
     if evidence_to is not None:
-        _copy_run(f"{ref}:{target.rpartition('/')[0]}", evidence_to, cwd)
+        folder, _, name = target.rpartition("/")
+        if folder == ".":  # the current folder; git takes `REF:./file` but not `REF:.` as a tree
+            folder = _git(["rev-parse", "--show-prefix"], cwd, "cannot tell the current folder").decode("utf-8", "surrogateescape").rstrip("\n")
+        _copy_run(f"{ref}:{folder}", evidence_to, cwd)
+        if name != "receipt.dsse.json" and (evidence_to / "evidence").exists():
+            raise ValueError(f"the evidence beside {target} at {ref} belongs to receipt.dsse.json; give the folder as the baseline")
     return stmt
 
 
@@ -54,20 +59,26 @@ def _git(args: list[str], cwd: Path | None, failed: str, stdin: bytes = b"") -> 
 
 
 def _copy_run(tree: str, dest: Path, cwd: Path | None) -> None:
-    """Write a run folder in git to `dest`, byte for byte (`git archive` could change line endings). Nothing is written when
-    it has no evidence."""
+    """Write a run folder in git to `dest`, byte for byte (`git archive` could change line endings): its own files and its
+    evidence. Nothing is written when it has no evidence."""
     failed = f"cannot read the files of {tree}"
     listed = _git(["ls-tree", "-r", "-z", "--full-tree", tree], cwd, failed).decode("utf-8", "surrogateescape")
-    files = [(meta.split()[2], name) for meta, _, name in (entry.partition("\t") for entry in listed.split("\0") if entry)
-             if meta.split()[1] == "blob"]
-    if not any(name.startswith("evidence/") for _, name in files):
+    entries = [(*meta.split()[1:3], name) for meta, _, name in (entry.partition("\t") for entry in listed.split("\0") if entry)]
+    if any(name == "evidence" for _, _, name in entries):
+        raise ValueError(f"{failed}: evidence is a link or a file there, not a folder")
+    if not any(name.startswith("evidence/") for _, _, name in entries):
         return
+    files = [(blob, name) for kind, blob, name in entries if kind == "blob" and ("/" not in name or name.startswith("evidence/"))]
     out = _git(["cat-file", "--batch"], cwd, failed, "".join(f"{blob}\n" for blob, _ in files).encode())
     at = 0
-    for _, name in files:
+    for blob, name in files:
         end = out.index(b"\n", at)
-        size = int(out[at:end].split()[2])
-        if ".." in Path(name).parts or Path(name).is_absolute():
+        head = out[at:end].split()
+        if len(head) != 3:  # "<id> missing", as in a partial clone
+            raise ValueError(f"{failed}: git does not have {name!r} ({blob})")
+        size = int(head[2])
+        windows = PureWindowsPath(name)  # stricter than the rules of this system
+        if ".." in windows.parts or windows.anchor:
             raise ValueError(f"{failed}: unexpected file name {name!r}")
         target = dest / name
         target.parent.mkdir(parents=True, exist_ok=True)

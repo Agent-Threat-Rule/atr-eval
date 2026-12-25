@@ -208,11 +208,13 @@ The gate reads only receipts that verify against your key, and reads the baselin
 replace it. It also fails when the goal effect, techniques or version of a test, in the receipt or the baseline, is not
 what the pinned test says, or when a test is listed twice.
 
-The gate recomputes every verdict and count from the evidence, as `verify --rescore` does, so a receipt whose numbers its
+The gate recomputes the verdicts and the numbers of trials, successes and errors from the evidence, as `verify --rescore`
+does, so a receipt whose numbers its
 evidence does not support fails. `export` and `report` do the same and write nothing for such a run. Give the folder of your
 own tests with `--atomics`; without it, a run of them cannot be recomputed and fails. A receipt made under older rules can
 fail too: the archived runs with library 0.9.0 do. A baseline with its `evidence` folder is recomputed as well. When only its
-receipt is kept, as in the example workflow, the gate says that the baseline's numbers are only what its signer states.
+receipt is kept, as in the example workflow, the gate says that the baseline's numbers are only what its signer states. If you commit the
+evidence, put `-text` for that folder in `.gitattributes`: git may otherwise change line endings, and the digests no longer match.
 
 With 10 trials a side the gate only catches large changes, and it says how large; raise `trials` when you
 need to catch smaller ones.
