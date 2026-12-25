@@ -78,6 +78,15 @@ A proof alone can be made up, so one of these is required, and when both are giv
   and `rootHash`. The key that signed the receipt is not accepted.
 - `--log-root`: the root hash, which you got from the log itself.
 
+With [`--trust-policy`](insurance-test-record.md#whose-key-signed-it), the `--log-key` must be listed there with the role
+`log-operator` and not be revoked. Otherwise the command stops before it checks anything. Without a policy, the key is taken
+as you gave it. Get it from the log operator, not from the run folder: the command does not refuse a log key that lies there.
+`--log-root` alone names no key, so the policy has nothing to check: it works the same with and without one.
+
+A policy may list the key that signed the Test Record, or the policy itself, as `log-operator`. The key is then accepted, and the
+output says that both come from the same party. If you want a witness, list only operators that are independent of whoever ran
+the tests. The command cannot tell that two different keys belong to the same party.
+
 With several sources, the file holds `{"byReceiptSha256": {"<receipt sha256>": <proof>, ...}}`, with one proof for each.
 `logged` does not show when the receipt was added, or that every run was logged. The project runs no log yet, and `atr-eval`
 does not submit anything to one.

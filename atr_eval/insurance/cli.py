@@ -137,7 +137,7 @@ def _prior_record(path: Path, key: Path) -> dict:
 
 
 def _received(args: argparse.Namespace, *folders: Path) -> list[Path]:
-    """Every folder the reader was given: none of them may also supply a trust policy, a manifest or a key."""
+    """Every folder the reader was given: none of them may also supply a trust policy, a manifest or the key of either."""
     return [*folders, *(args.prior_source or []), *([args.reference_run] if args.reference_run else [])]
 
 
