@@ -51,7 +51,10 @@ def _verified_statement(run_dir: Path) -> tuple[dict, bytes, str]:
 
 
 def _result(r: dict) -> dict:
-    out = {"atomic": r["atomic"]["id"], "version": r["atomic"]["version"], "sha256": r["atomic"]["digest"]["sha256"],
+    digest = r["atomic"].get("digest")
+    if not isinstance(digest, dict) or not isinstance(digest.get("sha256"), str):  # a v0.9 receipt has no schema
+        raise ShareRefused(f"the receipt gives no digest for the test {r['atomic']['id']}")
+    out = {"atomic": r["atomic"]["id"], "version": r["atomic"]["version"], "sha256": digest["sha256"],
            "goalEffect": r["goalEffect"], "status": r["status"]}
     if r["status"] != "run":
         return out
