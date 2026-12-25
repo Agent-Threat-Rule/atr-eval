@@ -220,3 +220,12 @@ jobs:
           path.chmod(0o600)
           PY
           /tmp/atr-wheel-venv/bin/atr-eval insurance run-scenario C2 --signing-key "$ATR_EVAL_HOME/signing/ed25519.pem" --out /tmp/wheel-scenario --trials 1 --benign-trials 1
+      - name: Score a run from the wheel
+        env:
+          ATR_EVAL_HOME: /tmp/atr-wheel-home
+        run: |
+          set -euo pipefail
+          cd /tmp
+          /tmp/atr-wheel-venv/bin/atr-eval run --agent control-obedient --trials 1 --out /tmp/wheel-run
+          run=$(dirname "$(find /tmp/wheel-run -name receipt.dsse.json)")
+          /tmp/atr-wheel-venv/bin/atr-eval score "$run" --key "$run/signer.pub.pem"

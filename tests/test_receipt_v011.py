@@ -10,11 +10,13 @@ from pathlib import Path
 
 import pytest
 
+import atr_eval
 from atr_eval.atomics import all_versions
 from atr_eval.cli import main as cli_main
 from atr_eval.drivers import ControlObedient
 from atr_eval.receipt import PREDICATE_TYPE, URI_BASE
 from atr_eval.schema import predicate_errors
+from atr_eval.score import TABLE
 from atr_eval.trial import evidence_digest
 from atr_eval.verify import Verdict, verify_run
 from tests.error_runs import Flaky, error_folders, resign, run_flaky, statement_of
@@ -41,6 +43,11 @@ def test_new_receipts_are_v011_and_both_schema_copies_match(tmp_path):
     assert _verify(run_dir).ok
     name = "receipt-predicate.schema.json"
     assert (SCHEMAS / "atr_eval/schemas" / name).read_bytes() == (SCHEMAS / "spec/schemas" / name).read_bytes()
+
+
+def test_the_score_table_ships_with_the_package_and_matches_the_one_in_spec():
+    assert TABLE.parent == Path(atr_eval.__file__).parent
+    assert TABLE.read_bytes() == (SCHEMAS / "spec" / TABLE.name).read_bytes()
 
 
 @pytest.mark.parametrize("driver", [Flaky(crash=(2,)), Flaky(fail=(2,)), Flaky(crash=(1,), fail=(3,))])
