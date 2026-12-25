@@ -53,6 +53,21 @@ Only `atr-eval run` writes to the log. A receipt made with `from-inspect` is nev
 `verify --local-manifest run-manifest.jsonl` checks the links and that the receipt ends a run in the log under the same
 pre-registration, and lists runs that never ended.
 
+It also lists runs that finished under the same pre-registration but whose receipts the command did not verify. With
+`insurance verify-record` it verifies every `--source`, the `--prior-source` folders of a retest, and the
+`--reference-run` that the record uses. For a `--prior-source` given with a baseline record, only the signature is
+checked, not the evidence, so its run stays in the list. Runs that were verified only as a prior source or as the
+reference run are named separately with that role, because the record's rates do not count their trials. Which runs
+these are, and whether they share a pre-registration with a source, comes from their signed receipts, so editing the
+log does not hide them. The log only gives their names. Runs left out under another pre-registration, such as that of
+a prior source or the reference run, are not listed. Ask the operator for the others: leaving out runs that went badly
+makes a result look better. A listed run is not always one that was held back: it may be of another agent, release or
+test set under the same plan, or later than the ones verified. The list does not change the exit code. Runs are
+compared by the bytes of `receipt.dsse.json`, so one whose file was reformatted is listed too. Runs that aborted are
+only counted, and entries without hashes are not compared. Finished runs whose `preregHash` is missing or malformed
+cannot be compared either, and their number is printed. When nothing is listed, that does not show that no run was
+left out.
+
 | Result | Meaning |
 |---|---|
 | `local-chain-only` | the entries follow from each other |
@@ -77,6 +92,15 @@ A proof alone can be made up, so one of these is required, and when both are giv
 - `--log-key`: the log operator's public key. `signedCheckpoint` must be a statement signed with it over the same `treeSize`
   and `rootHash`. The key that signed the receipt is not accepted.
 - `--log-root`: the root hash, which you got from the log itself.
+
+With [`--trust-policy`](insurance-test-record.md#whose-key-signed-it), the `--log-key` must be listed there with the role
+`log-operator` and not be revoked. Otherwise the command stops before it checks anything. Without a policy, the key is taken
+as you gave it. Get it from the log operator, not from the run folder: the command does not refuse a log key that lies there.
+`--log-root` alone names no key, so the policy has nothing to check: it works the same with and without one.
+
+A policy may list the key that signed the Test Record, or the policy itself, as `log-operator`. The key is then accepted, and the
+output says that both come from the same party. If you want a witness, list only operators that are independent of whoever ran
+the tests. The command cannot tell that two different keys belong to the same party.
 
 With several sources, the file holds `{"byReceiptSha256": {"<receipt sha256>": <proof>, ...}}`, with one proof for each.
 `logged` does not show when the receipt was added, or that every run was logged. The project runs no log yet, and `atr-eval`
