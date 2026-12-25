@@ -49,10 +49,10 @@ def statement_of(run_dir: Path) -> dict:
     return json.loads((run_dir / "receipt.json").read_text(encoding="utf-8"))
 
 
-def resign(run_dir: Path, change: Callable[[dict], None]) -> None:
+def resign(run_dir: Path, change: Callable[[dict], None], key: Ed25519PrivateKey | None = None) -> None:
     stmt = statement_of(run_dir)
     change(stmt)
-    key = Ed25519PrivateKey.generate()
+    key = key or Ed25519PrivateKey.generate()
     (run_dir / "receipt.json").write_text(json.dumps(stmt), encoding="utf-8")
     (run_dir / "receipt.dsse.json").write_text(json.dumps(sign_envelope(stmt, key)), encoding="utf-8")
     (run_dir / "signer.pub.pem").write_text(public_key_pem(key), encoding="utf-8")

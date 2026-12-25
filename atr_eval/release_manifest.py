@@ -20,8 +20,8 @@ from .insurance.trust_policy import (
     TrustPolicyError,
     check_fields,
     is_sha256,
-    public_key_sha256,
     read_json,
+    require_role,
     signed_predicate,
 )
 from .paths import URI_BASE
@@ -72,9 +72,7 @@ def load_release_manifest(path: Path, signer_key: Path, *, trust_policy: TrustPo
     there as a release-signer."""
     predicate = signed_predicate(read_json(path, "release manifest"), signer_key, MANIFEST_PREDICATE_TYPE, "release manifest")
     if trust_policy is not None:
-        entry = trust_policy.find_by_sha256(public_key_sha256(signer_key))
-        if entry is None or entry.revoked or entry.role != "release-signer":
-            raise TrustPolicyError("the trust policy does not list the key of the release manifest as a release-signer")
+        require_role(trust_policy, signer_key, "release-signer", "the key of the release manifest")
     return _parse(predicate)
 
 
