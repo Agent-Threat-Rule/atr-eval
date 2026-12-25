@@ -167,7 +167,7 @@ def test_every_module_counts_for_the_verifier_digest(tmp_path):
 
 def test_the_checks_of_a_reader_are_not_part_of_the_runner_digest():
     """A fix to a check must not make earlier receipts look as if other code had made them. The verifier digest covers these."""
-    assert {"verify.py", "release_manifest.py", "reader_checks.py", "trust_policy.py"} <= VIEW_MODULES
+    assert {"verify.py", "release_manifest.py", "reader_checks.py", "insurance/trust_policy.py"} <= VIEW_MODULES
 
 
 @pytest.mark.parametrize("changes", [

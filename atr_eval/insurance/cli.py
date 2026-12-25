@@ -23,7 +23,12 @@ from atr_eval.verify import verified_statement
 
 from .c2_page import build_c2_page, load_register
 from .consequences import DEFAULT_TRIALS
-from .error_rate import DEFAULT_MAX_ERROR_RATE, check_error_rate
+from .error_rate import (
+    DEFAULT_MAX_ERROR_RATE,
+    check_error_rate,
+    errors_note,
+    row_error_text,
+)
 from .exposure import build_exposure
 from .first_page import no_page_note
 from .readout import draft_readout
@@ -118,7 +123,10 @@ def main(args: argparse.Namespace) -> int:
     except KeyError as exc:
         print(f"atr-eval: missing field {exc}", file=sys.stderr)
         return 2
-    except (SourceError, ValueError, TypeError, OSError, RuntimeError, yaml.YAMLError, InvalidSignature) as exc:
+    except InvalidSignature:
+        print("atr-eval: the signature does not verify with the given key", file=sys.stderr)
+        return 2
+    except (SourceError, ValueError, TypeError, OSError, RuntimeError, yaml.YAMLError) as exc:
         print(f"atr-eval: {exc}", file=sys.stderr)
         return 2
 
@@ -130,7 +138,7 @@ def _prior_record(path: Path, key: Path) -> dict:
 
 
 def _received(args: argparse.Namespace, *folders: Path) -> list[Path]:
-    """Every folder the reader was given: none of them may also supply a trust policy, a manifest or a key."""
+    """Every folder the reader was given: none of them may also supply a trust policy, a manifest or the key of either."""
     return [*folders, *(args.prior_source or []), *([args.reference_run] if args.reference_run else [])]
 
 
@@ -190,8 +198,15 @@ def _dispatch(args: argparse.Namespace) -> int:
             trust_policy=checks.policy, reference_key=args.reference_key,
         )
         print("test record: signature ok; recomputed value matches")
-        if "executionIntegrity" not in signed:
-            print("note: this record does not state its error trials")
+        if text := errors_note(signed, [verified_statement(source, args.source_key) for source in args.source]):
+            print(text)
+        for row in signed["measured"]["consequences"]:
+            if text := row_error_text(row):
+                print(f"note: {row['label']['en']}: {text}")
+        if signed["subject"]["phase"] == "retest":
+            sources = [verified_statement(source, args.source_key) for source in args.prior_source]
+            if text := errors_note(_prior_record(args.prior, args.key), sources, prior=True):
+                print(text)
         check_record(checks, args, signed)
         _print_missing_pages(args, signed)
         if args.max_error_rate is not None:
