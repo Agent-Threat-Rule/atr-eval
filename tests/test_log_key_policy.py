@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import hashlib
 import json
 import shutil
@@ -54,14 +55,14 @@ def command(runs, tmp_path) -> Callable[[str], list[str]]:
 
 def _log(tmp_path: Path, runs: list[Path], key) -> tuple[str, str]:
     """A log with every receipt and a checkpoint signed with `key`: the proof file and the root."""
-    leaves = [(run / "receipt.dsse.json").read_bytes() for run in runs]
+    leaves = [base64.b64decode(json.loads((run / "receipt.dsse.json").read_bytes())["payload"]) for run in runs]
     proofs = [proof(n, leaves) for n in range(len(leaves))]
     root = proofs[0]["rootHash"]
     checkpoint = sign_log_checkpoint(len(leaves), root, key)
     by_receipt = {hashlib.sha256(leaf).hexdigest(): {**p, "signedCheckpoint": checkpoint}
                   for leaf, p in zip(leaves, proofs, strict=True)}
     path = tmp_path / "proof.json"
-    path.write_text(json.dumps({"byReceiptSha256": by_receipt}), encoding="utf-8")
+    path.write_text(json.dumps({"byReceiptPayloadSha256": by_receipt}), encoding="utf-8")
     return str(path), root
 
 

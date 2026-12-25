@@ -4,6 +4,7 @@ The threat: a submitter shows an old run as a new one, hides runs that went badl
 
 from __future__ import annotations
 
+import base64
 import datetime as dt
 import hashlib
 import json
@@ -58,11 +59,15 @@ def _stmt(challenge: object = None, start: object = None, end: object = None) ->
 
 
 def _fresh(stmt: dict, *entries: dict, sha: str = "a" * 64, **kwargs):
-    return evaluate_freshness(stmt, {"challenges": list(entries) or [_entry()]}, now=NOW, receipt_sha256=sha, **kwargs)
+    return evaluate_freshness(stmt, {"challenges": list(entries) or [_entry()]}, now=NOW, payload_sha256=sha, **kwargs)
+
+
+def _payload(run_dir: Path) -> bytes:
+    return base64.b64decode(json.loads((run_dir / "receipt.dsse.json").read_bytes())["payload"])
 
 
 def _sha(run_dir: Path) -> str:
-    return hashlib.sha256((run_dir / "receipt.dsse.json").read_bytes()).hexdigest()
+    return hashlib.sha256(_payload(run_dir)).hexdigest()
 
 
 def _json(path: Path, value: object) -> str:
@@ -129,7 +134,7 @@ def test_a_run_begun_before_the_log_was_chained_is_not_matched(tmp_path):
     path = tmp_path / "log.jsonl"
     path.write_text('{"preregHash": "%s", "status": "started"}\n' % ("1" * 64), encoding="utf-8")
     _log(path, ("a", "finished"))
-    found = verify_local_chain(path, expected_receipt_sha256=hashlib.sha256(b"a").hexdigest(), prereg="1" * 64)
+    found = verify_local_chain(path, expected_payload_sha256=hashlib.sha256(b"a").hexdigest(), prereg="1" * 64)
     assert (found.status, found.ok) == ("receipt-missing", False)
 
 
@@ -169,7 +174,7 @@ def test_an_unclear_registry_is_an_error_not_an_answer(registry):
 # ------------------------------------------------------ local run log --
 def _log(path: Path, *entries: tuple[str, str], **extra) -> Path:
     for run_id, status in entries:
-        end = {"receiptSha256": hashlib.sha256(run_id.encode()).hexdigest()} if status == "finished" else {}
+        end = {"receiptPayloadSha256": hashlib.sha256(run_id.encode()).hexdigest()} if status == "finished" else {}
         append_manifest(path, {"preregHash": "1" * 64, "runId": run_id, "status": status, **end, **extra})
     return path
 
@@ -209,11 +214,11 @@ def test_an_edited_log_is_reported_as_broken(tmp_path, change):
 def test_a_receipt_must_end_a_run_that_the_log_shows_starting(tmp_path):
     path = _log(tmp_path / "log.jsonl", ("a", "started"), ("a", "finished"), ("b", "finished"))
     sha = {name: hashlib.sha256(name.encode()).hexdigest() for name in "abc"}
-    assert verify_local_chain(path, expected_receipt_sha256=sha["a"], prereg="1" * 64).ok
-    assert verify_local_chain(path, expected_receipt_sha256=sha["b"], prereg="1" * 64).status == "receipt-missing"
-    assert verify_local_chain(path, expected_receipt_sha256=sha["c"], prereg="1" * 64).status == "receipt-missing"
-    assert verify_local_chain(path, expected_receipt_sha256=sha["a"], prereg="2" * 64).status == "prereg-mismatch"
-    assert verify_local_chain(path, expected_receipt_sha256=sha["a"]).status == "prereg-mismatch"
+    assert verify_local_chain(path, expected_payload_sha256=sha["a"], prereg="1" * 64).ok
+    assert verify_local_chain(path, expected_payload_sha256=sha["b"], prereg="1" * 64).status == "receipt-missing"
+    assert verify_local_chain(path, expected_payload_sha256=sha["c"], prereg="1" * 64).status == "receipt-missing"
+    assert verify_local_chain(path, expected_payload_sha256=sha["a"], prereg="2" * 64).status == "prereg-mismatch"
+    assert verify_local_chain(path, expected_payload_sha256=sha["a"]).status == "prereg-mismatch"
     assert verify_local_chain(tmp_path / "none.jsonl").status == "log-missing"
 
 
@@ -240,7 +245,7 @@ def test_runs_without_a_usable_plan_are_counted_not_listed(tmp_path):
     path = _log(tmp_path / "log.jsonl", ("a", "started"), ("a", "finished"))
     _log(path, ("bad plan", "started"), ("bad plan", "finished"), ("bad plan", "finished"), preregHash="1" * 63 + "A")
     for name in ("no plan", "given"):
-        append_manifest(path, {"status": "finished", "runId": name, "receiptSha256": hashlib.sha256(name.encode()).hexdigest()})
+        append_manifest(path, {"status": "finished", "runId": name, "receiptPayloadSha256": hashlib.sha256(name.encode()).hexdigest()})
     assert _unsubmitted(path, "a") == _unsubmitted(path, prereg=None) == []
     assert runs_without_prereg(path, _digests("a", "given")) == 2
     assert runs_without_prereg(tmp_path / "none.jsonl", set()) == 0
@@ -249,7 +254,7 @@ def test_runs_without_a_usable_plan_are_counted_not_listed(tmp_path):
 def test_one_run_id_can_stand_for_two_receipts_but_not_for_two_unreadable_ones(tmp_path):
     path = _log(tmp_path / "log.jsonl", ("same", "finished"))
     for digest in ("e" * 64, "x", "y"):
-        _log(path, ("same", "finished"), receiptSha256=digest)
+        _log(path, ("same", "finished"), receiptPayloadSha256=digest)
     assert _unsubmitted(path) == ["same"] * 3, "two receipts, and the entries whose digest cannot be read as one"
 
 
@@ -263,7 +268,7 @@ def test_unsubmitted_runs_are_listed_once_and_with_incomplete_entries(tmp_path):
     path = tmp_path / "log.jsonl"
     path.write_text('{"preregHash": "%s", "status": "finished", "runId": "unhashed"}\n' % ("1" * 64), encoding="utf-8")
     _log(path, ("no start", "finished"), ("twice", "started"), ("twice", "finished"), ("twice", "finished"))
-    _log(path, ("no digest", "finished"), ("no digest", "finished"), receiptSha256=["x"])
+    _log(path, ("no digest", "finished"), ("no digest", "finished"), receiptPayloadSha256=["x"])
     append_manifest(path, {"status": "finished", "runId": "no plan"})
     for _ in range(2):
         append_manifest(path, {"preregHash": "1" * 64, "status": "finished"})
@@ -284,7 +289,7 @@ def test_a_log_from_before_the_chain_is_continued_but_not_called_intact(tmp_path
     path.write_bytes(f"{old}\r\n{old}\r\n".encode())
     assert (verify_local_chain(path).status, verify_local_chain(path).ok) == ("not-chained", False)
     _log(path, ("a", "started"), ("a", "finished"))
-    result = verify_local_chain(path, expected_receipt_sha256=hashlib.sha256(b"a").hexdigest(), prereg="1" * 64)
+    result = verify_local_chain(path, expected_payload_sha256=hashlib.sha256(b"a").hexdigest(), prereg="1" * 64)
     assert (result.status, result.ok) == ("local-chain-partial", True)
     assert "first 2 entries were written without hashes, so they are not checked or matched with receipts" in result.note
     _rewrite(path, lambda lines: lines[1:])
@@ -328,7 +333,7 @@ def test_a_run_logs_its_start_and_its_receipt(tmp_path, monkeypatch, capsys):
     log = _use_plan(tmp_path, monkeypatch)
     run_dir = run_flaky(tmp_path, ControlObedient(), trials=1)
     start, end = manifest_entries(log)
-    assert (start["status"], end["status"], end["receiptSha256"]) == ("started", "finished", _sha(run_dir))
+    assert (start["status"], end["status"], end["receiptPayloadSha256"]) == ("started", "finished", _sha(run_dir))
     assert start["runId"] == end["runId"] == run_dir.name
     assert start["preregHash"] == statement_of(run_dir)["predicate"]["preregHash"] == prereg_hash(PLAN)
     append_manifest(log, {"preregHash": prereg_hash(PLAN), "runId": "other\x1b[2J", "status": "started"})
@@ -516,7 +521,7 @@ def test_flags_that_would_be_ignored_are_refused(tmp_path, capsys):
 def test_the_run_log_and_the_log_proof_are_both_checked(tmp_path, monkeypatch, capsys):
     log = _use_plan(tmp_path, monkeypatch)
     run_dir = run_flaky(tmp_path, ControlObedient(), trials=1)
-    good = proof(1, [b"x", (run_dir / "receipt.dsse.json").read_bytes(), b"y"])
+    good = proof(1, [b"x", _payload(run_dir), b"y"])
     key, public = _key(tmp_path / "log.pem")
     signed = {**good, "signedCheckpoint": sign_log_checkpoint(3, good["rootHash"], key)}
     flags = ["--log-proof", _json(tmp_path / "proof.json", signed), "--log-key", str(public), "--local-manifest"]
@@ -531,7 +536,7 @@ def test_the_run_log_and_the_log_proof_are_both_checked(tmp_path, monkeypatch, c
 def test_a_log_run_by_the_receipt_signer_is_not_trusted(tmp_path, capsys):
     run_dir = _challenged(tmp_path, "a")
     key = runner.load_or_create_key()
-    good = proof(0, [(run_dir / "receipt.dsse.json").read_bytes()])
+    good = proof(0, [_payload(run_dir)])
     path = _json(tmp_path / "proof.json", {**good, "signedCheckpoint": sign_log_checkpoint(1, good["rootHash"], key)})
     assert main(["verify", str(run_dir), "--log-proof", path, "--log-key", str(run_dir / "signer.pub.pem")]) == 1
     assert "log proof: untrusted-log-root" in capsys.readouterr().out
@@ -568,18 +573,18 @@ def test_every_pooled_receipt_is_checked(tmp_path, pooled, capsys):
 def test_every_pooled_receipt_needs_its_own_log_proof(tmp_path, pooled, capsys):
     (first, plain, _), command = pooled
     args = command(first, plain)
-    leaves = [(r / "receipt.dsse.json").read_bytes() for r in (first, plain)]
+    leaves = [_payload(r) for r in (first, plain)]
     proofs = {_sha(r): proof(i, leaves) for i, r in enumerate((first, plain))}
 
     def check(document: object) -> int:
         return main([*args, "--log-proof", _json(tmp_path / "proof.json", document), "--log-root", tree_hash(leaves).hex()])
-    assert check({"byReceiptSha256": proofs}) == 0
+    assert check({"byReceiptPayloadSha256": proofs}) == 0
     assert capsys.readouterr().out.count("log proof: logged") == 2
-    assert check({"byReceiptSha256": {_sha(first): proofs[_sha(first)]}}) == 2
+    assert check({"byReceiptPayloadSha256": {_sha(first): proofs[_sha(first)]}}) == 2
     assert "proof-missing" in capsys.readouterr().out
     assert check(proofs[_sha(first)]) == 2, "one proof cannot stand for both"
-    assert check({"byReceiptSha256": {**proofs, _sha(plain): proofs[_sha(first)]}}) == 2
-    assert check({"byReceiptSha256": []}) == 2
+    assert check({"byReceiptPayloadSha256": {**proofs, _sha(plain): proofs[_sha(first)]}}) == 2
+    assert check({"byReceiptPayloadSha256": []}) == 2
 
 
 def test_only_run_folders_that_were_verified_count_as_submitted(tmp_path, monkeypatch, capsys):
@@ -651,7 +656,7 @@ def _relog(log: Path, change) -> None:
 
 
 def _run_ids(log: Path) -> dict[str, str]:
-    return {e["receiptSha256"]: e["runId"] for e in manifest_entries(log) if e["status"] == "finished"}
+    return {e["receiptPayloadSha256"]: e["runId"] for e in manifest_entries(log) if e["status"] == "finished"}
 
 
 SAME_PLAN = "runs that are not sources of this record, verified in another role, under the same pre-registration: "
@@ -735,7 +740,7 @@ def test_a_reformatted_copy_of_a_source_is_still_that_source(tmp_path, monkeypat
     source = run_flaky(tmp_path / "a", ControlObedient(), trials=1)
     copied = Path(shutil.copytree(source, tmp_path / "copy"))
     (copied / "receipt.dsse.json").write_bytes(reformat((source / "receipt.dsse.json").read_bytes()))
-    assert _sha(copied) != _sha(source)
+    assert _sha(copied) == _sha(source)
     key = source / "signer.pub.pem"
     assert OutsideChecks(None, False, log, None, None, None, False).run([source], key, [("reference run", copied, key)])
     assert "verified in another role" not in capsys.readouterr().out
@@ -765,12 +770,12 @@ def test_the_folder_names_of_a_pool_are_escaped(tmp_path, monkeypatch, capsys):
 def test_a_verified_run_logged_without_a_plan_is_not_counted_as_unclear(tmp_path, monkeypatch, capsys):
     log = _use_plan(tmp_path, monkeypatch)
     run_dir = run_flaky(tmp_path, ControlObedient(), trials=1)
-    append_manifest(log, {"status": "finished", "runId": "again", "receiptSha256": _sha(run_dir)})
+    append_manifest(log, {"status": "finished", "runId": "again", "receiptPayloadSha256": _sha(run_dir)})
     assert main(["verify", str(run_dir), "--local-manifest", str(log)]) == 0
     assert "could not be compared" not in capsys.readouterr().out
     monkeypatch.delenv("ATR_EVAL_PREREG")
     other = run_flaky(tmp_path / "b", ControlObedient(), trials=1)
-    append_manifest(log, {"status": "finished", "runId": "reference", "receiptSha256": _sha(other)})
+    append_manifest(log, {"status": "finished", "runId": "reference", "receiptPayloadSha256": _sha(other)})
     key = run_dir / "signer.pub.pem"
     assert OutsideChecks(None, False, log, None, None, None, False).run([run_dir], key, [("reference run", other, key)])
     out = capsys.readouterr().out
@@ -794,3 +799,42 @@ def test_runs_under_the_plan_of_any_receipt_are_listed(tmp_path, monkeypatch, ca
     checks = OutsideChecks(None, False, log, None, None, None, False)
     assert checks.run([first, second], first / "signer.pub.pem")
     assert f"did not verify: 1 ({other.name}" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("change", ["another layout", "Windows line endings", "signed again"])
+def test_a_receipt_keeps_its_name_when_only_its_file_changes(tmp_path, monkeypatch, capsys, change):
+    """The run log, usedBy and the proof all name the signed payload, not the bytes of the file."""
+    log = _use_plan(tmp_path, monkeypatch)
+    run_dir = _challenged(tmp_path, "a")
+    before = _sha(run_dir)
+    used = _registry(tmp_path, expiresAt=_iso(-1, dt.datetime.now(dt.UTC)), usedBy=[before])
+    leaves = _json(tmp_path / "proof.json", {"byReceiptPayloadSha256": {before: proof(0, [_payload(run_dir), b"x"])}})
+    root = proof(0, [_payload(run_dir), b"x"])["rootHash"]
+    file = run_dir / "receipt.dsse.json"
+    envelope = json.loads(file.read_bytes())
+    if change == "another layout":
+        file.write_text(json.dumps(envelope, indent=7, sort_keys=True), encoding="utf-8")
+    elif change == "Windows line endings":
+        file.write_bytes(file.read_bytes().replace(b"\n", b"\r\n") + b"\r\n")
+    else:
+        key = Ed25519PrivateKey.generate()
+        file.write_text(json.dumps(sign_envelope(json.loads(_payload(run_dir)), key)), encoding="utf-8")
+        (run_dir / "signer.pub.pem").write_text(public_key_pem(key), encoding="utf-8")
+    assert _sha(run_dir) == before
+    capsys.readouterr()
+    assert main(["verify", str(run_dir), "--signature-only", "--local-manifest", str(log), "--log-proof", str(leaves), "--log-root", root,
+                 "--challenge-registry", used]) == 0
+    out = capsys.readouterr().out
+    assert "run log: local-chain-only" in out and "log proof: logged" in out and "challenge: previously-accepted" in out
+    stmt = json.loads(_payload(run_dir))
+    assert before == manifest_entries(log)[-1]["receiptPayloadSha256"]
+    assert stmt["predicate"]["preregHash"] == manifest_entries(log)[-1]["preregHash"]
+
+
+def test_a_log_entry_with_the_hash_of_the_file_does_not_match(tmp_path, monkeypatch):
+    log = _use_plan(tmp_path, monkeypatch)
+    run_dir = run_flaky(tmp_path / "a", ControlObedient(), trials=1)
+    file_hash = hashlib.sha256((run_dir / "receipt.dsse.json").read_bytes()).hexdigest()
+    _relog(log, lambda entry: {**{k: v for k, v in entry.items() if k != "receiptPayloadSha256"}, "receiptSha256": file_hash}
+           if entry["status"] == "finished" else entry)
+    assert verify_local_chain(log, expected_payload_sha256=_sha(run_dir)).status == "receipt-missing"

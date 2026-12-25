@@ -19,6 +19,8 @@ from io import FileIO
 from pathlib import Path
 from typing import ParamSpec
 
+from atr_eval.receipt import payload_bytes
+
 if sys.platform == "win32":
     import msvcrt
 else:
@@ -156,6 +158,10 @@ class RunLog:
             print(f"atr-eval: could not log this run as {status} in {self.manifest}: {e}", file=sys.stderr)
 
 
+def _receipt_payload_sha256(run_dir: Path) -> str:
+    return hashlib.sha256(payload_bytes(json.loads((run_dir / "receipt.dsse.json").read_bytes()))).hexdigest()
+
+
 def keeps_run_log(run: Callable[P, Path]) -> Callable[P, Path]:
     """Log each call of `run` when ATR_EVAL_PREREG names a pre-registration. `run` gets the log as `run_log` and starts it."""
     @functools.wraps(run)
@@ -164,12 +170,12 @@ def keeps_run_log(run: Callable[P, Path]) -> Callable[P, Path]:
         kwargs["run_log"] = log
         try:
             run_dir = run(*args, **kwargs)
-            receipt = hashlib.sha256((run_dir / "receipt.dsse.json").read_bytes()).hexdigest() if log else ""
+            receipt = _receipt_payload_sha256(run_dir) if log else ""
         except BaseException as e:  # an interrupted run is logged too
             if log:
                 log.end("aborted", reason=type(e).__name__)  # the type only: a message can quote the agent
             raise
         if log:
-            log.end("finished", receiptSha256=receipt)
+            log.end("finished", receiptPayloadSha256=receipt)
         return run_dir
     return logged
