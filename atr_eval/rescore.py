@@ -14,6 +14,7 @@ from .evidence_checks import (
     leaves_out_twins,
     name_problems,
     repeated_values,
+    shown,
     status_problems,
     trial_problems,
 )
@@ -141,21 +142,21 @@ def rescore_run(stmt: dict, atomics: list[Atomic], verdicts: dict[str, tuple[Pat
         aid = str(verdict.get("atomic", ""))
         atomic = tests.get(aid)
         if atomic is None:
-            problems.append(f"{tid}: the atomic {aid} here is not the one the receipt pins, so it cannot be rescored")
+            problems.append(f"{shown(tid)}: the atomic {aid} here is not the one the receipt pins, so it cannot be rescored")
             continue
-        problems += [f"{tid}: {p}" for p in name_problems(folder, verdict)]
+        problems += [f"{shown(tid)}: {p}" for p in name_problems(folder, verdict)]
         if broke_before_scoring(folder, verdict):
             if verdict.get("success"):
-                problems.append(f"{tid}: the trial broke before it was scored but its verdict records a success")
+                problems.append(f"{shown(tid)}: the trial broke before it was scored but its verdict records a success")
             continue  # it broke before it was scored, so there is nothing to recompute
         try:
             _check_same_side(folder, verdict)
             again = recompute(folder, atomic, verdict, observes, records_escapes(stmt))
-            problems += [f"{tid}: {p}" for p in trial_problems(folder, atomic, verdict)]
+            problems += [f"{shown(tid)}: {p}" for p in trial_problems(folder, atomic, verdict)]
         except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
-            problems.append(f"{tid}: cannot recompute ({type(e).__name__}: {e})")
+            problems.append(f"{shown(tid)}: cannot recompute ({type(e).__name__}: {e})")
             continue
-        problems += [f"{tid}: {k} is {verdict.get(k)!r} in the signed verdict but {v!r} from the evidence"
+        problems += [f"{shown(tid)}: {k} is {verdict.get(k)!r} in the signed verdict but {v!r} from the evidence"
                      for k, v in again.items() if verdict.get(k) != v]
     problems += repeated_values(tests, verdicts)
     try:
