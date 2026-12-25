@@ -138,13 +138,16 @@ def check_trials_file(run_dir: Path, verdicts: dict[str, tuple[Path, dict]], eve
         if not line.strip():
             continue
         row = json.loads(line)
+        if not isinstance(row, dict):
+            bad.append("a row that is not an object")
+            continue
         tid = row.get("trial_id")
         if tid is None:
             bad += ["a row without a trial id"] if every_row else []
             continue
-        signed = verdicts.get(tid)
+        signed = verdicts.get(str(tid))
         if signed is None or {k: v for k, v in row.items() if k != "evidence_sha256"} != signed[1]:
-            bad.append(tid)
+            bad.append(str(tid))
     return bad
 
 
