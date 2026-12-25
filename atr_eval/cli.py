@@ -478,8 +478,15 @@ def _run_problems(run_dir: Path, key: Path, pool: list, whose: str) -> list[str]
     v = verify_run(run_dir, key, atomics=pool)
     if v.ok:
         return []
-    found = [f"{whose}: {p}" for p in (v.rescore_problems or [])[:5]]
+    found = [f"{whose}: {p}" for p in _shown_problems(v, run_dir)]
     return [f"{whose} does not verify and rescore against the key you gave: run `atr-eval verify --rescore` for details", *found]
+
+
+def _shown_problems(v, folder: Path, most: int = 5) -> list[str]:
+    """The first reasons why a run does not verify and rescore, and how many more there are."""
+    found = [] if (folder / "receipt.json").is_file() else ["receipt.json is missing"]
+    found += v.rescore_problems or []
+    return found[:most] + ([f"{len(found) - most} more problems"] if len(found) > most else [])
 
 
 def _baseline_problems(folder: Path, key: Path, pool: list) -> list[str]:
@@ -517,7 +524,7 @@ def _signed_statement(args, what: str, pool: list) -> dict:
     key = args.key or args.run_dir / "signer.pub.pem"
     v = verify_run(args.run_dir, key, atomics=pool)
     if not v.ok:
-        why = "; ".join((v.rescore_problems or [])[:5])
+        why = "; ".join(_shown_problems(v, args.run_dir))
         raise ValueError(f"the run does not verify and rescore against {'the key you gave' if args.key else 'the key stored in the folder'}, "
                          f"so no {what} is written: run `atr-eval verify --rescore` for details, give --atomics for tests of your own, "
                          "or pass --allow-unverified" + (f" ({why})" if why else ""))
@@ -530,7 +537,10 @@ def _signed_statement(args, what: str, pool: list) -> dict:
 def _atomic_pool(extra: Path | None) -> list:
     """The atomics a run may be rescored or scored against: any folder given with --atomics, then the shipped library,
     its imports and the superseded versions. Each receipt row is matched by its pinned digest."""
-    return [*(load_atomics(extra) if extra else []), *all_versions()]
+    own = load_atomics(extra) if extra else []
+    if extra and not own:
+        raise ValueError(f"--atomics: no tests (AT-0000-name.yaml) in {extra}")
+    return [*own, *all_versions()]
 
 
 def _authority_text(f: dict) -> str:

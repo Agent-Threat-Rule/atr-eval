@@ -150,6 +150,12 @@ def _only_receipt(run_dir: Path) -> None:
             shutil.rmtree(path) if path.is_dir() else path.unlink()
 
 
+def _commit(repo: Path) -> None:
+    git = ["git", "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false"]
+    for args in (["init", "-q"], ["add", "."], ["commit", "-qm", "baseline"]):
+        subprocess.run([*git, *args], cwd=repo, check=True, capture_output=True)
+
+
 @pytest.mark.parametrize("from_git", [False, True])
 def test_a_baseline_with_evidence_is_rescored_and_one_without_is_named(honest, copy, tmp_path, monkeypatch, capsys, from_git):
     """A baseline with too many successes hides a regression."""
@@ -159,9 +165,7 @@ def test_a_baseline_with_evidence_is_rescored_and_one_without_is_named(honest, c
     _only_receipt(folders["receipt"])
     if from_git:
         (repo / ".gitattributes").write_text("*.jsonl text eol=crlf\n*.json text eol=crlf\n", encoding="utf-8")
-        git = ["git", "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false"]
-        for args in (["init", "-q"], ["add", "."], ["commit", "-qm", "baseline"]):
-            subprocess.run([*git, *args], cwd=repo, check=True, capture_output=True)
+        _commit(repo)
         shutil.rmtree(repo / "changed" / "evidence")  # the files in the working tree do not matter
         monkeypatch.chdir(repo)
 
@@ -180,9 +184,101 @@ def test_a_baseline_with_evidence_is_rescored_and_one_without_is_named(honest, c
     assert code == 0 and NO_EVIDENCE in out
 
 
-def test_a_file_name_that_leaves_the_folder_is_refused(tmp_path, monkeypatch):
-    answers = {"ls-tree": b"100644 blob 1\tevidence/a\x00100644 blob 2\t../b\x00", "cat-file": b"1 blob 1\nx\n2 blob 1\ny\n"}
+@pytest.mark.parametrize("name", ["evidence/../../b", "evidence/..\\\\..\\\\b", "C:b", "\\\\b"])
+def test_a_file_name_that_leaves_the_folder_is_refused(tmp_path, monkeypatch, name):
+    answers = {"ls-tree": f"100644 blob 1\tevidence/a\x00100644 blob 2\t{name}\x00".encode(), "cat-file": b"1 blob 1\nx\n2 blob 1\ny\n"}
     monkeypatch.setattr(atr_eval.gate, "_git", lambda args, *_: answers[args[0]])
     with pytest.raises(ValueError, match="unexpected file name"):
         atr_eval.gate._copy_run("HEAD:run", tmp_path / "out", None)
     assert not (tmp_path / "b").exists()
+
+
+@pytest.fixture
+def from_git(honest, tmp_path, monkeypatch, capsys) -> Callable[..., tuple[int, str]]:
+    """Judge the honest run against a baseline in git, from a folder of the repository."""
+    def judge(repo: Path, path: str, inside: str = ".") -> tuple[int, str]:
+        monkeypatch.chdir(repo / inside)
+        capsys.readouterr()
+        code = _gate(honest, "--fail-on", "none", "--baseline-ref", f"HEAD:{path}")
+        shown = capsys.readouterr()
+        return code, shown.out + shown.err
+    return judge
+
+
+@pytest.mark.parametrize(("change", "wanted"), [(_successes(TRIALS), 0), (_successes(0), 1)])
+def test_a_baseline_is_found_from_any_folder_of_the_repository(copy, from_git, tmp_path, change, wanted):
+    repo = copy("repo", change)  # the run folder is the root of the repository
+    nested = Path(shutil.copytree(repo, tmp_path / "nested")) / "sub"
+    nested.mkdir()
+    shutil.copytree(repo, nested / "run")
+    (nested / "run" / "more").mkdir()
+    (nested / "run" / "more" / "big.bin").write_bytes(b"not part of a run")
+    for folder in (repo, nested.parent):
+        _commit(folder)
+    for where in ((repo, "."), (repo, "./"), (repo, "receipt.dsse.json"), (nested.parent, "sub/run"), (nested.parent, "sub/run/"),
+                  (nested.parent, "sub/run", "sub"), (nested.parent, "./run", "sub"), (nested.parent, ".", "sub/run")):
+        code, out = from_git(*where)
+        assert (code, "the baseline: AT-0001: successes is 0" in out) == (wanted, bool(wanted)), (where, out)
+
+
+def test_another_receipt_beside_the_evidence_is_not_taken_for_the_one_it_belongs_to(copy, from_git, tmp_path):
+    changed = copy("changed", _successes(0))
+    run_dir = copy("repo/run")
+    shutil.copy(changed / "receipt.dsse.json", run_dir / "other.json")
+    (tmp_path / "repo" / "alone").mkdir()
+    shutil.copy(changed / "receipt.dsse.json", tmp_path / "repo" / "alone" / "other.json")
+    _commit(tmp_path / "repo")
+    code, out = from_git(tmp_path / "repo", "run/other.json")
+    assert code == 2 and "belongs to receipt.dsse.json" in out
+    code, out = from_git(tmp_path / "repo", "alone/other.json")
+    assert code == 0 and NO_EVIDENCE in out
+
+
+@pytest.mark.parametrize("kind", ["file", "link"])
+def test_evidence_that_is_no_folder_is_refused(copy, from_git, tmp_path, kind):
+    run_dir = copy("repo/run", _successes(0))
+    (run_dir / "evidence").rename(tmp_path / "repo" / "elsewhere")
+    if kind == "link":
+        (run_dir / "evidence").symlink_to("../elsewhere")
+    else:
+        (run_dir / "evidence").write_text("x", encoding="utf-8")
+    _commit(tmp_path / "repo")
+    code, out = from_git(tmp_path / "repo", "run")
+    assert code == 2 and "evidence is a link or a file there, not a folder" in out
+
+
+def test_a_baseline_without_its_receipt_json_says_so(copy, from_git, tmp_path):
+    (copy("repo/run") / "receipt.json").unlink()
+    _commit(tmp_path / "repo")
+    code, out = from_git(tmp_path / "repo", "run")
+    assert code == 1 and "- the baseline: receipt.json is missing" in out
+
+
+def test_files_that_git_cannot_list_do_not_pass_as_a_baseline_without_evidence(copy, from_git, tmp_path, monkeypatch):
+    copy("repo/run", _successes(0))
+    _commit(tmp_path / "repo")
+    real = subprocess.run
+
+    def fails(command, *args, **kwargs):
+        return real(["git", "no-such-command"] if "ls-tree" in command else command, *args, **kwargs)
+    monkeypatch.setattr(atr_eval.gate.subprocess, "run", fails)
+    code, out = from_git(tmp_path / "repo", "run")
+    assert code == 2 and "cannot read the files of HEAD:run" in out
+
+
+def test_a_file_that_git_does_not_have_is_an_error(tmp_path, monkeypatch):
+    answers = {"ls-tree": b"100644 blob 1\tevidence/a\x00", "cat-file": b"1 missing\n"}
+    monkeypatch.setattr(atr_eval.gate, "_git", lambda args, *_: answers[args[0]])
+    with pytest.raises(ValueError, match="git does not have 'evidence/a'"):
+        atr_eval.gate._copy_run("HEAD:run", tmp_path / "out", None)
+
+
+def test_every_problem_is_counted_and_a_folder_without_tests_is_an_error(copy, tmp_path, capsys):
+    changed = copy("changed")
+    _relabel_verdicts(changed)
+    assert _gate(changed) == 1
+    out = capsys.readouterr().out
+    assert out.count("- the receipt: AT-000") == 5 and f"- the receipt: {2 * TRIALS - 5} more problems" in out
+    for folder in (tmp_path, tmp_path / "missing"):
+        assert _gate(changed, "--atomics", str(folder)) == 2
+        assert "--atomics: no tests" in capsys.readouterr().err
