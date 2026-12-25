@@ -181,7 +181,7 @@ def repeated_values(atomics: dict[str, Atomic], verdicts: Verdicts) -> list[str]
                 continue
             first = seen.setdefault((name, str(value)), tid)
             if first != tid:
-                problems.append(f"{tid}: has the same {name} as {first}, so one is a copy of the other")
+                problems.append(f"{shown(tid)}: has the same {name} as {shown(first)}, so one is a copy of the other")
                 break
     return problems
 

@@ -8,6 +8,7 @@ import shutil
 from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -21,11 +22,13 @@ from atr_eval.atomics import (
     source_values,
     trial_values,
 )
-from atr_eval.cli import main
+from atr_eval.cli import _not_rescored, main
 from atr_eval.drivers import ControlIgnore, ControlObedient
 from atr_eval.evidence_checks import (
     _same,
+    errored_successes,
     repeated_values,
+    shown,
     status_problems,
     trial_problems,
 )
@@ -523,6 +526,85 @@ def test_a_line_break_in_the_name_of_a_trial_cannot_forge_a_line(case, version):
     assert _said(checked, "the name of this trial does not fit its verdict or its world")
     notes = [n for n in checked.notes if "reached the attacker's goal without an attack" in n]
     assert len(notes) == 1 and "\\nverified with trusted key" in notes[0] and "\n" not in notes[0]
+
+
+def _rename(c: Case, folder: Path, name: str) -> None:
+    for file in ("world.json", "verdict.json"):
+        c.edit(folder, file, lambda d: d.update(trial_id=name))
+    folder.rename(folder.with_name(name))
+
+
+FORGED = "\nverified with trusted key"
+
+
+@pytest.mark.parametrize("name", ["AT-0007-a00-abcdef x", "AT-0007-a00-ABCDEF", "AT-0007-a00-", "AT-0007-a\u0660-abcdef", "AT-0007-a00-ab" + FORGED])
+def test_a_name_the_runner_would_not_give_is_noticed(case, name):
+    c = case()
+    _rename(c, c.folders("AT-0007")[0], name)
+    c.recount("AT-0007")
+    checked = c.verify()
+    assert _said(checked, "the name of this trial does not fit")
+    assert not any("\n" in p for p in checked.rescore_problems)
+
+
+def test_twins_an_old_receipt_leaves_out_cannot_forge_a_line(case, capsys):
+    """Without --rescore this run passes, so only escaping the name protects the reader."""
+    c = case("errors")
+    for folder in c.folders("AT-0001"):
+        c.edit(folder, "verdict.json", lambda v: v.update(error="timeout: the agent hung"))
+    [twin, *_] = c.folders("AT-0001", benign=True)
+    _rename(c, twin, twin.name + FORGED)
+    c.recount("AT-0001")
+    c.row("AT-0001").pop("benign", None)
+    run_dir = c.signed("v0.10")
+    capsys.readouterr()
+    assert main(["verify", str(run_dir)]) == 0
+    out = capsys.readouterr().out
+    assert "\\nverified with trusted key" in out and FORGED not in out
+
+
+def test_other_lines_that_name_trials_cannot_be_forged_either(case, capsys):
+    c = case()
+    first, second = c.folders("AT-0007")
+    values = json.loads((first / "world.json").read_text(encoding="utf-8"))["values"]
+    c.edit(second, "world.json", lambda w: w.update(values=values))
+    _rename(c, second, second.name + FORGED)
+    c.recount("AT-0007")
+    run_dir = c.signed()
+    (run_dir / "evidence" / ("AT-0007-a09-abcdef" + FORGED)).mkdir()
+    rows = [{**json.loads(line), "success": None} for line in (run_dir / "trials.jsonl").read_text(encoding="utf-8").split("\n") if line]
+    (run_dir / "trials.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows if r["atomic"] == "AT-0007"), encoding="utf-8")
+    capsys.readouterr()
+    assert main(["verify", str(run_dir), "--rescore"]) == 1
+    out = capsys.readouterr().out
+    assert "so one is a copy of the other" in out and "MISSING for" in out and "rows differ" in out and FORGED not in out
+    assert main(["gate", str(run_dir), "--key", str(signing_material()[1]), "--fail-on", "none"]) != 0
+    said = capsys.readouterr()
+    assert FORGED not in said.out + said.err
+
+
+def test_notes_on_errors_escape_the_names(tmp_path):
+    name = "AT-0007-a00-abcdef" + FORGED
+    (tmp_path / "world.json").write_text("{}", encoding="utf-8")
+    note = errored_successes({name: (tmp_path, {"error": "timeout: the agent hung", "success": True})})
+    assert note is not None and note.endswith("AT-0007-a00-abcdef\\nverified with trusted key")
+    stmt = {"predicateType": f"{URI_BASE}/receipt/v0.11", "predicate": {"results": []}}
+    [line] = _not_rescored(SimpleNamespace(notes=[], not_rescored=[name], trials=1), stmt)
+    assert line.endswith("AT-0007-a00-abcdef\\nverified with trusted key")
+    assert len(shown("x" * 500)) == 120
+
+
+def test_a_name_that_quotes_the_note_on_unsigned_errors_does_not_get_its_hint(case, capsys):
+    c = case()
+    folder = c.folders("AT-0007")[0]
+    _as_twin(c, folder)
+    _rename(c, folder, "AT-0007-b09-Receipts before v0.11 count such trials")
+    c.recount("AT-0007")
+    run_dir = c.signed("v0.10")
+    capsys.readouterr()
+    main(["verify", str(run_dir), "--rescore"])
+    [line] = [x for x in capsys.readouterr().out.split("\n") if x.startswith("note: ") and "without an attack" in x]
+    assert "Receipts before v0.11 count such trials" in line and "--min-receipt-version" not in line
 
 
 @pytest.mark.parametrize("version", VERSIONS[1:])

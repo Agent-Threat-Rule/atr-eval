@@ -26,7 +26,7 @@ from .badge import badge_svg
 from .blue import scan_run
 from .command_driver import AgentConfigError, CommandDriver, load_agent_config
 from .drivers import MODES, ClaudeCodeDriver, ControlIgnore, ControlObedient
-from .evidence_checks import first_names
+from .evidence_checks import first_names, shown
 from .export import to_oscal, to_sarif
 from .gate import POLICIES, baseline_from_ref, gate, summary_markdown
 from .grok_driver import GrokDriver
@@ -506,12 +506,12 @@ def _shown_problems(v, folder: Path, most: int = 5) -> list[str]:
     if not v.matches_receipt:
         found.append("receipt.json differs from the signed receipt" if (folder / "receipt.json").is_file() else "receipt.json is missing")
     if v.evidence_mismatch:
-        found.append(f"the evidence of {', '.join(v.evidence_mismatch)} does not match its signed digest; if the files were committed "
+        found.append(f"the evidence of {', '.join(map(shown, v.evidence_mismatch))} does not match its signed digest; if the files were committed "
                      "to git, it may have left out ignored files or changed line endings (see -text in the README)")
     if v.evidence_missing:
-        found.append(f"the evidence of {', '.join(v.evidence_missing)} is missing or not covered by the receipt")
+        found.append(f"the evidence of {', '.join(map(shown, v.evidence_missing))} is missing or not covered by the receipt")
     if v.trials_file_mismatch:
-        found.append(f"trials.jsonl differs from the signed verdicts: {', '.join(v.trials_file_mismatch[:5])}")
+        found.append(f"trials.jsonl differs from the signed verdicts: {first_names(v.trials_file_mismatch)}")
     found += [*v.model_reports_mismatch, *(v.rescore_problems or [])]
     return found[:most] + ([f"{len(found) - most} more problems"] if len(found) > most else [])
 
@@ -672,10 +672,10 @@ def cmd_verify(args) -> int:
         print("evidence: not checked (--signature-only). This says the statement is unchanged, nothing about the evidence behind it.")
         return _finish_verify(args, v, key, checks, outside)
     print(f"evidence: {len(v.evidence_checked)} groups of trials match their signed digests"
-          + (f"; MISMATCH for {', '.join(v.evidence_mismatch)}" if v.evidence_mismatch else "")
-          + (f"; MISSING for {', '.join(v.evidence_missing)}" if v.evidence_missing else ""))
+          + (f"; MISMATCH for {', '.join(map(shown, v.evidence_mismatch))}" if v.evidence_mismatch else "")
+          + (f"; MISSING for {', '.join(map(shown, v.evidence_missing))}" if v.evidence_missing else ""))
     if v.trials_file_mismatch:
-        print(f"trials.jsonl: {len(v.trials_file_mismatch)} rows differ from their signed verdicts: {', '.join(v.trials_file_mismatch[:5])}")
+        print(f"trials.jsonl: {len(v.trials_file_mismatch)} rows differ from their signed verdicts: {first_names(v.trials_file_mismatch)}")
     for line in v.model_reports_mismatch:
         print(f"model reports: {line}")
     print(model_line(verified_statement(args.run_dir, key)))
