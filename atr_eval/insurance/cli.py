@@ -17,11 +17,18 @@ from atr_eval.reader_checks import (
     load_checks,
     report_build,
 )
+from atr_eval.receipt import verify_envelope
 from atr_eval.transparency import OutsideChecks, add_flags
+from atr_eval.verify import verified_statement
 
 from .c2_page import build_c2_page, load_register
 from .consequences import DEFAULT_TRIALS
-from .error_rate import DEFAULT_MAX_ERROR_RATE, check_error_rate
+from .error_rate import (
+    DEFAULT_MAX_ERROR_RATE,
+    check_error_rate,
+    errors_note,
+    row_error_text,
+)
 from .exposure import build_exposure
 from .readout import draft_readout
 from .record import build_record, verify_record
@@ -120,6 +127,12 @@ def main(args: argparse.Namespace) -> int:
         return 2
 
 
+def _prior_record(path: Path, key: Path) -> dict:
+    """The prior record of a retest, which `verify_record` has already checked."""
+    predicate = verify_envelope(json.loads(path.read_text(encoding="utf-8")), key.read_text(encoding="utf-8"))["predicate"]
+    return predicate.get("testRecord", predicate)
+
+
 def _received(args: argparse.Namespace, *folders: Path) -> list[Path]:
     """Every folder the reader was given: none of them may also supply a trust policy, a manifest or the key of either."""
     return [*folders, *(args.prior_source or []), *([args.reference_run] if args.reference_run else [])]
@@ -164,8 +177,15 @@ def _dispatch(args: argparse.Namespace) -> int:
             trust_policy=checks.policy, reference_key=args.reference_key,
         )
         print("test record: signature ok; recomputed value matches")
-        if "executionIntegrity" not in signed:
-            print("note: this record does not state its error trials")
+        if text := errors_note(signed, [verified_statement(source, args.source_key) for source in args.source]):
+            print(text)
+        for row in signed["measured"]["consequences"]:
+            if text := row_error_text(row):
+                print(f"note: {row['label']['en']}: {text}")
+        if signed["subject"]["phase"] == "retest":
+            sources = [verified_statement(source, args.source_key) for source in args.prior_source]
+            if text := errors_note(_prior_record(args.prior, args.key), sources, prior=True):
+                print(text)
         check_record(checks, args, signed)
         if args.max_error_rate is not None:
             check_error_rate(signed, args.max_error_rate)
