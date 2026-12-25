@@ -168,8 +168,8 @@ def _dispatch(args: argparse.Namespace) -> int:
             args.scenario, args.out, signing_key=args.signing_key, trials=args.trials,
             benign_trials=args.benign_trials, workers=args.workers, trusted_key=args.key, control=args.control,
         )
-        print(f"run: {run_dir}")
-        print(f"receipt: {run_dir / 'receipt.dsse.json'}")
+        print(plain(f"run: {run_dir}"))
+        print(plain(f"receipt: {run_dir / 'receipt.dsse.json'}"))
         return 0
     if cmd == "build-record":
         checks = load_checks(args, _received(args, args.run_dir), [args.key, *([args.reference_key] if args.reference_key else [])])
@@ -180,7 +180,7 @@ def _dispatch(args: argparse.Namespace) -> int:
             max_error_rate=args.max_error_rate, trust_policy=checks.policy, reference_key=args.reference_key,
         )
         report_build(checks, args.key)
-        print(f"test-record: {dest / 'test-record.dsse.json'}")
+        print(plain(f"test-record: {dest / 'test-record.dsse.json'}"))
         return 0
     if cmd == "verify-record":
         if args.key_fingerprint:

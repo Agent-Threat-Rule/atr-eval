@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import copy
+import json
 import shutil
 from pathlib import Path
 
@@ -13,7 +14,7 @@ from atr_eval.cli import main
 from atr_eval.gate import summary_markdown
 from atr_eval.insurance import cli as insurance_cli
 from atr_eval.insurance.source import SourceError, clear_cache
-from atr_eval.plain import markdown_line, plain
+from atr_eval.plain import json_line, markdown_line, plain
 from atr_eval.share import dataset_markdown
 from tests.error_runs import Named, run_flaky, statement_of
 from tests.insurance.support import resign, signing_material
@@ -143,7 +144,8 @@ def test_a_row_for_a_test_nobody_has_does_not_make_a_line_in_a_command_that_pass
                  ["insurance", "build-record", str(odd_run), "--key", public, "--signing-key", private, *declared, "--out", record],
                  ["insurance", "verify-record", record, "--source", str(odd_run), "--key", public, "--source-key", public, *declared, *trust],
                  ["insurance", "build-record", str(named), "--key", public, "--signing-key", private, *declared,
-                  "--out", str(tmp_path / "other")]):
+                  "--out", str(tmp_path / "other")],
+                 ["insurance", "build-record", str(named), "--key", public, "--signing-key", private, *declared]):
         clear_cache()
         capsys.readouterr()
         assert main(args) == 0, args
@@ -168,3 +170,37 @@ def test_a_model_name_does_not_open_a_block_in_the_summary(snapshot):
     assert line.startswith("\\" + snapshot.strip()[0])
     stmt["predicate"]["profile"]["model"]["snapshot"] = "grok-4.5"
     assert any(x.startswith("grok-4.5 · ") for x in summary_markdown(stmt).split("\n"))
+
+
+@pytest.mark.parametrize("c", ["\x7f", "\x85", "\x9b", "\u2028", "\u202e"])
+def test_the_json_of_a_score_escapes_the_same_characters_and_reads_back_the_same(run_dir, capsys, c):
+    _signed_with(run_dir, "disclosure.operator", f" Zoë {c}測試")
+    assert main(["score", str(run_dir), "--allow-unverified", "--json"]) == 0
+    out = capsys.readouterr().out
+    assert c not in out and "Zoë" in out and "測試" in out
+    assert json.loads(out)["context"]["operator"].endswith(f" Zoë {c}測試")
+    assert json.loads(json_line(json.dumps(c, ensure_ascii=False))) == c
+
+
+def test_a_yaml_error_in_a_declaration_shows_the_place_on_lines_of_its_own(odd_run, tmp_path, capsys):
+    private, public = map(str, signing_material())
+    bad = tmp_path / "deployment.yaml"
+    bad.write_text("deploymentRef: [a\nname: : x\n", encoding="utf-8")
+    assert main(["insurance", "build-record", str(odd_run), "--key", public, "--signing-key", private, "--declaration", str(bad),
+                 "--out", str(tmp_path / "record")]) == 2
+    err = capsys.readouterr().err.split("while parsing", 1)[1]
+    assert "\\n" not in err and any(line.strip() == "^" for line in err.split("\n"))
+
+
+def test_the_error_notes_of_a_record_stay_on_one_line(odd_run, tmp_path, capsys, monkeypatch):
+    private, public = map(str, signing_material())
+    declaration = tmp_path / "deployment.yaml"
+    declaration.write_text("deploymentRef: D1\ninternalOrExternal: external\nrecommendOrExecute: recommend\ndeclaredBy: deployer\n", encoding="utf-8")
+    record, declared = str(tmp_path / "record"), ["--declaration", str(declaration)]
+    assert main(["insurance", "build-record", str(odd_run), "--key", public, "--signing-key", private, *declared, "--out", record]) == 0
+    monkeypatch.setattr(insurance_cli, "errors_note", lambda *_, **__: "note: whole" + FORGED)
+    monkeypatch.setattr(insurance_cli, "row_error_text", lambda _: "row" + FORGED)
+    capsys.readouterr()
+    assert main(["insurance", "verify-record", record, "--source", str(odd_run), "--key", public, "--source-key", public, *declared]) == 0
+    out = capsys.readouterr().out
+    assert "whole" + SHOWN in out and "row" + SHOWN in out and FORGED not in out

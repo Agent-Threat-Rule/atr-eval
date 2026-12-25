@@ -7,7 +7,7 @@
 - A signer could put a line break into a text of the receipt, such as the model id, the agent's version or the operator. `verify`,
   `gate`, `score`, `compare` and other commands then printed a line that looked like their own, for example "verified with
   trusted key", and `gate` wrote it to the job summary on GitHub. These commands, `share`, `insurance build-record` and
-  `insurance verify-record` now print line ends, control characters and characters that reorder text as escapes. In the
+  `insurance verify-record`, also `score --json`, now print line ends, control characters and characters that reorder text as escapes. In the
   Markdown of `gate` and of the table of shared results, `<` and images are escaped too.
 - Such text can still say anything within its own line. Go by the exit code, or by the last line of `verify`.
 - The files that `export` and `report` write, and the pages that `insurance render`, `readout`, `uw-map`, `c2-page` and
