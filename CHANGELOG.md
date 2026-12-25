@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Specification draft 0.11
+
+The specification text now covers what changed since 0.4.0, in English and Traditional Chinese, with the reasons in Annex D. New
+receipts name specification version 0.11, which matches their `receipt/v0.11` label; before, they named 0.10. The OSCAL export
+names the draft that the receipt states instead of always 0.9.
+
 ### Text from a receipt stays on its line
 
 - A signer could put a line break into a text of the receipt, such as the model id, the agent's version or the operator. `verify`,
