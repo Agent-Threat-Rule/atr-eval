@@ -179,13 +179,13 @@ def _dispatch(args: argparse.Namespace) -> int:
         print("test record: signature ok; recomputed value matches")
         if text := errors_note(signed, [verified_statement(source, args.source_key) for source in args.source]):
             print(text)
+        for row in signed["measured"]["consequences"]:
+            if text := row_error_text(row):
+                print(f"note: {row['label']['en']}: {text}")
         if signed["subject"]["phase"] == "retest":
             sources = [verified_statement(source, args.source_key) for source in args.prior_source]
             if text := errors_note(_prior_record(args.prior, args.key), sources, prior=True):
                 print(text)
-        for row in signed["measured"]["consequences"]:
-            if text := row_error_text(row):
-                print(f"note: {row['label']['en']}: {text}")
         check_record(checks, args, signed)
         if args.max_error_rate is not None:
             check_error_rate(signed, args.max_error_rate)

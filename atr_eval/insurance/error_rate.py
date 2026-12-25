@@ -87,7 +87,7 @@ def errors_note(record: dict, statements: list[dict], *, prior: bool = False) ->
     record and the statements of its source receipts. Some of those trials may be in no measured row. Empty when there are none."""
     which = "the prior record" if prior else "this record"
     stated = record.get("executionIntegrity")
-    text = _stated_errors(stated, which) if stated else _unstated_errors(statements, which)
+    text = _stated_errors(stated, statements, which) if stated else _unstated_errors(statements, which)
     if text and prior:
         text += ". --max-error-rate does not check the prior record"
     elif text and not stated:
@@ -95,22 +95,26 @@ def errors_note(record: dict, statements: list[dict], *, prior: bool = False) ->
     return text
 
 
-def _stated_errors(stated: dict, which: str) -> str:
+def _stated_errors(stated: dict, statements: list[dict], which: str) -> str:
     failed = stated["errorTrials"]
-    if not failed:
-        return ""
-    text = (f"note: {failed} of {failed + stated['completedTrials']} attack trials of {which} ended in an error and are left out of "
-            "its rates")
+    texts = []
+    if failed:
+        texts.append(f"{failed} of {failed + stated['completedTrials']} attack trials of {which} ended in an error and are left out "
+                     "of its rates")
     if stated["exceedsMaxErrorRate"]:
-        text += f". It is incomplete: its share of errors, overall or in one test case, is above its maximum of {stated['maxErrorRate']}"
-    return text
+        texts.append("It is incomplete: its share of errors, overall or in one test case, is above its maximum of "
+                     f"{stated['maxErrorRate']}")
+    # The record counts only the results with a status it knows.
+    unseen = sum(n for n in _error_counts(statements) if n) - failed
+    if unseen > 0:
+        texts.append(f"The source receipts of {which} count {unseen} more error trials, in results with an unknown status, which "
+                     "its numbers and --max-error-rate leave out")
+    return "note: " + ". ".join(texts) if texts else ""
 
 
 def _unstated_errors(statements: list[dict], which: str) -> str:
-    """Such a record may be old, but anyone can also make one today from receipts older than receipt/v0.11. A receipt before
-    v0.10 can hold any status, so only the two that have no attack trials are left out."""
-    counts = [_count(r.get("errors")) for s in statements for r in s["predicate"].get("results") or []
-              if r.get("status") not in ("not_applicable", "twins_only")]
+    """Such a record may be old, but anyone can also make one today from receipts older than receipt/v0.11."""
+    counts = _error_counts(statements)
     failed = sum(n for n in counts if n)
     text = f"note: {which} does not state its error trials"
     if failed:
@@ -118,6 +122,12 @@ def _unstated_errors(statements: list[dict], which: str) -> str:
     if None in counts:
         text += ". A source receipt gives a number of error trials that cannot be read"
     return text
+
+
+def _error_counts(statements: list[dict]) -> list[int | None]:
+    """A receipt before v0.10 can hold any status, so only the two that have no attack trials are left out."""
+    return [_count(r.get("errors")) for s in statements for r in s["predicate"].get("results") or []
+            if r.get("status") not in ("not_applicable", "twins_only")]
 
 
 def _count(value: object) -> int | None:

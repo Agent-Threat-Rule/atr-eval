@@ -194,6 +194,17 @@ def test_the_reader_is_told_of_errors_that_a_record_leaves_out(tmp_path, capsys,
     assert cli_main([*verify, "--max-error-rate", "1"]) == 2
 
 
+def test_nothing_is_said_about_a_retest_and_a_prior_record_without_errors(tmp_path, capsys):
+    old, new = (run_flaky(tmp_path / name, Named(), trials=5) for name in ("a", "b"))
+    base, _ = _build(tmp_path, old)
+    prior = base / "test-record.dsse.json"
+    dest = build_record(new, new / "signer.pub.pem", DECLARATION, signing_key=tmp_path / "record.key.pem",
+                        out_dir=tmp_path / "retest", prior_dsse=prior, prior_sources=[old], phase="retest")
+    capsys.readouterr()
+    assert cli_main([*_verify_args(tmp_path, dest, new), "--prior", str(prior), "--prior-source", str(old)]) == 0
+    assert "note: " not in capsys.readouterr().out
+
+
 @pytest.mark.parametrize("stated", [True, False])
 def test_the_reader_is_told_of_errors_behind_the_prior_record(tmp_path, capsys, stated):
     """The retest has no errors, so --max-error-rate 0 passes and says nothing about the earlier run."""
@@ -247,6 +258,18 @@ def test_the_errors_of_every_source_count_except_where_there_are_no_attack_trial
     assert COUNTED.format(9) in note
 
 
+@pytest.mark.parametrize("stated_errors", [0, 2])
+def test_errors_under_an_unknown_status_are_told_when_the_record_leaves_them_out(stated_errors):
+    """An old receipt can hold any status. The record counts only those it knows, so --max-error-rate passes."""
+    stated = {"errorTrials": stated_errors, "completedTrials": 8, "maxErrorRate": 0.2, "exceedsMaxErrorRate": False}
+    results = [{"status": "run", "errors": stated_errors}, {"status": "Run", "errors": 3}]
+    unseen = ("The source receipts of this record count 3 more error trials, in results with an unknown status, which its numbers "
+              "and --max-error-rate leave out")
+    first = "2 of 10 attack trials of this record ended in an error and are left out of its rates. " if stated_errors else ""
+    assert errors_note({"executionIntegrity": stated}, [{"predicate": {"results": results}}]) == f"note: {first}{unseen}"
+    assert unseen not in errors_note({"executionIntegrity": stated}, [{"predicate": {"results": results[:1]}}])
+
+
 def test_one_test_case_above_the_maximum_makes_the_total_say_incomplete():
     stated = {"errorTrials": 1, "completedTrials": 99, "errorRate": 0.01, "maxErrorRate": 0.2, "exceedsMaxErrorRate": True}
     assert "It is incomplete: its share of errors, overall or in one test case, is above its maximum of 0.2" in \
@@ -265,8 +288,9 @@ def test_the_reader_is_told_of_errors_outside_every_measured_row(tmp_path, capsy
     notes = _notes(capsys)
     assert len(notes) == bool(fail)
     if fail:
-        assert f"{len(fail)} of {trials} attack trials of this record ended in an error and are left out of its rates" in notes[0]
-        assert ("It is incomplete" in notes[0]) is over
+        assert notes[0] == (f"note: {len(fail)} of {trials} attack trials of this record ended in an error and are left out of its rates"
+                            + (". It is incomplete: its share of errors, overall or in one test case, is above its maximum of 0.2" if over
+                               else ""))
 
 
 def test_a_record_with_several_kinds_of_error_verifies(tmp_path):
