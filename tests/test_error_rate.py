@@ -264,7 +264,7 @@ def test_the_errors_of_every_source_count_except_where_there_are_no_attack_trial
 
 
 @pytest.mark.parametrize("stated_errors", [0, 3])
-@pytest.mark.parametrize(("errors", "said"), [((1,), "1"), ((3, 4), "7"), ((3, "many"), "a number that cannot be read"), ((0,), "")])
+@pytest.mark.parametrize(("errors", "said"), [((1,), "1"), ((3, 4), "7"), ((3, "many"), "a number that cannot be read"), (("many",), "a number that cannot be read"), ((0,), "")])
 @pytest.mark.parametrize("prior", [False, True])
 def test_errors_under_an_unknown_status_are_told_when_the_record_leaves_them_out(stated_errors, errors, said, prior):
     """An old receipt can hold any status. The record counts only those it knows, so --max-error-rate passes."""
