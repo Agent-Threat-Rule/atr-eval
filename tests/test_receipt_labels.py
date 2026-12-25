@@ -460,7 +460,10 @@ def test_custom_tests_are_compared_when_their_folder_is_given(custom, tmp_path, 
         assert main(["score", str(run_dir), "--key", _key(), "--atomics", str(folder)]) == (2 if code else 0)
         assert main(["score", str(run_dir), "--allow-unverified", "--atomics", str(folder)]) == (2 if code else 0)
         assert "NOT COMPARED" not in capsys.readouterr().out
-        assert _gate(run_dir) == 0  # the gate has only the shipped tests, so it says that it could not compare
+        gate_args = ["gate", str(run_dir), "--key", _key(), "--fail-on", "none"]
+        assert main([*gate_args, "--atomics", str(folder)]) == code
+        assert "tests pin no version" not in capsys.readouterr().out
+        assert main(gate_args) == 1  # without the folder the run cannot be rescored
         assert "- note: the receipt: 1 of 1 tests pin no version" in capsys.readouterr().out
 
 
