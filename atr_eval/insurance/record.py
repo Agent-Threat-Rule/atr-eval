@@ -18,6 +18,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import (
     Ed25519PublicKey,
 )
 
+from atr_eval.jsonl import json_lines
 from atr_eval.paths import URI_BASE
 from atr_eval.receipt import (
     binds_errors,
@@ -823,9 +824,7 @@ def _check_trials_complete(run_dir: Path) -> None:
         return
     signed_ids = set(signed_verdicts(run_dir))
     seen = set()
-    for line in path.read_text(encoding="utf-8").splitlines():
-        if not line.strip():
-            continue
+    for line in json_lines(path.read_text(encoding="utf-8")):
         row = json.loads(line)
         trial_id = row.get("trial_id")
         if trial_id is None:
