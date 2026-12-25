@@ -350,6 +350,11 @@ def test_a_result_without_a_usable_digest_is_said_without_a_traceback(copy, dige
         assert command(changed) == 0
         shown = capsys.readouterr()
         assert "1 of 5 tests pin no version" in shown.out + shown.err
+    assert _share(changed) == 2  # a share names every test by its digest
+    assert "gives no digest for the test AT-0002" in capsys.readouterr().err
+    ran = copy(_both(_as("v0.9"), lambda stmt: _row(stmt, "AT-0007")["atomic"].update(digest=digest)))
+    assert _rescore(ran) == 1
+    assert "the atomic AT-0007 here is not the one the receipt pins" in capsys.readouterr().out
 
 
 # ------------------------------------------------------------ tests outside the current library --
@@ -395,6 +400,12 @@ def test_the_receipt_around_a_record_is_compared_with_every_shipped_folder(embed
         shown = capsys.readouterr().err
         assert "pin no version" not in shown
         assert (f"{atomic.id}: goalEffect is 'unknown'" in shown) is (code == 2)
+        assert main(["insurance", "build-record", str(embedded), "--key", _key(), "--signing-key", str(signing_material()[0]),
+                     "--declaration", str(embedded / "deployment.yaml"), "--scenario", "C2", "--prior", str(record / "receipt.dsse.json"),
+                     "--prior-source", str(embedded), "--out", str(tmp_path / f"retest-{i}")]) == code
+        shown = capsys.readouterr().err
+        assert "pin no version" not in shown
+        assert (f"prior embedded receipt: {atomic.id}: goalEffect is 'unknown'" in shown) is (code == 2)
 
 
 def test_an_error_without_evidence_and_with_an_unknown_pin_is_said(copy, capsys):
@@ -506,10 +517,17 @@ def test_every_shipped_test_agrees_with_itself_and_every_field_is_compared():
 ])
 def test_a_missing_or_differently_typed_field_is_a_difference(change):
     [atomic] = _library("AT-0007")
-    assert atomic.data["version"] == 2
+    atomic = replace(atomic, data={**atomic.data, "version": 2})
     row = json.loads(json.dumps(result_base(atomic)))
     change(row)
     assert len(label_problems({"predicate": {"results": [row]}}, [atomic])) == 1
+
+
+def test_the_id_and_the_digest_must_be_of_one_test():
+    first, second = _library("AT-0001", "AT-0007")
+    row = json.loads(json.dumps(result_base(first)))
+    row["atomic"]["digest"]["sha256"] = second.digest
+    assert "AT-0001" in (not_compared({"predicate": {"results": [row]}}, [first, second]) or "")
 
 
 def test_a_result_without_a_digest_cannot_be_compared_and_is_named():

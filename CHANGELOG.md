@@ -14,8 +14,8 @@
 - A test this copy does not have cannot be compared. The commands say so, and the exit code stays as it was. `gate`, `export`
   and `report` know the shipped tests only. They still do not rescore, so `gate --effects` relies on the signer's word for
   a test it could not compare.
-- `verify` no longer ends in a traceback when a test in a v0.9 receipt has a missing or malformed digest. The test counts as
-  one this copy does not have.
+- `verify --rescore` and `score` no longer end in a traceback when a test in a v0.9 receipt has a missing or malformed digest.
+  The test counts as one this copy does not have. `share` refuses such a receipt.
 - `verify` without `--rescore` does not compare these fields. Other fields of a receipt are not covered by this change.
 
 ### Reference run key
