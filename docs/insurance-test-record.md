@@ -161,7 +161,8 @@ their own. `verify-record` prints the tier of the source key and of the key that
 A `self-signed` tier is information, not a failure.
 
 A `--reference-run` is checked with `--reference-key`, or else with the source key, never with a key found in a folder. It
-can make a row claim-eligible, so with a policy its key must have a trusted tier unless it is the source key.
+can make a row claim-eligible, so with a policy its key must have a trusted tier unless it is the source key. The
+`recordVerifyCommand` in the record names the reference run, and also `--reference-key` when another key signed it.
 
 A `--log-key` given with a policy must be listed there as `log-operator`: see
 [freshness-and-logs.md](freshness-and-logs.md#is-the-receipt-in-a-public-log).
