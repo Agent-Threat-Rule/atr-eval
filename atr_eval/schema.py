@@ -1,4 +1,4 @@
-"""JSON Schema validation for atomics, profiles, receipt predicates, re-performance statements and shares (draft 0.9)."""
+"""JSON Schema validation for atomics, profiles, receipt predicates, re-performance statements, shares and Test Records."""
 
 from __future__ import annotations
 
