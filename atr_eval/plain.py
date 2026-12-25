@@ -5,13 +5,13 @@ from __future__ import annotations
 
 import unicodedata
 
-_KEPT = "\u200c\u200d"  # joiners, which some scripts and emoji need inside a word
-_HIDDEN = {"Cc", "Cf", "Cs", "Zl", "Zp"}  # control, invisible formatting such as right-to-left overrides, half pairs, line ends
+_ENDS_OR_STEERS = {"Cc", "Cs", "Zl", "Zp"}  # control characters, half pairs, line and paragraph separators
+_REORDERS = frozenset("\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069")  # not the marks and joiners that honest text needs
 
 
 def plain(text: str) -> str:
     """The text with every character that could end the line, steer a terminal or reorder the text written as an escape."""
-    return "".join(ascii(c)[1:-1] if c not in _KEPT and unicodedata.category(c) in _HIDDEN else c for c in text)
+    return "".join(ascii(c)[1:-1] if c in _REORDERS or unicodedata.category(c) in _ENDS_OR_STEERS else c for c in text)
 
 
 def markdown_line(text: str) -> str:

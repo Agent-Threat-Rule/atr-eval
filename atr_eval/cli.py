@@ -12,6 +12,7 @@ import tempfile
 import threading
 from pathlib import Path
 
+import yaml
 from cryptography.exceptions import InvalidSignature
 
 from .atomics import (
@@ -1022,7 +1023,10 @@ def main(argv: list[str] | None = None) -> int:
         _say("atr-eval: the signature does not verify with this key: the receipt was signed with another key, or changed after signing")
         return 2
     except (AgentConfigError, FileNotFoundError, ValueError, ShareRefused) as e:
-        _say(f"atr-eval: {e}")
+        if isinstance(e.__cause__, yaml.YAMLError):  # the reader's own file, and the place is shown on lines of its own
+            print(f"atr-eval: {e}", file=sys.stderr)
+        else:
+            _say(f"atr-eval: {e}")
         return 2
 
 
