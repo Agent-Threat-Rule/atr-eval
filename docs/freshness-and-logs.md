@@ -82,7 +82,9 @@ out. An `atr-eval` from before this change adds entries without a hash, which br
 ## Is the receipt in a public log?
 
 `verify --log-proof proof.json` checks an RFC 6962 inclusion proof. The leaf is the signed payload of the
-receipt: the decoded `payload` of `receipt.dsse.json`, whose SHA-256 a Test Record states as `receiptPayloadSha256`. The signature
+receipt: the decoded `payload` of `receipt.dsse.json`, whose SHA-256 a Test Record in a file of its own states as
+`receiptPayloadSha256`. (A Test Record inside a receipt cannot hold the hash of that receipt: it states the hash of the receipt
+without the record.) The signature
 is not in the leaf, so the log shows that this content was logged, not which signature it had. The command checks the signature
 of the receipt you have with `--key`.
 

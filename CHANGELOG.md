@@ -122,7 +122,7 @@ the hash of the one before it. A log from before this change is continued; its o
 pre-registration is now read when the run starts, so a missing or unreadable file stops the run before any trial.
 
 The run log (`receiptPayloadSha256`), a challenge's `usedBy` and a proof file (`byReceiptPayloadSha256`) name a receipt by the
-SHA-256 of its signed payload, as a Test Record does, and the leaf of an inclusion proof is that payload. Formatting
+SHA-256 of its signed payload, as a separate Test Record does, and the leaf of an inclusion proof is that payload. Formatting
 `receipt.dsse.json` again no longer makes these checks fail. The signature is not part of the hash, so a log entry does not show
 which signature the receipt had. A run log, registry or proof written by an unreleased `main` before this change used the
 SHA-256 of the file and no longer matches. The signer's own ledger, and the `priorRuns` that a receipt takes from it, still use
