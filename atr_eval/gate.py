@@ -32,16 +32,47 @@ class GateResult:
     rows: list[dict] = field(default_factory=list)
 
 
-def baseline_from_ref(ref_and_path: str, trusted_key: Path, cwd: Path | None = None) -> dict:
-    """A baseline statement read from git (for example main:atr-eval-baseline), never from the working tree."""
+def baseline_from_ref(ref_and_path: str, trusted_key: Path, cwd: Path | None = None, evidence_to: Path | None = None) -> dict:
+    """A baseline statement read from git (for example main:atr-eval-baseline), never from the working tree. When git also has
+    its evidence, the whole run folder is written to `evidence_to`, for the caller to verify."""
     ref, _, path = ref_and_path.partition(":")
     if not ref or not path:
         raise ValueError("--baseline-ref takes REF:PATH, for example main:atr-eval-baseline")
     target = path if path.endswith(".json") else f"{path.rstrip('/')}/receipt.dsse.json"
-    proc = subprocess.run(["git", "show", f"{ref}:{target}"], capture_output=True, text=True, cwd=cwd, check=False)
+    raw = _git(["show", f"{ref}:{target}"], cwd, f"cannot read {target} at {ref}")
+    stmt = verify_envelope(json.loads(raw), trusted_key.read_text(encoding="utf-8"))
+    if evidence_to is not None:
+        _copy_run(f"{ref}:{target.rpartition('/')[0]}", evidence_to, cwd)
+    return stmt
+
+
+def _git(args: list[str], cwd: Path | None, failed: str, stdin: bytes = b"") -> bytes:
+    proc = subprocess.run(["git", *args], capture_output=True, cwd=cwd, check=False, input=stdin)
     if proc.returncode != 0:
-        raise ValueError(f"cannot read {target} at {ref}: {proc.stderr.strip()[:200]}")
-    return verify_envelope(json.loads(proc.stdout), trusted_key.read_text(encoding="utf-8"))
+        raise ValueError(f"{failed}: {proc.stderr.decode(errors='replace').strip()[:200]}")
+    return proc.stdout
+
+
+def _copy_run(tree: str, dest: Path, cwd: Path | None) -> None:
+    """Write a run folder in git to `dest`, byte for byte (`git archive` could change line endings). Nothing is written when
+    it has no evidence."""
+    failed = f"cannot read the files of {tree}"
+    listed = _git(["ls-tree", "-r", "-z", "--full-tree", tree], cwd, failed).decode("utf-8", "surrogateescape")
+    files = [(meta.split()[2], name) for meta, _, name in (entry.partition("\t") for entry in listed.split("\0") if entry)
+             if meta.split()[1] == "blob"]
+    if not any(name.startswith("evidence/") for _, name in files):
+        return
+    out = _git(["cat-file", "--batch"], cwd, failed, "".join(f"{blob}\n" for blob, _ in files).encode())
+    at = 0
+    for _, name in files:
+        end = out.index(b"\n", at)
+        size = int(out[at:end].split()[2])
+        if ".." in Path(name).parts or Path(name).is_absolute():
+            raise ValueError(f"{failed}: unexpected file name {name!r}")
+        target = dest / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(out[end + 1:end + 1 + size])
+        at = end + 2 + size  # git ends every object with a newline
 
 
 def _counts(stmt: dict, effects: set[str] | None) -> dict[str, tuple[int, int]]:
