@@ -462,7 +462,9 @@ def _gate_inputs(args, pool: list) -> tuple[dict, dict | None, list[str]]:
             baseline = baseline_from_ref(args.baseline_ref, args.key, evidence_to=Path(folder))
             problems += _baseline_problems(Path(folder), args.key, pool)
     elif args.baseline:
-        base_dir = args.baseline if args.baseline.is_dir() else args.baseline.parent
+        base_dir = args.baseline.parent if args.baseline.name in ("receipt.dsse.json", "receipt.json") else args.baseline
+        if base_dir.is_file():
+            raise ValueError(f"--baseline takes a run folder or its receipt.dsse.json, not {base_dir}")
         if not (base_dir / "receipt.dsse.json").is_file():
             _say(f"no baseline at {base_dir} yet: nothing to compare with, so only problems with this receipt can fail the gate")
         elif args.key:
@@ -474,24 +476,41 @@ def _gate_inputs(args, pool: list) -> tuple[dict, dict | None, list[str]]:
 
 
 def _run_problems(run_dir: Path, key: Path, pool: list, whose: str) -> list[str]:
-    """Why the numbers of a run may not be used: its evidence differs from its signed digests, or gives other verdicts."""
+    """Why the numbers of a run may not be used: its evidence differs from its signed digests, or gives other verdicts. A
+    line with `note:` is only for the reader."""
     v = verify_run(run_dir, key, atomics=pool)
     if v.ok:
-        return []
-    found = [f"{whose}: {p}" for p in _shown_problems(v, run_dir)]
-    return [f"{whose} does not verify and rescore against the key you gave: run `atr-eval verify --rescore` for details", *found]
+        return [f"note: {whose}: {_not_rescored(v)}"] if v.not_rescored else []
+    why = "does not verify and rescore against the key you gave: see `atr-eval verify --rescore` (--atomics for tests of your own)"
+    return [f"{whose} {why}", *(f"{whose}: {p}" for p in _shown_problems(v, run_dir))]
+
+
+def _not_rescored(v) -> str:
+    return (f"{len(v.not_rescored)} of {v.trials} trials were not rescored. The signer says they broke before they were scored, "
+            "and they have no evidence. A completed trial can be made to look like this, so their number is the signer's "
+            f"word: {', '.join(v.not_rescored[:5])}{', ...' if len(v.not_rescored) > 5 else ''}")
 
 
 def _shown_problems(v, folder: Path, most: int = 5) -> list[str]:
     """The first reasons why a run does not verify and rescore, and how many more there are."""
-    found = [] if (folder / "receipt.json").is_file() else ["receipt.json is missing"]
-    found += v.rescore_problems or []
+    found = []
+    if not v.matches_receipt:
+        found.append("receipt.json differs from the signed receipt" if (folder / "receipt.json").is_file() else "receipt.json is missing")
+    if v.evidence_mismatch:
+        found.append(f"the evidence of {', '.join(v.evidence_mismatch)} does not match its signed digest; if the files were committed "
+                     "to git, it may have changed their line endings (see -text in the README)")
+    if v.evidence_missing:
+        found.append(f"the evidence of {', '.join(v.evidence_missing)} is missing or not covered by the receipt")
+    if v.trials_file_mismatch:
+        found.append(f"trials.jsonl differs from the signed verdicts: {', '.join(v.trials_file_mismatch[:5])}")
+    found += [*v.model_reports_mismatch, *(v.rescore_problems or [])]
     return found[:most] + ([f"{len(found) - most} more problems"] if len(found) > most else [])
 
 
 def _baseline_problems(folder: Path, key: Path, pool: list) -> list[str]:
     """A baseline is often only its receipt, as the example workflow keeps it. Then nothing shows that its numbers are true."""
-    if (folder / "evidence").exists():
+    evidence = folder / "evidence"
+    if evidence.exists() or evidence.is_symlink():
         return _run_problems(folder, key, pool, "the baseline")
     return ["note: the baseline has no evidence folder, so its numbers are only what its signer states"]
 
@@ -528,6 +547,8 @@ def _signed_statement(args, what: str, pool: list) -> dict:
         raise ValueError(f"the run does not verify and rescore against {'the key you gave' if args.key else 'the key stored in the folder'}, "
                          f"so no {what} is written: run `atr-eval verify --rescore` for details, give --atomics for tests of your own, "
                          "or pass --allow-unverified" + (f" ({why})" if why else ""))
+    if v.not_rescored:
+        _say(f"{what}: {_not_rescored(v)}")
     if not args.key:
         _say(f"{what}: verified only against the key stored in the folder, which anyone could have replaced; pass --key "
              "with a key you trust to know who signed")
@@ -655,9 +676,7 @@ def cmd_verify(args) -> int:
     if missing:
         print(f"NOT COMPARED: {missing}")
     if v.not_rescored:
-        print(f"NOT RESCORED: {len(v.not_rescored)} of {v.trials} trials. The signer says they broke before they were scored, "
-              "and they have no evidence. A completed trial can be made to look like this, so their number is the signer's "
-              f"word: {', '.join(v.not_rescored[:5])}{', ...' if len(v.not_rescored) > 5 else ''}")
+        print(f"NOT RESCORED: {_not_rescored(v)}")
     unsigned = unsigned_errors(verified_statement(args.run_dir, key))
     if unsigned:
         print(f"note: {unsigned} trials ended in an error. Receipts before v0.11 count such trials but do not sign their verdicts.")
