@@ -12,7 +12,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
 from .atomics import Atomic
-from .evidence_checks import errored_successes
+from .evidence_checks import errored_successes, leaves_out_twins, left_out_twins
 from .model_identity import summarize
 from .receipt import WrongKeyType, binds_errors, key_id, verify_envelope
 from .rescore import rescore_run
@@ -31,7 +31,7 @@ class Verdict:
     trials_file_mismatch: list[str] = field(default_factory=list)
     model_reports_mismatch: list[str] = field(default_factory=list)
     rescore_problems: list[str] | None = None  # None: not rescored
-    errored_successes: str | None = None  # a line on error trials that reached the goal; no problem, and only when rescored
+    notes: list[str] = field(default_factory=list)  # what a reader should know and is no problem
     not_rescored: list[str] = field(default_factory=list)  # signed as broken before scoring, with no evidence to recompute
     trials: int = 0
     signature_only: bool = False
@@ -109,7 +109,9 @@ def check_evidence(stmt: dict, verdicts: dict[str, tuple[Path, dict]]) -> tuple[
                 continue
             (checked if _combined_digest(dirs) == want else mismatch).append(_label(aid, benign, errors))
     # receipts before v0.11 do not sign their error trials, so for them only trials without an error must be covered
-    missing += [_label(*side) for side in sorted(unsigned) if binds_errors(stmt) or not side[2]]
+    left_out = {r["atomic"]["id"] for r in stmt["predicate"]["results"] if leaves_out_twins(stmt, r)}
+    missing += [_label(*side) for side in sorted(unsigned)
+                if binds_errors(stmt) or not (side[2] or (side[1] and side[0] in left_out))]
     return checked, mismatch, missing
 
 
@@ -198,7 +200,7 @@ def verify_run(run_dir: Path, trusted_key: Path | None = None, atomics: list[Ato
     return Verdict(**common, evidence_checked=checked, evidence_mismatch=mismatch, evidence_missing=missing,
                    trials_file_mismatch=check_trials_file(run_dir, verdicts, every_row=binds_errors(stmt)),
                    model_reports_mismatch=check_model_reports(stmt, verdicts), rescore_problems=problems, trials=len(verdicts),
-                   errored_successes=errored_successes(verdicts) if atomics is not None else None,
+                   notes=[n for n in (left_out_twins(stmt, verdicts), errored_successes(verdicts) if atomics is not None else None) if n],
                    not_rescored=[] if atomics is None else [t for t, (d, v) in sorted(verdicts.items()) if broke_before_scoring(d, v)])
 
 

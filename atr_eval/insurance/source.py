@@ -93,8 +93,8 @@ def load_verified_run(
     statement = verify_envelope(envelope, pem)
     if atomics is not None:
         check_labels(statement, atomics, run_dir.name)
-    if verdict.errored_successes:
-        print(f"atr-eval: {run_dir.name}: {verdict.errored_successes}", file=sys.stderr)
+    for note in verdict.notes:
+        print(f"atr-eval: {run_dir.name}: {note}", file=sys.stderr)
     from atr_eval.verify import same_public_key
     folder_key = run_dir / "signer.pub.pem"
     external = bool(external_trust) and trusted_key is not None and not same_public_key(Path(trusted_key), folder_key)
