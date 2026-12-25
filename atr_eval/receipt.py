@@ -167,6 +167,10 @@ class WrongKeyType(TypeError, ValueError):
     """The key given to check a signature is not an Ed25519 public key. A ValueError too, so the CLI reports it."""
 
 
+class NotAStatement(ValueError):
+    """The signature verifies, but what was signed is not a JSON object."""
+
+
 def verify_envelope(envelope: dict, public_pem: str) -> dict:
     """Return the statement if the signature verifies; raise otherwise."""
     public = serialization.load_pem_public_key(public_pem.encode())
@@ -177,14 +181,14 @@ def verify_envelope(envelope: dict, public_pem: str) -> dict:
     public.verify(base64.b64decode(sig), _pae(payload_type, body))
     statement = json.loads(body)
     if not isinstance(statement, dict):
-        raise ValueError("the signed payload is not a JSON object")  # noqa: TRY004  (callers refuse bad input by ValueError)
+        raise NotAStatement("the signed payload is not a JSON object")
     return statement
 
 
 def _envelope_parts(envelope: object) -> tuple[str, str, str]:
     """The payload, its type and the first signature. Anyone can edit an envelope, so a wrong shape is an error to report."""
     if not isinstance(envelope, dict):
-        raise ValueError("the envelope is not a JSON object")  # noqa: TRY004
+        raise ValueError("the envelope is not a JSON object")  # noqa: TRY004  (callers refuse bad input by ValueError)
     signatures = envelope.get("signatures") or []
     if not signatures:
         raise ValueError("envelope has no signatures")
