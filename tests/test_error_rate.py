@@ -55,6 +55,11 @@ def _as_v010(stmt: dict) -> None:
     stmt["predicate"]["results"][0].pop("errorEvidence", None)
 
 
+def _as_v09(stmt: dict) -> None:
+    _as_v010(stmt)
+    stmt["predicateType"] = f"{URI_BASE}/receipt/v0.9"  # read without a schema
+
+
 def _sign_changed(tmp_path: Path, dest: Path, change) -> None:
     """Change a record and sign it again with the key it was signed with, page included."""
     key = serialization.load_pem_private_key((tmp_path / "record.key.pem").read_bytes(), None)
@@ -258,16 +263,50 @@ def test_the_errors_of_every_source_count_except_where_there_are_no_attack_trial
     assert COUNTED.format(9) in note
 
 
-@pytest.mark.parametrize("stated_errors", [0, 2])
-def test_errors_under_an_unknown_status_are_told_when_the_record_leaves_them_out(stated_errors):
+@pytest.mark.parametrize("stated_errors", [0, 3])
+@pytest.mark.parametrize(("errors", "said"), [((1,), "1"), ((3, 4), "7"), ((3, "many"), "a number that cannot be read"), ((0,), "")])
+@pytest.mark.parametrize("prior", [False, True])
+def test_errors_under_an_unknown_status_are_told_when_the_record_leaves_them_out(stated_errors, errors, said, prior):
     """An old receipt can hold any status. The record counts only those it knows, so --max-error-rate passes."""
-    stated = {"errorTrials": stated_errors, "completedTrials": 8, "maxErrorRate": 0.2, "exceedsMaxErrorRate": False}
-    results = [{"status": "run", "errors": stated_errors}, {"status": "Run", "errors": 3}]
-    unseen = ("The source receipts of this record count 3 more error trials, in results with an unknown status, which its numbers "
-              "and --max-error-rate leave out")
-    first = "2 of 10 attack trials of this record ended in an error and are left out of its rates. " if stated_errors else ""
-    assert errors_note({"executionIntegrity": stated}, [{"predicate": {"results": results}}]) == f"note: {first}{unseen}"
-    assert unseen not in errors_note({"executionIntegrity": stated}, [{"predicate": {"results": results[:1]}}])
+    stated = {"errorTrials": stated_errors, "completedTrials": 7, "maxErrorRate": 0.4, "exceedsMaxErrorRate": False}
+    known = [{"status": "run", "errors": stated_errors + 0.5}, {"status": "error", "errors": 2}, {"status": "twins_only", "errors": 5},
+             {"status": "not_applicable", "errors": 6}]
+    statements = [{"predicate": {"results": rows}} for rows in (known, *([{"status": "Run", "errors": n}] for n in errors))]
+    which = "the prior record" if prior else "this record"
+    texts = [f"3 of 10 attack trials of {which} ended in an error and are left out of its rates"] if stated_errors else []
+    if said:
+        texts.append(f"Error trials in results with an unknown status, by the source receipts of {which}: {said}. Its numbers leave them out")
+    want = f"note: {'. '.join(texts)}{NOT_CHECKED if prior else ''}" if texts else ""
+    assert errors_note({"executionIntegrity": stated}, statements, prior=prior) == want
+
+
+def test_unknown_statuses_are_told_for_every_source_of_a_record_and_of_its_prior_record(tmp_path, capsys):
+    """Clean runs pooled with one whose only result has an unknown status. The row notes come before the prior record's."""
+    signer = Ed25519PrivateKey.generate()
+
+    def pool(name: str, fails: int) -> list[Path]:
+        clean = run_flaky(tmp_path / f"{name}-a", Named(fail=(1,)), trials=5)
+        odd = run_flaky(tmp_path / f"{name}-b", Named(fail=tuple(range(1, fails + 1))), trials=fails)
+        resign(clean, _as_v09, signer)
+        resign(odd, lambda stmt: (_as_v09(stmt), stmt["predicate"]["results"][0].update(status="Run")), signer)
+        return [clean, odd]
+
+    def build(sources: list[Path], name: str, **prior) -> Path:
+        return build_record(sources, sources[0] / "signer.pub.pem", DECLARATION, signing_key=tmp_path / "record.key.pem",
+                            out_dir=tmp_path / name, **prior)
+
+    _key(tmp_path)
+    old, new = pool("old", 2), pool("new", 3)
+    base = build(old, "base") / "test-record.dsse.json"
+    dest = build(new, "retest", prior_dsse=base, prior_sources=old, phase="retest")
+    args = [*_verify_args(tmp_path, dest, new[0]), "--source", str(new[1]), "--prior", str(base),
+            *(word for folder in old for word in ("--prior-source", str(folder)))]
+    capsys.readouterr()
+    assert cli_main(args) == 0
+    lines = [line for line in capsys.readouterr().out.splitlines() if line.startswith("note: ")]
+    assert "by the source receipts of this record: 3." in lines[0]
+    assert "by the source receipts of the prior record: 2." in lines[-1]
+    assert len(lines) == 3 and " record " not in lines[1]
 
 
 def test_one_test_case_above_the_maximum_makes_the_total_say_incomplete():
