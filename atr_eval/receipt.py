@@ -167,14 +167,37 @@ class WrongKeyType(TypeError, ValueError):
     """The key given to check a signature is not an Ed25519 public key. A ValueError too, so the CLI reports it."""
 
 
+class NotAStatement(ValueError):
+    """The signature verifies, but what was signed is not a JSON object."""
+
+
 def verify_envelope(envelope: dict, public_pem: str) -> dict:
     """Return the statement if the signature verifies; raise otherwise."""
     public = serialization.load_pem_public_key(public_pem.encode())
     if not isinstance(public, Ed25519PublicKey):
         raise WrongKeyType("the key is not an Ed25519 public key (ATR Eval receipts are signed with Ed25519)")
-    body = base64.b64decode(envelope["payload"])
-    sigs = envelope.get("signatures") or []
-    if not sigs:
+    payload, payload_type, sig = _envelope_parts(envelope)
+    body = base64.b64decode(payload)
+    public.verify(base64.b64decode(sig), _pae(payload_type, body))
+    statement = json.loads(body)
+    if not isinstance(statement, dict):
+        raise NotAStatement("the signed payload is not a JSON object")
+    return statement
+
+
+def _envelope_parts(envelope: object) -> tuple[str, str, str]:
+    """The payload, its type and the first signature. Anyone can edit an envelope, so a wrong shape is an error to report."""
+    if not isinstance(envelope, dict):
+        raise ValueError("the envelope is not a JSON object")  # noqa: TRY004  (callers refuse bad input by ValueError)
+    signatures = envelope.get("signatures") or []
+    if not signatures:
         raise ValueError("envelope has no signatures")
-    public.verify(base64.b64decode(sigs[0]["sig"]), _pae(envelope["payloadType"], body))
-    return json.loads(body)
+    first = signatures[0] if isinstance(signatures, list) else None
+    return (_text("payload", envelope.get("payload")), _text("payloadType", envelope.get("payloadType")),
+            _text("signature", first.get("sig") if isinstance(first, dict) else None))
+
+
+def _text(name: str, value: object) -> str:
+    if not isinstance(value, str):
+        raise ValueError(f"the envelope's {name} is not text")  # noqa: TRY004
+    return value
