@@ -22,6 +22,7 @@ from .insurance.trust_policy import (
     is_sha256,
     load_trust_policy,
     public_key_sha256,
+    require_role,
 )
 from .release_manifest import check_release, load_release_manifest
 from .verify import verified_statement
@@ -54,10 +55,10 @@ class ReaderChecks:
 
 def load_checks(args: argparse.Namespace, received: list[Path], signing_keys: list[Path]) -> ReaderChecks:
     """Read the flags, before anything else is checked. `received` are the folders under test and `signing_keys` the keys
-    they are checked with: neither may also supply what the reader checks them against."""
+    they are checked with: neither may also supply the trust policy, the release manifest or the key of either."""
     policy_path, policy_key = args.trust_policy, args.trust_policy_key
     manifest_path, manifest_key = getattr(args, "release_manifest", None), getattr(args, "manifest_key", None)
-    expect_set = getattr(args, "expect_set", None)
+    expect_set, log_key = getattr(args, "expect_set", None), getattr(args, "log_key", None)
     if policy_key is not None and policy_path is None:
         raise TrustPolicyError("--trust-policy-key needs --trust-policy")
     if (manifest_path is None) != (manifest_key is None):
@@ -72,6 +73,12 @@ def load_checks(args: argparse.Namespace, received: list[Path], signing_keys: li
         policy = load_trust_policy(policy_path, policy_signer_key=policy_key)
         signed = _signed_by("trust policy", policy_path, policy_key, signing_keys) if policy_key else "not signed, taken as your own"
         origin.append(f"trust policy: digest {policy.digest}; {signed}")
+    if policy is not None and log_key is not None:
+        require_role(policy, log_key, "log-operator", "the --log-key")
+        log_sha = public_key_sha256(log_key)
+        origin.append(f"log key: {log_sha} (listed as log-operator in your trust policy)")
+        if policy_key is not None and public_key_sha256(policy_key) == log_sha:
+            origin.append("note: the log key also signed your trust policy, so the log and the policy come from the same party")
     if manifest_path is not None and manifest_key is not None:
         manifest = load_release_manifest(manifest_path, manifest_key, trust_policy=policy)
         signed = _signed_by("release manifest", manifest_path, manifest_key, signing_keys)
@@ -130,6 +137,8 @@ def check_record(checks: ReaderChecks, args: argparse.Namespace, record: dict) -
             _print_tier("reference run key", reference_key, checks.policy)
         if not source.trusted and any(r["verified"]["trustedKey"] for r in record["source"]["receipts"]):
             print("note: whoever built the record marked the source key as trusted; your trust policy does not")
+        if args.log_key is not None and public_key_sha256(args.log_key) == public_key_sha256(args.key):
+            print("note: the log key also signed this Test Record, so the log and the record come from the same party")
     # A prior record may cover another set, and the record says so itself, so --expect-set is only for its own sources.
     runs = [(f"source {n}", folder, args.source_key, checks.expect_set) for n, folder in enumerate(args.source, 1)]
     runs += [(f"prior source {n}", folder, args.source_key, None) for n, folder in enumerate(args.prior_source or [], 1)]
