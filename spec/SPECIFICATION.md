@@ -8,7 +8,7 @@ law or framework. It is not a voluntary consensus standard in the sense of OMB C
 Machine-readable parts, all JSON Schema 2020-12: `schemas/profile.schema.json`, `schemas/atomic.schema.json`,
 `schemas/receipt-predicate.schema.json`, `schemas/reperformance-predicate.schema.json`, `schemas/test-record.schema.json` and
 `schemas/share.schema.json`; `schemas/receipt-predicate-0.9.schema.json` is kept for older receipts. The reference runner is ATR
-Eval (`atr-eval` 0.4.1); atomic library 0.9.2 ships with it in `atr_eval/library/` (0.9.1 is kept in `superseded/`). A Traditional Chinese translation is
+Eval (`atr-eval` 0.5.0); atomic library 0.9.2 ships with it in `atr_eval/library/` (0.9.1 is kept in `superseded/`). A Traditional Chinese translation is
 in `SPECIFICATION.zh-TW.md`; where the two differ, this English text governs. The maintainers' disclosure of interests
 is in `../DISCLOSURES.md`.
 
