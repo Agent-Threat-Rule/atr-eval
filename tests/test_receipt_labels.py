@@ -7,6 +7,7 @@ import json
 import shutil
 import subprocess
 from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -442,6 +443,21 @@ def test_a_missing_or_differently_typed_field_is_a_difference(change):
     row = json.loads(json.dumps(result_base(atomic)))
     change(row)
     assert len(label_problems({"predicate": {"results": [row]}}, [atomic])) == 1
+
+
+def test_a_result_without_a_digest_cannot_be_compared_and_is_named():
+    """A v0.9 receipt is not checked against a schema, so a field can be missing."""
+    [atomic] = _library("AT-0007")
+    for digest in ({}, {"digest": None}, {"digest": {}}):
+        stmt = {"predicate": {"results": [{"atomic": {"id": "AT-0007", "version": 2, **digest}, "goalEffect": "unknown"}]}}
+        assert label_problems(stmt, [atomic]) == []
+        assert "AT-0007" in (not_compared(stmt, [atomic]) or "")
+
+
+def test_a_test_that_names_no_atr_rule_has_an_empty_list():
+    [atomic] = _library("AT-0007")
+    techniques = {k: v for k, v in atomic.data["techniques"].items() if k != "atr"}
+    assert result_base(replace(atomic, data={**atomic.data, "techniques": techniques}))["techniques"]["atr"] == []
 
 
 # ------------------------------------------------------------ published receipts --
