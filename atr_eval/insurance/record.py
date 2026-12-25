@@ -525,7 +525,9 @@ def _load_prior(
     try:
         envelope = json.loads(path.read_text(encoding="utf-8"))
         statement = verify_envelope(envelope, public_pem)
-    except (InvalidSignature, ValueError, OSError) as exc:
+    except InvalidSignature as exc:
+        raise SourceError("prior record not verified: its signature does not verify with the Test Record key") from exc
+    except (ValueError, OSError) as exc:
         raise SourceError("prior record not verified") from exc
     if not isinstance(statement.get("predicate"), dict):
         raise SourceError("prior record not verified")
@@ -536,11 +538,11 @@ def _load_prior(
         raise SourceError("prior record not verified")
     if subject.get("scenario") != scenario:
         raise SourceError("prior record not verified")
+    if embedded and len(source_dirs) != 1:
+        raise SourceError("prior record not verified: a record inside a receipt has that one run as its source")
     sources = [load_verified_run(folder, source_key, external_trust=external_trust, trust_policy=trust_policy) for folder in source_dirs]
     for folder in source_dirs:
         _check_trials_complete(folder)
-    if embedded and len(sources) != 1:
-        raise SourceError("prior record not verified: a record inside a receipt has that one run as its source")
     _phase_and_scenario(signed, sources)
     signer = key_id(_public_from_pem(public_pem))
     bound = [_statement_sha256(_without_test_record(statement))] if embedded else None

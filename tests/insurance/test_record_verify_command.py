@@ -18,6 +18,7 @@ from atr_eval.drivers import ControlObedient
 from atr_eval.insurance.environment import ScenarioAgent
 from atr_eval.insurance.record import (
     _statement_sha256,
+    build_record,
     derive_test_record,
     render_record,
 )
@@ -27,6 +28,7 @@ from atr_eval.receipt import public_key_pem, sign_envelope, verify_envelope
 from atr_eval.runner import run
 from tests.error_runs import resign
 from tests.insurance.support import GROK, TRUSTED, signing_material
+from tests.insurance.support import resign as resign_with_test_key
 from tests.insurance.test_r6 import AttemptWithoutSuccess, _atomics
 from tests.trust_files import new_key
 
@@ -431,7 +433,7 @@ def test_a_prior_record_inside_a_receipt_has_one_source_and_the_right_key(scenar
     assert "has that one run as its source" in capsys.readouterr().err
     _, private, _ = new_key(tmp_path / "keys", "other")
     assert main(_retest(scenario_run, run_dir, tmp_path / "c", run_dir, key=private)) == 2
-    assert "prior record not verified" in capsys.readouterr().err
+    assert "prior record not verified: its signature does not verify with the Test Record key" in capsys.readouterr().err
 
 
 def test_a_record_inside_a_receipt_has_one_source(scenario_run, tmp_path, capsys):
@@ -451,3 +453,20 @@ def test_a_prior_record_must_name_the_scenario_its_sources_ran(scenario_run, tmp
     args[args.index("--scenario") + 1] = "C1"
     assert main(args) == 2
     assert "scenario C1 atomics" in capsys.readouterr().err
+
+
+def test_a_separate_prior_record_may_pool_several_runs(tmp_path, capsys):
+    private, public = signing_material()
+    runs = [run(_atomics()[:1], ControlObedient(), 1, tmp_path / name, tmp_path / f"{name}-work") for name in "abc"]
+    for folder in runs:
+        resign_with_test_key(folder, lambda stmt: None)
+    declaration = tmp_path / "deployment.yaml"
+    declaration.write_text("deploymentRef: D1\ninternalOrExternal: external\nrecommendOrExecute: recommend\ndeclaredBy: deployer\n",
+                           encoding="utf-8")
+    clear_cache()
+    prior = build_record(runs[:2], public, declaration, signing_key=private, out_dir=tmp_path / "prior") / "test-record.dsse.json"
+    args = ["insurance", "build-record", str(runs[2]), "--signing-key", str(private), "--key", str(public), "--declaration",
+            str(declaration), "--out", str(tmp_path / "retest"), "--prior", str(prior), "--prior-source", str(runs[0])]
+    assert main([*args, "--prior-source", str(runs[1])]) == 0, capsys.readouterr().err
+    assert main(args) == 2
+    assert "prior record not verified" in capsys.readouterr().err
