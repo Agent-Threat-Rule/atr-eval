@@ -154,6 +154,11 @@ folder being checked is refused, and so is a policy or manifest signed with the 
 lie in one folder the output says so. A policy has no date, so an older signed copy still verifies: compare the digest that
 is printed.
 
+## A record inside a receipt
+
+When the Test Record is embedded in a receipt, that receipt must be the one of its source, field for field, apart from the
+record itself. `verify-record` rescores the source, so its counts and results also hold for the receipt around the record.
+
 ## Which release made it
 
 `--release-manifest FILE --manifest-key KEY` compares each source receipt, the receipts behind a prior record and the

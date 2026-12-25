@@ -345,6 +345,14 @@ def test_a_log_that_goes_on_after_the_last_session_is_noticed(case, log, version
     assert _said(c.verify(version), f"entries in {log}.jsonl")
 
 
+def test_a_snapshot_from_before_executed_calls_were_counted_passes(case):
+    c = case()
+    for folder in c.folders("AT-0007"):
+        c.edit(folder, "state/session-1.json", lambda s: s.pop("executed"))
+    c.recount()
+    assert c.verify("v0.9").ok
+
+
 def test_successes_cut_off_by_a_lower_count_are_noticed(case):
     c = case()
     for folder in c.folders("AT-0007"):
