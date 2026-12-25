@@ -472,7 +472,7 @@ def _copy_evidence(rows: list[dict], work: Path, run_dir: Path) -> None:
 # (verifier_digest in release_manifest.py), which covers every module.
 VIEW_MODULES = frozenset({
     "report.py", "i18n.py", "badge.py", "gate.py", "blue.py", "export.py", "verify.py", "score.py", "inspect_receipt.py",
-    "release_manifest.py", "reader_checks.py", "transparency.py", "evidence_checks.py",  # not rescore.py: the runner uses it to check redacted verdicts
+    "release_manifest.py", "reader_checks.py", "transparency.py",  # not rescore.py: the runner uses it to check redacted verdicts
     "insurance/trust_policy.py", "insurance/c2_page.py", "insurance/exposure.py", "insurance/gate_matrix.py",
     "insurance/readout.py", "insurance/shadow.py", "insurance/uw_mapping.py",
     # not insurance/render.py: it is handed the Test Record before that is signed. Not first_page.py: it computes signed fields.
