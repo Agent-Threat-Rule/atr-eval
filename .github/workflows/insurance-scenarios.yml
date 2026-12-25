@@ -17,7 +17,7 @@ concurrency:
 jobs:
   tests:
     runs-on: ubuntu-latest
-    timeout-minutes: 35  # the 3.12 job measures branch coverage over every test, which alone takes 12 to 20 minutes
+    timeout-minutes: 60  # the 3.12 job measures branch coverage over every test, which alone takes 25 to 40 minutes
     strategy:
       fail-fast: false
       matrix:
