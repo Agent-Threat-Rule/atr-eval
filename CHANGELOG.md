@@ -46,6 +46,23 @@
 - A record that has `executionIntegrity` and counts errors, built from an unreleased `main` before this change, no longer
   verifies and has to be built again.
 
+### Other runs on page 1 and in the run log
+
+- Page 1 of a new Test Record shows the earlier runs of the same release that the source receipts sign in `priorRuns`,
+  labelled as reported by the signers, instead of always saying that their number is unknown. It gives the highest
+  count, how many listed receipts are not in the record, and how many runs are counted without being listed. The value
+  is `unknown` only when no source receipt has a usable report, and `verify-record` refuses a record that says so
+  although one has. Every record with page 1 that was built from an unreleased `main` before this change has to be
+  built again, because the text of the page changed too. No release wrote one. Records without page 1 blocks still
+  verify and their pages are unchanged. Such a record may be old, or its signer may have left the blocks out, so
+  `verify-record` now prints that it does not show earlier runs, with the highest count its source receipts report and
+  how many have no usable report. It prints the same for the prior record of a retest. An `atr-eval` from before this
+  change rejects a record with the numbers.
+- `--local-manifest` lists runs that finished under the same pre-registration but whose receipts the command did not
+  verify. Runs it verified only as the reference run or as a prior source are named with that role, also when the log
+  leaves them out. This does not change the exit code. Neither the numbers nor the list can show that no run was left
+  out.
+
 ### Reference run key
 
 - `insurance build-record` and `verify-record` checked `--reference-run` with the `signer.pub.pem` inside the source folder,
