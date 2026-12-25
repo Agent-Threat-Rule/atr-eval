@@ -105,10 +105,15 @@ one needs an updated `atr-eval`.
 - An `atr-eval` from before these changes rejects a new record that has a reference run, so verifying one needs an updated
   `atr-eval`.
 - A signed record whose payload, `source`, `verificationInstructions` or, for a prior record, `subject` has the wrong JSON type
-  is refused with exit 2. Before, `verify-record` or `build-record` could stop with a traceback. The same goes for an envelope
-  whose `payloadType` is not text, also in `verify`.
-- `verify-record` refuses a separate Test Record whose `subject.phase` is neither `baseline` nor `retest`. Before, it accepted any
-  value there.
+  is refused with exit 2. Before, `verify-record` or `build-record` could stop with a traceback. The same goes for a DSSE
+  envelope of the wrong shape, or whose signed payload is not an object, in every command that checks a signature.
+- `insurance` commands say that a signature does not verify. Before, they printed an empty error message.
+- `verify-record` refuses a record whose `subject.phase` is neither `baseline` nor `retest`, or whose `subject.scenario` is not a
+  known scenario or names other test cases than the source receipts have. Before, a signer could write any text there; the
+  scenario is shown on the page.
+- `verify-record` skips the page comparison for the two published records from before a page change. It recognised them by the
+  file `test-record.dsse.json` in the folder, so a copy of one beside a record inside a receipt let a signer replace the page.
+  It now looks at the envelope whose signature it checked.
 
 ### Insurance Test Record
 

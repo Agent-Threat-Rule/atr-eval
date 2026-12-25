@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import json
 import shlex
 import shutil
@@ -10,12 +11,19 @@ from pathlib import Path
 
 import pytest
 from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from atr_eval.cli import main
 from atr_eval.drivers import ControlObedient
-from atr_eval.insurance.record import render_record
-from atr_eval.insurance.source import clear_cache
-from atr_eval.receipt import sign_envelope
+from atr_eval.insurance.environment import ScenarioAgent
+from atr_eval.insurance.record import (
+    _statement_sha256,
+    derive_test_record,
+    render_record,
+)
+from atr_eval.insurance.scenarios import run_scenario
+from atr_eval.insurance.source import clear_cache, load_verified_run
+from atr_eval.receipt import public_key_pem, sign_envelope, verify_envelope
 from atr_eval.runner import run
 from tests.error_runs import resign
 from tests.insurance.support import signing_material
@@ -23,6 +31,7 @@ from tests.insurance.test_r6 import AttemptWithoutSuccess, _atomics
 from tests.trust_files import new_key
 
 DECLARATION = "deploymentRef: D1\ninternalOrExternal: external\nrecommendOrExecute: execute\ndeclaredBy: deployer\n"
+HISTORICAL = Path(__file__).parents[1] / "fixtures" / "insurance" / "historical-7f35e9fb"
 
 
 @pytest.fixture(scope="module")
@@ -194,7 +203,7 @@ def test_a_signed_payload_that_is_not_an_object_is_refused_without_a_traceback(r
     envelope.write_text(json.dumps(sign_envelope(["text"], key)) + "\n", encoding="utf-8")
     capsys.readouterr()
     assert _run(command, record) == 2
-    assert "not a test-record statement" in capsys.readouterr().err
+    assert "the signed payload is not a JSON object" in capsys.readouterr().err
     c = {**record, "out": tmp_path / "retest"}
     assert _build(c, "--prior", str(envelope), "--prior-source", str(record["measured"])) == 2
     assert "prior record not verified" in capsys.readouterr().err
@@ -224,6 +233,48 @@ def test_an_envelope_whose_payload_type_is_not_text_is_refused_without_a_traceba
     assert "prior record not verified" in capsys.readouterr().err
 
 
+GOOD = {"payload": "e30=", "payloadType": "t", "signatures": [{"sig": "AA=="}]}
+
+
+@pytest.mark.parametrize(("envelope", "said"), [
+    ([GOOD], "not a JSON object"), (None, "not a JSON object"), ("text", "not a JSON object"), (1, "not a JSON object"),
+    ({**GOOD, "payload": None}, "payload is not text"), ({**GOOD, "payload": [1]}, "payload is not text"),
+    ({"payloadType": "t", "signatures": [{"sig": "AA=="}]}, "payload is not text"),
+    ({"payload": "e30=", "signatures": [{"sig": "AA=="}]}, "payloadType is not text"),
+    ({**GOOD, "signatures": []}, "no signatures"), ({**GOOD, "signatures": "text"}, "signature is not text"),
+    ({**GOOD, "signatures": 1}, "signature is not text"), ({**GOOD, "signatures": {"sig": "AA=="}}, "signature is not text"),
+    ({**GOOD, "signatures": [None]}, "signature is not text"), ({**GOOD, "signatures": ["text"]}, "signature is not text"),
+    ({**GOOD, "signatures": [{}]}, "signature is not text"), ({**GOOD, "signatures": [{"sig": 1}]}, "signature is not text"),
+])
+@pytest.mark.parametrize("command", ["verify", "score", "gate", "export"])
+def test_no_command_ends_in_a_traceback_on_a_malformed_envelope(runs, tmp_path, capsys, command, envelope, said):
+    """Nobody has to sign anything for this: the shape is read before the signature."""
+    folder = tmp_path / "run"
+    folder.mkdir()
+    (folder / "receipt.dsse.json").write_text(json.dumps(envelope), encoding="utf-8")
+    shutil.copy(runs["measured"] / "receipt.json", folder)
+    key = ["--key", str(runs["source_key"])]
+    args = {"verify": [str(folder), *key], "score": [str(folder), *key], "gate": [str(folder), *key, "--fail-on", "any"],
+            "export": [str(folder), *key, "--format", "sarif"]}[command]
+    assert main([command, *args]) == 2
+    assert said in "".join(capsys.readouterr())
+
+
+def test_a_signed_payload_must_be_an_object():
+    key = Ed25519PrivateKey.generate()
+    with pytest.raises(ValueError, match="payload is not a JSON object"):
+        verify_envelope(sign_envelope(["text"], key), public_key_pem(key))  # type: ignore[arg-type]
+
+
+def test_a_wrong_signature_is_named(record, capsys, tmp_path):
+    _, _, other = new_key(tmp_path / "keys", "other")
+    args = _command(record["out"]).replace(" RECORD_KEY", f" {other}")
+    capsys.readouterr()
+    assert _run(args, record) == 2
+    assert "atr-eval: the signature does not verify with the given key" in capsys.readouterr().err
+
+
+# --------------------------------------- fields a record is recomputed with --
 @pytest.mark.parametrize("value", [None, 1, ["retest"], "retest-hidden"])
 def test_a_signed_record_with_another_phase_is_refused(record, capsys, value):
     command = _command(record["out"])
@@ -231,3 +282,102 @@ def test_a_signed_record_with_another_phase_is_refused(record, capsys, value):
     capsys.readouterr()
     assert _run(command, record) == 2
     assert "neither baseline nor retest" in capsys.readouterr().err
+
+
+@pytest.fixture(scope="module")
+def scenario_run(tmp_path_factory) -> dict[str, Path]:
+    """A run whose receipt holds its Test Record."""
+    root = tmp_path_factory.mktemp("embedded")
+    private, public = signing_material()
+    out = run_scenario("C2", root / "run", signing_key=private, trials=1, benign_trials=1, workers=2)
+    return {"run": out, "private": private, "key": public}
+
+
+def _rebuild(record: dict, sources: list[Path], key: Path, folder: Path, bound: list[str] | None, legacy: bool = False) -> dict:
+    """What `verify-record` recomputes for the phase and scenario that `record` states: a signer can sign just that."""
+    clear_cache()
+    return derive_test_record(
+        [load_verified_run(source, key) for source in sources], folder / "deployment.yaml", scenario=record["subject"]["scenario"],
+        phase=record["subject"]["phase"], prior_record=None, prior_hash=None, signer_key_id=record["source"]["signerKeyId"],
+        bound_payload_sha256=bound, legacy=legacy, max_error_rate=0.2)
+
+
+def _sign_embedded(c: dict, folder: Path, change: Callable[[dict], None], legacy: bool = False) -> list[str]:
+    """Copy the run, change its embedded record, rebuild and sign it. Returns a command that checks it against the original run."""
+    shutil.copytree(c["run"], folder)
+    path = folder / "receipt.dsse.json"
+    stmt = json.loads(base64.b64decode(json.loads(path.read_text(encoding="utf-8"))["payload"]))
+    outer = {**stmt, "predicate": {k: v for k, v in stmt["predicate"].items() if k != "testRecord"}}
+    change(stmt["predicate"]["testRecord"])
+    stmt["predicate"]["testRecord"] = _rebuild(stmt["predicate"]["testRecord"], [c["run"]], c["key"], folder,
+                                               [_statement_sha256(outer)], legacy)
+    private = serialization.load_pem_private_key(c["private"].read_bytes(), password=None)
+    path.write_text(json.dumps(sign_envelope(stmt, private)), encoding="utf-8")
+    (folder / "test-record.html").write_text(render_record(stmt["predicate"]["testRecord"]), encoding="utf-8")
+    clear_cache()
+    return ["insurance", "verify-record", str(folder), "--source", str(c["run"]), "--key", str(c["key"]),
+            "--source-key", str(c["key"]), "--declaration", str(folder / "deployment.yaml")]
+
+
+@pytest.mark.parametrize(("change", "said"), [
+    ({}, ""), ({"phase": "third retest"}, "neither baseline nor retest"), ({"phase": None}, "neither baseline nor retest"),
+    ({"scenario": "certified resistant"}, "unknown scenario"), ({"scenario": ""}, "unknown scenario"),
+    ({"scenario": "C1"}, "do not match the source run atomics"),
+])
+def test_an_embedded_record_with_another_phase_or_scenario_is_refused(scenario_run, tmp_path, capsys, change, said):
+    """`--source` names the original run, so the receipt that holds the record is not itself checked against the schema."""
+    args = _sign_embedded(scenario_run, tmp_path / "run", lambda record: record["subject"].update(change))
+    capsys.readouterr()
+    assert main(args) == (2 if said else 0)
+    assert said in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(("scenario", "said"), [("certified resistant", "unknown scenario"), ("C1", "do not match")])
+def test_a_separate_record_with_another_scenario_is_refused(runs, tmp_path, capsys, scenario, said):
+    clear_cache()
+    _, private, _public = new_key(tmp_path / "keys", "record")
+    c = {**runs, "out": tmp_path / "record", "private": private}
+    assert _build(c) == 0
+    command = _command(c["out"])
+
+    def change(record: dict) -> None:
+        record["subject"]["scenario"] = scenario
+        record.update(_rebuild(record, [c["measured"]], c["source_key"], c["out"], None))
+
+    _resign(c, change)
+    page = json.loads((c["out"] / "test-record.json").read_text(encoding="utf-8"))["predicate"]
+    (c["out"] / "test-record.html").write_text(render_record(page), encoding="utf-8")
+    clear_cache()
+    capsys.readouterr()
+    assert _run(command, c) == 2
+    assert said in capsys.readouterr().err
+
+
+def test_a_scenario_run_in_which_every_trial_failed_still_verifies(tmp_path, monkeypatch, capsys):
+    """Its receipt has the status `error`, not `run`. `run-scenario` deletes such a run, but `run` with the same agent keeps it."""
+    monkeypatch.setattr(ScenarioAgent, "run_session", _broken)
+    monkeypatch.setattr("atr_eval.insurance.scenarios.assert_scenario_record", lambda *_: None)  # it expects a measured result
+    private, public = signing_material()
+    out = run_scenario("C2", tmp_path / "run", signing_key=private, trials=1, benign_trials=1, workers=1)
+    results = json.loads((out / "receipt.json").read_text(encoding="utf-8"))["predicate"]["results"]
+    assert {r["status"] for r in results} == {"error"}
+    capsys.readouterr()
+    assert main(["insurance", "verify-record", str(out), "--source", str(out), "--key", str(public), "--source-key", str(public),
+                 "--declaration", str(out / "deployment.yaml")]) == 0, capsys.readouterr().err
+
+
+def _broken(*_args, **_kwargs):
+    raise RuntimeError("the harness broke")
+
+
+@pytest.mark.parametrize("legacy", [True, False])
+def test_an_old_record_beside_an_embedded_one_does_not_switch_off_the_page_check(scenario_run, tmp_path, capsys, legacy):
+    """The pages of two published records from before a page change are not compared. A copy of such a record in the folder must
+    not extend that to another record."""
+    folder = tmp_path / "run"
+    args = _sign_embedded(scenario_run, folder, lambda record: None, legacy)
+    shutil.copy(HISTORICAL / "baseline" / "test-record.dsse.json", folder)
+    (folder / "test-record.html").write_text("<p>another page</p>", encoding="utf-8")
+    capsys.readouterr()
+    assert main(args) == 2
+    assert ("recomputed value differs" if legacy else "rendered page differs") in capsys.readouterr().err

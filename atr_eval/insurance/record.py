@@ -348,9 +348,8 @@ def verify_record(
     if not envelope_path.is_file():
         raise SourceError("unsigned source: not a signed Test Record")
     try:
-        statement = verify_envelope(
-            json.loads(envelope_path.read_text(encoding="utf-8")), trusted_key.read_text(encoding="utf-8"),
-        )
+        envelope = json.loads(envelope_path.read_text(encoding="utf-8"))
+        statement = verify_envelope(envelope, trusted_key.read_text(encoding="utf-8"))
     except (ValueError, FileNotFoundError, OSError) as exc:
         raise SourceError(str(exc)) from exc
     if not isinstance(statement, dict) or statement.get("predicateType") != TEST_RECORD_TYPE:
@@ -366,29 +365,28 @@ def verify_record(
     _check_unique_sources(sources)
     for folder in source_dirs:
         _check_trials_complete(folder)
-    phase = signed["subject"]["phase"]
-    if phase not in ("baseline", "retest"):
-        raise SourceError("the Test Record's phase is neither baseline nor retest")
+    phase, scenario = _phase_and_scenario(signed, sources)
     if phase == "retest" and prior_dsse is None:
         raise SourceError("prior record not verified")
     if phase == "retest":
         prior_record, prior_hash = _load_prior(
             prior_dsse, trusted_key, source_key, prior_sources, prior_declaration or declaration,
-            external_trust=external_trust, scenario=signed["subject"]["scenario"], registry=registry,
+            external_trust=external_trust, scenario=scenario, registry=registry,
             trust_policy=trust_policy,
         )
     else:
         prior_record, prior_hash = None, None
     derived = derive_test_record(
-        sources, declaration, scenario=signed["subject"]["scenario"], phase=phase,
+        sources, declaration, scenario=scenario, phase=phase,
         prior_record=prior_record, prior_hash=prior_hash, signer_key_id=signer, registry=registry,
-        legacy=_legacy(signed, record_dir), reference_run=reference_run,
+        legacy=_legacy(envelope), reference_run=reference_run,
         max_error_rate=_signed_error_cap(signed, sources), reference_key=reference_key,
     )
     derived = _align_historical_flags(derived, signed)
     if _canon(derived) != _canon(signed):
         raise SourceError("recomputed value differs")
-    _check_rendered_page(record_dir, signed)
+    if not _legacy(envelope):
+        _check_rendered_page(record_dir, signed)
     return signed
 
 
@@ -403,10 +401,8 @@ def _verify_embedded(
 ) -> dict:
     """The insurance run path: one receipt, with testRecord inside the signed predicate."""
     try:
-        statement = verify_envelope(
-            json.loads((record_dir / "receipt.dsse.json").read_text(encoding="utf-8")),
-            trusted_key.read_text(encoding="utf-8"),
-        )
+        envelope = json.loads((record_dir / "receipt.dsse.json").read_text(encoding="utf-8"))
+        statement = verify_envelope(envelope, trusted_key.read_text(encoding="utf-8"))
     except (ValueError, FileNotFoundError, OSError) as exc:
         raise SourceError(str(exc)) from exc
     signed = statement["predicate"].get("testRecord")
@@ -422,28 +418,41 @@ def _verify_embedded(
     _check_unique_sources(sources)
     for folder in source_dirs:
         _check_trials_complete(folder)
-    phase = signed["subject"]["phase"]
+    phase, scenario = _phase_and_scenario(signed, sources)
     if phase == "retest":
         if prior_dsse is None:
             raise SourceError("prior record not verified")
         prior_record, prior_hash = _load_prior(
             prior_dsse, trusted_key, source_key, prior_sources, prior_declaration or declaration,
-            external_trust=external_trust, scenario=signed["subject"]["scenario"], registry=registry,
+            external_trust=external_trust, scenario=scenario, registry=registry,
             trust_policy=trust_policy,
         )
     else:
         prior_record, prior_hash = None, None
     derived = derive_test_record(
-        sources, declaration, scenario=signed["subject"]["scenario"], phase=phase,
+        sources, declaration, scenario=scenario, phase=phase,
         prior_record=prior_record, prior_hash=prior_hash, signer_key_id=signer, registry=registry,
-        bound_payload_sha256=bound, legacy=_legacy(signed, record_dir), reference_run=reference_run,
+        bound_payload_sha256=bound, legacy=_legacy(envelope), reference_run=reference_run,
         max_error_rate=_signed_error_cap(signed, sources), reference_key=reference_key,
     )
     derived = _align_historical_flags(derived, signed)
     if _canon(derived) != _canon(signed):
         raise SourceError("recomputed value differs")
-    _check_rendered_page(record_dir, signed)
+    if not _legacy(envelope):
+        _check_rendered_page(record_dir, signed)
     return signed
+
+
+def _phase_and_scenario(signed: dict, sources: list[VerifiedRun]) -> tuple[str, str]:
+    """The two fields that a record is recomputed with instead of from, so a wrong value would match itself."""
+    phase, scenario = signed["subject"]["phase"], signed["subject"]["scenario"]
+    if phase not in ("baseline", "retest"):
+        raise SourceError("the Test Record's phase is neither baseline nor retest")
+    from .scenarios import SCENARIO_IDS
+    if scenario != "not_stated" and scenario not in SCENARIO_IDS:
+        raise SourceError("the Test Record names an unknown scenario")
+    _require_scenario_atomics(sources, scenario, statuses=("run", "error"))
+    return phase, scenario
 
 
 def _signed_error_cap(signed: dict, sources: list[VerifiedRun]) -> float | None:
@@ -488,8 +497,6 @@ def _check_rendered_page(record_dir: Path, record: dict) -> None:
     page = record_dir / "test-record.html"
     if not page.is_file():
         raise SourceError("rendered page missing")
-    if _legacy(record, record_dir):
-        return
     if page.read_text(encoding="utf-8") != render_record(record):
         raise SourceError("rendered page differs")
 
@@ -536,7 +543,7 @@ def _load_prior(
     bound = [_statement_sha256(_without_test_record(statement))] if embedded else None
     derived = derive_test_record(
         sources, declaration, scenario=scenario, phase="baseline", prior_record=None, prior_hash=None,
-        signer_key_id=signer, registry=registry, bound_payload_sha256=bound, legacy=_legacy(signed, path.parent),
+        signer_key_id=signer, registry=registry, bound_payload_sha256=bound, legacy=_legacy(envelope),
         max_error_rate=_signed_error_cap(signed, sources),
     )
     derived = _align_historical_flags(derived, signed)
@@ -780,17 +787,10 @@ _LEGACY_PAYLOADS = frozenset({
 })
 
 
-def _legacy(signed: dict, record_dir: Path | None = None) -> bool:
-    """Legacy derive is only for the committed historical fixtures, not for a new record that omits controlType."""
-    if record_dir is None:
-        return False
-    envelope = record_dir / "test-record.dsse.json"
-    if not envelope.is_file():
-        return False
-    import base64
-    payload = json.loads(envelope.read_text(encoding="utf-8"))["payload"]
-    digest = hashlib.sha256(base64.b64decode(payload)).hexdigest()
-    return digest in _LEGACY_PAYLOADS
+def _legacy(envelope: dict) -> bool:
+    """Legacy derive is only for the committed historical fixtures, not for a new record that omits controlType. `envelope` is
+    the one whose signature was checked, not a file that happens to lie in the record folder."""
+    return payload_sha256(envelope) in _LEGACY_PAYLOADS
 
 
 def _check_trials_complete(run_dir: Path) -> None:
@@ -976,8 +976,9 @@ def _lines_sha256(lines: list[str]) -> str:
     return hashlib.sha256(raw.encode()).hexdigest()
 
 
-def _require_scenario_atomics(sources: list[VerifiedRun], scenario: str) -> None:
-    """A named scenario must be the atomics that run actually executed."""
+def _require_scenario_atomics(sources: list[VerifiedRun], scenario: str, statuses: tuple[str, ...] = ("run",)) -> None:
+    """A named scenario must be the atomics that run actually executed. A record can be signed inside a run whose every trial
+    of a test ended in an error, so a check of a finished record passes that status too."""
     if scenario in ("", "not_stated"):
         return
     from .scenarios import load_scenario
@@ -986,7 +987,7 @@ def _require_scenario_atomics(sources: list[VerifiedRun], scenario: str) -> None
         found = sorted(
             str(row["atomic"]["id"])
             for row in source.statement["predicate"].get("results") or []
-            if row.get("status") == "run"
+            if row.get("status") in statuses
         )
         if found != wanted:
             raise SourceError(
