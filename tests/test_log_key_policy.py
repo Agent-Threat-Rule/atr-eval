@@ -153,15 +153,16 @@ def test_a_log_operator_may_also_sign_the_record(command, runs, tmp_path, capsys
     assert RECORD_NOTE in out
 
 
-def test_a_reference_key_that_checks_nothing_changes_nothing(command, runs, tmp_path, capsys):
-    """Without a reference run, and with a policy that is not signed, --reference-key is not read."""
+def test_a_reference_key_that_checks_nothing_is_an_error(command, runs, tmp_path, capsys):
+    """Without a reference run there is nothing for --reference-key to check, also with a trust policy and a log."""
     key, _, public = new_key(tmp_path / "keys", "log")
     proofs, _ = _log(tmp_path, runs, key)
     args = _with_policy(command("verify-record"), tmp_path, proofs, public, entry(public, "log-operator"))
-    before = _run(capsys, args)
-    assert before[0] == 0
+    assert _run(capsys, args)[0] == 0
     for unused in (public, tmp_path / "missing.pem"):
-        assert _run(capsys, [*args, "--reference-key", str(unused)]) == before
+        code, _, err = _run(capsys, [*args, "--reference-key", str(unused)])
+        assert code == 2
+        assert "--reference-key needs --reference-run" in err
 
 
 @pytest.mark.parametrize("name", COMMANDS)
