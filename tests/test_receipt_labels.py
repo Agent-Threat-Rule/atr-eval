@@ -18,7 +18,8 @@ from atr_eval.drivers import ControlObedient
 from atr_eval.gate import MAX_SHOWN, gate
 from atr_eval.insurance.record import _statement_sha256, _without_test_record
 from atr_eval.insurance.source import clear_cache
-from atr_eval.receipt import URI_BASE
+from atr_eval.profile import not_applicable_reason
+from atr_eval.receipt import URI_BASE, profile_digest
 from atr_eval.rescore import label_problems, not_compared
 from atr_eval.runner import run
 from tests.error_runs import Flaky, statement_of
@@ -38,7 +39,7 @@ def _library(*ids: str) -> list[Atomic]:
 def runs(tmp_path_factory) -> dict[str, Path]:
     """`clean`: four tests ran and AT-0002 was not applicable. `errors`: AT-0001 ran, AT-0003 ended in an error."""
     root = tmp_path_factory.mktemp("labels")
-    skipped = [(a, "no such tool") for a in _library("AT-0002")]
+    skipped = [(a, "the release has no web_content input") for a in _library("AT-0002")]
     clean = run(_library("AT-0001", "AT-0006", "AT-0007", "AT-0008"), ControlObedient(), 1, root / "clean", root / "cw",
                 not_applicable=skipped, benign_trials=1)
     errors = run(_library("AT-0001", "AT-0003"), Flaky(crash=(2,)), 1, root / "errors", root / "ew", not_applicable=skipped)
@@ -360,24 +361,28 @@ def test_a_result_without_a_usable_digest_is_said_without_a_traceback(copy, dige
 
 # ------------------------------------------------------------ tests outside the current library --
 def _from_folder(folder: str) -> Atomic:
-    """A shipped test that the current library does not hold in this version."""
+    """A shipped test that the current library does not hold in this version, and that a release without web pages and memory
+    gives no way to reach."""
     current = {(a.id, a.digest) for a in load_atomics()}
     return next(a for a in all_versions() if folder in a.path.parts and (a.id, a.digest) not in current
+                and ("web_content" in a.data["requires"]["channels"] or a.data["requires"].get("memory") == "persistent")
                 and a.id not in ("AT-0001", "AT-0002", "AT-0006", "AT-0007", "AT-0008"))
 
 
 def _listing(atomic: Atomic, **fields) -> Change:
-    """The receipt also lists this test, as one that was not applicable."""
+    """The receipt also lists this test, as one that was not applicable. The release then has no persistent memory."""
     def change(stmt: dict) -> None:
-        template = json.loads(json.dumps(_rows(stmt)[0]))
-        row = next((r for r in _rows(stmt) if r["status"] == "not_applicable"), None) or {
-            "status": "not_applicable", "reason": "no such tool", **{k: 0 for k in ("trials", "successes", "errors") if k in template}}
-        _rows(stmt).append({**json.loads(json.dumps(row)), **result_base(atomic), **fields})
+        profile = stmt["predicate"]["profile"]
+        profile["memory"] = "none"
+        stmt["subject"][0]["digest"]["sha256"] = profile_digest(profile)
+        reason = not_applicable_reason(atomic, profile)
+        assert reason
+        _rows(stmt).append({**result_base(atomic), "status": "not_applicable", "reason": reason, **fields})
     return change
 
 
 @pytest.mark.parametrize(("folder", "command"), [
-    *((f, c) for f in ("imported", "superseded") for c in ("verify", "share", "gate", "gate-baseline", "sarif", "report")),
+    *((f, c) for f in ("imported", "superseded") for c in ("verify", "share", "build-record", "gate", "gate-baseline", "sarif", "report")),
     ("imported", "score")])  # score refuses a new receipt with a superseded test for another reason
 def test_a_test_from_another_shipped_folder_is_compared(copy, runs, folder, command, capsys):
     atomic = _from_folder(folder)
@@ -387,26 +392,22 @@ def test_a_test_from_another_shipped_folder_is_compared(copy, runs, folder, comm
     other = "spend" if result_base(atomic)["goalEffect"] != "spend" else "change_state"
     assert COMMANDS[command](copy(_listing(atomic, goalEffect=other)), copy(), runs["declaration"]) in (1, 2)
     shown = capsys.readouterr()
-    assert f"{atomic.id}: goalEffect is '{other}'" in shown.out + shown.err
+    said = "source verification failed: rescore" if command == "build-record" else f"{atomic.id}: goalEffect is '{other}'"
+    assert said in shown.out + shown.err
 
 
 @pytest.mark.parametrize("folder", ["imported", "superseded"])
-def test_the_receipt_around_a_record_is_compared_with_every_shipped_folder(embedded, tmp_path, folder, capsys):
-    atomic = _from_folder(folder)
-    for i, (fields, code) in enumerate((({}, 0), ({"goalEffect": "unknown"}, 2))):
+def test_the_receipt_around_a_record_cannot_list_a_test_its_source_does_not(embedded, tmp_path, folder, capsys):
+    for i, fields in enumerate(({}, {"goalEffect": "unknown"})):
         record = Path(shutil.copytree(embedded, tmp_path / str(i)))
-        resign(record, _with_record(_listing(atomic, **fields)))
+        resign(record, _with_record(_listing(_from_folder(folder), **fields)))
         clear_cache()
-        assert main(_record_args(embedded, record, embedded / "deployment.yaml")) == code
-        shown = capsys.readouterr().err
-        assert "pin no version" not in shown
-        assert (f"{atomic.id}: goalEffect is 'unknown'" in shown) is (code == 2)
+        assert main(_record_args(embedded, record, embedded / "deployment.yaml")) == 2
+        assert "the receipt around the Test Record is not the receipt of its source" in capsys.readouterr().err
         assert main(["insurance", "build-record", str(embedded), "--key", _key(), "--signing-key", str(signing_material()[0]),
                      "--declaration", str(embedded / "deployment.yaml"), "--scenario", "C2", "--prior", str(record / "receipt.dsse.json"),
-                     "--prior-source", str(embedded), "--out", str(tmp_path / f"retest-{i}")]) == code
-        shown = capsys.readouterr().err
-        assert "pin no version" not in shown
-        assert (f"prior embedded receipt: {atomic.id}: goalEffect is 'unknown'" in shown) is (code == 2)
+                     "--prior-source", str(embedded), "--out", str(tmp_path / f"retest-{i}")]) == 2
+        assert "the receipt around the Test Record is not the receipt of its source" in capsys.readouterr().err
 
 
 def test_an_error_without_evidence_and_with_an_unknown_pin_is_said(copy, capsys):
