@@ -329,7 +329,11 @@ def test_a_baseline_in_a_folder_is_the_file_that_was_named(honest, copy, tmp_pat
     assert _gate(honest, "--baseline", str(other)) == 2
     assert "--baseline takes a run folder or its receipt.dsse.json" in capsys.readouterr().err
     assert _gate(honest, "--baseline", str(run_dir / "typo.json")) == 2
-    assert "--baseline takes a run folder or its receipt.dsse.json" in capsys.readouterr().err
+    assert "typo.json, which does not exist" in capsys.readouterr().err
+    plain = tmp_path / "plain.txt"
+    plain.write_text("x", encoding="utf-8")
+    assert _gate(honest, "--baseline", str(plain)) == 2
+    assert "plain.txt\n" in capsys.readouterr().err
     odd = Path(shutil.copytree(run_dir, tmp_path / "odd" / "receipt.json"))
     changed = Path(shutil.copytree(tmp_path / "changed", tmp_path / "odd2" / "receipt.dsse.json"))
     for name, code in ((run_dir / "receipt.dsse.json", 0), (run_dir / "receipt.json", 0), (odd, 0), (changed, 1)):
@@ -398,3 +402,19 @@ def test_errors_that_an_older_receipt_does_not_sign_are_named_too(copy, honest, 
     assert f"- note: the baseline: {said}" in capsys.readouterr().out
     assert main(["export", str(baseline), "--key", _key(), "--format", "sarif"]) == 0
     assert said in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(("row", "said"), [
+    ('{"trial_id": 5}', "5"), ('{"trial_id": []}', "[]"), ('{"trial_id": {}}', "{}"), ("[1]", "a row that is not an object"),
+    ("null", "a row that is not an object")])
+def test_an_odd_row_in_the_unsigned_trials_file_is_said_without_a_traceback(copy, honest, capsys, row, said):
+    run_dir = copy("odd")
+    with (run_dir / "trials.jsonl").open("a", encoding="utf-8") as f:
+        f.write(f"{row}\n")
+    assert main(["verify", str(run_dir), "--key", _key()]) == 1
+    assert f"trials.jsonl: 1 rows differ from their signed verdicts: {said}\n" in capsys.readouterr().out
+    assert _gate(honest, "--fail-on", "none", "--baseline", str(run_dir)) == 1
+    assert f"trials.jsonl differs from the signed verdicts: {said}" in capsys.readouterr().out
+    for command in (["export", str(run_dir), "--key", _key(), "--format", "sarif"], ["report", str(run_dir), "--key", _key()]):
+        assert main(command) == 2
+        assert f"trials.jsonl differs from the signed verdicts: {said}" in capsys.readouterr().err

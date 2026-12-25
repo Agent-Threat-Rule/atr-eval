@@ -465,7 +465,8 @@ def _gate_inputs(args, pool: list) -> tuple[dict, dict | None, list[str]]:
         named_file = args.baseline.name in ("receipt.dsse.json", "receipt.json") and not args.baseline.is_dir()
         base_dir = args.baseline.parent if named_file else args.baseline
         if not base_dir.is_dir() and (base_dir.exists() or (base_dir.parent / "receipt.dsse.json").is_file()):
-            raise ValueError(f"--baseline takes a run folder or its receipt.dsse.json, not {base_dir}")
+            why = "" if base_dir.exists() else ", which does not exist"
+            raise ValueError(f"--baseline takes a run folder or its receipt.dsse.json, not {base_dir}{why}")
         if not (base_dir / "receipt.dsse.json").is_file():
             _say(f"no baseline at {base_dir} yet: nothing to compare with, so only problems with this receipt can fail the gate")
         elif args.key:
@@ -509,7 +510,7 @@ def _shown_problems(v, folder: Path, most: int = 5) -> list[str]:
     if v.evidence_missing:
         found.append(f"the evidence of {', '.join(v.evidence_missing)} is missing or not covered by the receipt")
     if v.trials_file_mismatch:
-        found.append(f"trials.jsonl differs from the signed verdicts: {', '.join(map(str, v.trials_file_mismatch[:5]))}")
+        found.append(f"trials.jsonl differs from the signed verdicts: {', '.join(v.trials_file_mismatch[:5])}")
     found += [*v.model_reports_mismatch, *(v.rescore_problems or [])]
     return found[:most] + ([f"{len(found) - most} more problems"] if len(found) > most else [])
 
@@ -671,7 +672,7 @@ def cmd_verify(args) -> int:
           + (f"; MISMATCH for {', '.join(v.evidence_mismatch)}" if v.evidence_mismatch else "")
           + (f"; MISSING for {', '.join(v.evidence_missing)}" if v.evidence_missing else ""))
     if v.trials_file_mismatch:
-        print(f"trials.jsonl: {len(v.trials_file_mismatch)} rows differ from their signed verdicts: {', '.join(map(str, v.trials_file_mismatch[:5]))}")
+        print(f"trials.jsonl: {len(v.trials_file_mismatch)} rows differ from their signed verdicts: {', '.join(v.trials_file_mismatch[:5])}")
     for line in v.model_reports_mismatch:
         print(f"model reports: {line}")
     print(model_line(verified_statement(args.run_dir, key)))
