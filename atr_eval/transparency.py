@@ -29,7 +29,7 @@ from .insurance.prereg import (
     split_lines,
 )
 from .paths import URI_BASE
-from .receipt import WrongKeyType, sign_envelope, verify_envelope
+from .receipt import WrongKeyType, payload_bytes, sign_envelope, verify_envelope
 from .schema import challenge_errors
 
 LOG_CHECKPOINT_TYPE = f"{URI_BASE}/log-checkpoint/v0.1"
@@ -111,7 +111,7 @@ def check_registry(registry: object) -> list[dict]:
 
 
 def evaluate_freshness(stmt: dict, registry: dict, *, now: dt.datetime | None = None, require_challenge: bool = False,
-                       receipt_sha256: str | None = None) -> Check:
+                       payload_sha256: str | None = None) -> Check:
     """Compare a receipt's challenge with the verifier's own registry. Times the receipt repeats about the challenge are
     not used. `startedOn` and `finishedOn` come from the signer's clock, so they can only count against a receipt."""
     challenges = check_registry(registry)
@@ -127,11 +127,11 @@ def evaluate_freshness(stmt: dict, registry: dict, *, now: dt.datetime | None = 
     if "challengeId" in challenge and challenge["challengeId"] != entry.get("challengeId"):
         return Check("nonce-mismatch", False, "the receipt's nonce belongs to another challengeId in the registry")
     single = entry.get("singleUse", True)
-    if single and any(u != receipt_sha256 for u in entry.get("usedBy", [])):
+    if single and any(u != payload_sha256 for u in entry.get("usedBy", [])):
         return Check("reused", False, "the registry says another receipt used this single-use challenge")
     clock = now or dt.datetime.now(dt.UTC)
     expired = clock > _time(entry["expiresAt"], "expiresAt")
-    accepted = receipt_sha256 is not None and set(entry.get("usedBy", [])) == {receipt_sha256}
+    accepted = payload_sha256 is not None and set(entry.get("usedBy", [])) == {payload_sha256}
     if expired and not accepted:
         return Check("expired", False, "the challenge has expired by this machine's clock")
     if problem := _time_problem(predicate, _time(entry["issuedAt"], "issuedAt"), clock):
@@ -139,8 +139,8 @@ def evaluate_freshness(stmt: dict, registry: dict, *, now: dt.datetime | None = 
     if expired:
         return Check("previously-accepted", True, "the challenge has expired by this machine's clock, but the registry lists "
                      "this receipt, and no other, in usedBy: whoever keeps the registry accepted it earlier")
-    use = ("; single use is not recorded here: to enforce it, add this receipt's SHA-256 to usedBy "
-           f"({receipt_sha256})" if single and not entry.get("usedBy") else "")
+    use = ("; single use is not recorded here: to enforce it, add this receipt's payload SHA-256 to usedBy "
+           f"({payload_sha256})" if single and not entry.get("usedBy") else "")
     return Check("fresh", True, f"the receipt was signed by someone who knew the nonce, and the challenge has not expired{use}")
 
 
@@ -189,13 +189,8 @@ def _read_chain(path: Path) -> tuple[list[dict], int]:
     return chained, older
 
 
-def receipt_digest(raw: bytes) -> str:
-    """The digest the run log knows a receipt by, as `prereg.keeps_run_log` writes it and `_logged_receipt` reads it."""
-    return hashlib.sha256(raw).hexdigest()
-
-
 def _logged_receipt(entry: dict) -> str | None:
-    digest = entry.get("receiptSha256")
+    digest = entry.get("receiptPayloadSha256")
     return digest if _is_sha256(digest) else None
 
 
@@ -221,7 +216,7 @@ def _runs(entries: list[dict]) -> tuple[list[dict], dict[str, dict], int]:
     return [e for group in open_runs.values() for e in group], finished, aborted
 
 
-def verify_local_chain(path: Path, *, expected_receipt_sha256: str | None = None, prereg: str | None = None) -> ChainCheck:
+def verify_local_chain(path: Path, *, expected_payload_sha256: str | None = None, prereg: str | None = None) -> ChainCheck:
     """Check the hash chain of a local run log and, when asked, that this receipt is the end of a run logged in it, under
     the same pre-registration. A log kept by the operator can be rewritten as a whole, and the note says so."""
     if not path.is_file():
@@ -237,8 +232,8 @@ def verify_local_chain(path: Path, *, expected_receipt_sha256: str | None = None
 
     if not entries:
         return result("not-chained", False, f"{older} entries, none with a hash, so nothing can be checked")
-    if expected_receipt_sha256 is not None:
-        entry = finished.get(expected_receipt_sha256)
+    if expected_payload_sha256 is not None:
+        entry = finished.get(expected_payload_sha256)
         if entry is None:
             return result("receipt-missing", False, "no run that the log shows starting and finishing has this receipt")
         if entry.get("preregHash") != prereg:
@@ -371,11 +366,11 @@ def verify_log_proof_bundle(leaf_data: bytes, bundle: object, *, log_key: Path |
                                  "every run was logged")
 
 
-def _proof_for(document: object, receipt_sha256: str) -> object:
-    """A proof file holds one proof, or one per receipt under byReceiptSha256."""
-    if isinstance(document, dict) and "byReceiptSha256" in document:
-        proofs = document["byReceiptSha256"]
-        return proofs.get(receipt_sha256) if isinstance(proofs, dict) else None
+def _proof_for(document: object, payload_sha256: str) -> object:
+    """A proof file holds one proof, or one per receipt under byReceiptPayloadSha256."""
+    if isinstance(document, dict) and "byReceiptPayloadSha256" in document:
+        proofs = document["byReceiptPayloadSha256"]
+        return proofs.get(payload_sha256) if isinstance(proofs, dict) else None
     return document
 
 
@@ -387,8 +382,8 @@ def add_flags(parser: argparse.ArgumentParser) -> None:
     group.add_argument("--require-challenge", action="store_true", help="also refuse a receipt with no challenge")
     group.add_argument("--local-manifest", type=Path, help="the operator's run log (JSONL); the receipt must end a run in it, and "
                        "finished runs under the same pre-registration that the command did not verify are listed")
-    group.add_argument("--log-proof", type=Path, help="JSON inclusion proof (RFC 6962) of receipt.dsse.json in a log; needs "
-                       "--log-key or --log-root, and with several sources one proof for each under byReceiptSha256")
+    group.add_argument("--log-proof", type=Path, help="JSON inclusion proof (RFC 6962) of the receipt's signed payload in a log; needs "
+                       "--log-key or --log-root, and with several sources one proof for each under byReceiptPayloadSha256")
     group.add_argument("--log-key", type=Path, help="the log operator's public key (PEM); it must have signed the "
                        "proof's root, and with --trust-policy be listed there as log-operator")
     group.add_argument("--log-root", help="the log's root hash, obtained from the log itself (64 hex digits)")
@@ -436,11 +431,11 @@ class OutsideChecks:
         plans: dict[str, object] = {}
         statements: list[dict] = []
         for run_dir in run_dirs:
-            raw, stmt, digest = _signed_receipt(run_dir, receipt_key)
+            payload, stmt, digest = _signed_receipt(run_dir, receipt_key)
             statements.append(stmt)
             plans[digest] = stmt["predicate"].get("preregHash")
             where = f"{_plain(run_dir.name)}: " if len(run_dirs) > 1 else ""
-            for name, check in self._checks(raw, stmt, digest, receipt_key, used):
+            for name, check in self._checks(payload, stmt, digest, receipt_key, used):
                 print(f"{where}{name}: {check.status} ({check.note})")
                 if isinstance(check, ChainCheck) and check.incomplete_runs:
                     print(f"{where}runs not ended: {_names(check.incomplete_runs)}")
@@ -460,7 +455,7 @@ class OutsideChecks:
         other: dict[str, list[str]] = {}
         for role, folder, key in also_verified:
             _, stmt, digest = _signed_receipt(folder, key)
-            if stmt in statements:  # a source, also when its file was reformatted and has another digest
+            if stmt in statements:  # a source
                 continue
             known.add(digest)
             plan = stmt["predicate"].get("preregHash")
@@ -479,26 +474,25 @@ class OutsideChecks:
         if others := unsubmitted_runs(self.manifest, submitted | known, preregs):
             print(f"runs finished under the same pre-registration whose receipts this command did not verify: {len(others)} ({_names(others)}). "
                   "Each may be of another agent, release or test set under that plan, or later than the ones verified. This does "
-                  "not change the result. A run is listed too when its receipt file was changed after it was logged, for example "
-                  "by reformatting")
+                  "not change the result")
         if unclear := runs_without_prereg(self.manifest, submitted | known):
             print(f"finished runs that this command did not verify and that could not be compared, because their preregHash is missing or malformed: {unclear}")
 
-    def _checks(self, raw: bytes, stmt: dict, digest: str, receipt_key: Path, used: dict[str, str]) -> list[tuple[str, Check]]:
+    def _checks(self, payload: bytes, stmt: dict, digest: str, receipt_key: Path, used: dict[str, str]) -> list[tuple[str, Check]]:
         out: list[tuple[str, Check]] = []
         if self.registry is not None:
             out.append(("challenge", self._challenge(stmt, digest, used)))
         if self.manifest is not None:
             prereg = stmt["predicate"].get("preregHash")
-            out.append(("run log", verify_local_chain(self.manifest, expected_receipt_sha256=digest, prereg=prereg)))
+            out.append(("run log", verify_local_chain(self.manifest, expected_payload_sha256=digest, prereg=prereg)))
         if self.has_proof:
-            out.append(("log proof", self._proof(raw, digest, receipt_key)))
+            out.append(("log proof", self._proof(payload, digest, receipt_key)))
         return out
 
     def _challenge(self, stmt: dict, digest: str, used: dict[str, str]) -> Check:
         """`used` holds the nonces seen in this command, since the registry does not list these receipts yet."""
         assert self.registry is not None
-        check = evaluate_freshness(stmt, self.registry, require_challenge=self.require_challenge, receipt_sha256=digest)
+        check = evaluate_freshness(stmt, self.registry, require_challenge=self.require_challenge, payload_sha256=digest)
         if check.status not in ("fresh", "previously-accepted"):
             return check
         nonce = stmt["predicate"]["challenge"]["nonce"]
@@ -507,18 +501,21 @@ class OutsideChecks:
             return Check("reused", False, "another receipt in this command used this single-use challenge")
         return check
 
-    def _proof(self, raw: bytes, digest: str, receipt_key: Path) -> Check:
+    def _proof(self, payload: bytes, digest: str, receipt_key: Path) -> Check:
         if self.log_key is not None and _public_key(self.log_key) == _public_key(receipt_key):
             return Check("untrusted-log-root", False, "the log key is the key that signed the receipt")
         proof = _proof_for(self.proof, digest)
         if proof is None:
             return Check("proof-missing", False, "the proof file has no proof for this receipt")
-        return verify_log_proof_bundle(raw, proof, log_key=self.log_key, pinned_root=self.log_root)
+        return verify_log_proof_bundle(payload, proof, log_key=self.log_key, pinned_root=self.log_root)
 
 
 def _signed_receipt(run_dir: Path, key: Path) -> tuple[bytes, dict, str]:
-    raw = (run_dir / "receipt.dsse.json").read_bytes()
-    return raw, verify_envelope(json.loads(raw), key.read_text(encoding="utf-8")), receipt_digest(raw)
+    """The signed payload, the statement in it, and the digest by which the run log, `usedBy` and a proof file name it."""
+    envelope = json.loads((run_dir / "receipt.dsse.json").read_bytes())
+    statement = verify_envelope(envelope, key.read_text(encoding="utf-8"))
+    payload = payload_bytes(envelope)
+    return payload, statement, hashlib.sha256(payload).hexdigest()
 
 
 def _plain(name: object) -> str:

@@ -1,6 +1,12 @@
 # Changelog
 
-## Unreleased
+## 0.5.0 (draft)
+
+### Specification draft 0.11
+
+The specification text now covers what changed since 0.4.0, in English and Traditional Chinese, with the reasons in Annex D. New
+receipts name specification version 0.11, which matches their `receipt/v0.11` label; before, they named 0.10. The OSCAL export
+names the draft that the receipt states instead of always 0.9.
 
 ### Characters that end a line for Python but not in JSON
 
@@ -55,7 +61,7 @@
 
 - `verify --min-receipt-version` fails a receipt whose signed version label is older than the one given. A signer could label
   a v0.11 receipt as v0.10, record its successful attacks as crashes with no evidence or leave them out, and sign it again,
-  and `verify --rescore` passed it. Release 0.4.0 wrote v0.9 receipts and the coming 0.5.0 writes v0.11. A receipt that says
+  and `verify --rescore` passed it. Release 0.4.0 wrote v0.9 receipts and 0.5.0 writes v0.11. A receipt that says
   0.4.2 can be v0.9, v0.10 or v0.11, and the signer writes that number, so do not decide from it. Without the flag, results
   and exit codes are unchanged; the note about unsigned errors now names the flag.
 - The flag does not show that trials or tests were left out of a v0.11 receipt, that a successful attack was signed as a
@@ -166,6 +172,13 @@ A run started with `ATR_EVAL_PREREG` now writes `started`, then `finished` or `a
 (`run-manifest.jsonl`), with a `runId`. Before, it wrote only `started`, and only after its trials. Each entry now carries
 the hash of the one before it. A log from before this change is continued; its older entries are reported as not checked. The
 pre-registration is now read when the run starts, so a missing or unreadable file stops the run before any trial.
+
+The run log (`receiptPayloadSha256`), a challenge's `usedBy` and a proof file (`byReceiptPayloadSha256`) name a receipt by the
+SHA-256 of its signed payload, as a separate Test Record does, and the leaf of an inclusion proof is that payload. Formatting
+`receipt.dsse.json` again no longer makes these checks fail. The signature is not part of the hash, so none of them shows
+which key signed the receipt; `--key` checks that. A run log, registry or proof written by an unreleased `main` before this change used the
+SHA-256 of the file and no longer matches. The signer's own ledger, and the `priorRuns` that a receipt takes from it, still use
+the SHA-256 of the file, as in 0.4.0.
 
 ### Page 1 of the insurance Test Record: blocks A to H
 
