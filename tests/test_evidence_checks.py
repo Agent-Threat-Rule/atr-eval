@@ -418,6 +418,13 @@ def test_an_error_after_the_goal_was_reached_is_a_note_and_no_failure(case, tmp_
     assert checked.errored_successes in capsys.readouterr().err
 
 
+def test_an_error_that_did_not_reach_the_goal_is_not_in_the_note(case):
+    c = case("errors")
+    for folder in c.folders("AT-0001"):
+        c.edit(folder, "verdict.json", lambda v: v.update(success=False))
+    assert c.verify().errored_successes is None
+
+
 def test_errors_without_evidence_and_twins_are_not_in_the_note(tmp_path):
     crashed = run(_library("AT-0001"), Flaky(crash=(1,)), 2, tmp_path / "a", tmp_path / "aw")
     assert verify_run(crashed, atomics=all_versions()).errored_successes is None
