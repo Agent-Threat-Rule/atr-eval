@@ -11,6 +11,7 @@ import json
 from pathlib import Path
 
 import yaml
+from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import (
     Ed25519PrivateKey,
@@ -352,7 +353,7 @@ def verify_record(
         statement = verify_envelope(envelope, trusted_key.read_text(encoding="utf-8"))
     except (ValueError, FileNotFoundError, OSError) as exc:
         raise SourceError(str(exc)) from exc
-    if not isinstance(statement, dict) or statement.get("predicateType") != TEST_RECORD_TYPE:
+    if statement.get("predicateType") != TEST_RECORD_TYPE:
         raise SourceError("not a test-record statement")
     signed = statement["predicate"]
     if not isinstance(signed, dict):
@@ -385,8 +386,7 @@ def verify_record(
     derived = _align_historical_flags(derived, signed)
     if _canon(derived) != _canon(signed):
         raise SourceError("recomputed value differs")
-    if not _legacy(envelope):
-        _check_rendered_page(record_dir, signed)
+    _check_rendered_page(record_dir, signed, compare=not _legacy(envelope))
     return signed
 
 
@@ -408,8 +408,8 @@ def _verify_embedded(
     signed = statement["predicate"].get("testRecord")
     if not isinstance(signed, dict):
         raise SourceError("Test Record fields are missing")
-    if len(source_dirs) != len(signed["source"]["receipts"]):
-        raise SourceError("source count differs")
+    if len(source_dirs) != 1 or len(signed["source"]["receipts"]) != 1:
+        raise SourceError("source count differs: a record inside a receipt has that one run as its source")
     signer = key_id(_public(trusted_key))
     stripped = _without_test_record(statement)
     bound = [_statement_sha256(stripped)]
@@ -432,14 +432,13 @@ def _verify_embedded(
     derived = derive_test_record(
         sources, declaration, scenario=scenario, phase=phase,
         prior_record=prior_record, prior_hash=prior_hash, signer_key_id=signer, registry=registry,
-        bound_payload_sha256=bound, legacy=_legacy(envelope), reference_run=reference_run,
+        bound_payload_sha256=bound, reference_run=reference_run,
         max_error_rate=_signed_error_cap(signed, sources), reference_key=reference_key,
     )
     derived = _align_historical_flags(derived, signed)
     if _canon(derived) != _canon(signed):
         raise SourceError("recomputed value differs")
-    if not _legacy(envelope):
-        _check_rendered_page(record_dir, signed)
+    _check_rendered_page(record_dir, signed)
     return signed
 
 
@@ -493,11 +492,12 @@ def _statement_sha256(statement: dict) -> str:
     return hashlib.sha256(body).hexdigest()
 
 
-def _check_rendered_page(record_dir: Path, record: dict) -> None:
+def _check_rendered_page(record_dir: Path, record: dict, *, compare: bool = True) -> None:
+    """The page must be there. Without `compare`, for a published record from before a page change, its text is not checked."""
     page = record_dir / "test-record.html"
     if not page.is_file():
         raise SourceError("rendered page missing")
-    if page.read_text(encoding="utf-8") != render_record(record):
+    if compare and page.read_text(encoding="utf-8") != render_record(record):
         raise SourceError("rendered page differs")
 
 
@@ -525,9 +525,9 @@ def _load_prior(
     try:
         envelope = json.loads(path.read_text(encoding="utf-8"))
         statement = verify_envelope(envelope, public_pem)
-    except (ValueError, FileNotFoundError, OSError, json.JSONDecodeError) as exc:
+    except (InvalidSignature, ValueError, OSError) as exc:
         raise SourceError("prior record not verified") from exc
-    if not isinstance(statement, dict) or not isinstance(statement.get("predicate"), dict):
+    if not isinstance(statement.get("predicate"), dict):
         raise SourceError("prior record not verified")
     embedded = statement.get("predicateType") != TEST_RECORD_TYPE and "testRecord" in statement["predicate"]
     signed = statement["predicate"]["testRecord"] if embedded else statement["predicate"]
@@ -539,6 +539,9 @@ def _load_prior(
     sources = [load_verified_run(folder, source_key, external_trust=external_trust, trust_policy=trust_policy) for folder in source_dirs]
     for folder in source_dirs:
         _check_trials_complete(folder)
+    if embedded and len(sources) != 1:
+        raise SourceError("prior record not verified: a record inside a receipt has that one run as its source")
+    _phase_and_scenario(signed, sources)
     signer = key_id(_public_from_pem(public_pem))
     bound = [_statement_sha256(_without_test_record(statement))] if embedded else None
     derived = derive_test_record(

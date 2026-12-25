@@ -111,9 +111,11 @@ one needs an updated `atr-eval`.
 - `verify-record` refuses a record whose `subject.phase` is neither `baseline` nor `retest`, or whose `subject.scenario` is not a
   known scenario or names other test cases than the source receipts have. Before, a signer could write any text there; the
   scenario is shown on the page.
+- `build-record` and `verify-record` check the scenario of a prior record in the same way. A record inside a receipt has that one
+  run as its source, so a second `--source` or `--prior-source` for it is refused.
 - `verify-record` skips the page comparison for the two published records from before a page change. It recognised them by the
   file `test-record.dsse.json` in the folder, so a copy of one beside a record inside a receipt let a signer replace the page.
-  It now looks at the envelope whose signature it checked.
+  It now looks at the envelope whose signature it checked. The page must still be there.
 
 ### Insurance Test Record
 

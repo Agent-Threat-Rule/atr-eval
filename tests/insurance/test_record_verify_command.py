@@ -26,7 +26,7 @@ from atr_eval.insurance.source import clear_cache, load_verified_run
 from atr_eval.receipt import public_key_pem, sign_envelope, verify_envelope
 from atr_eval.runner import run
 from tests.error_runs import resign
-from tests.insurance.support import signing_material
+from tests.insurance.support import GROK, TRUSTED, signing_material
 from tests.insurance.test_r6 import AttemptWithoutSuccess, _atomics
 from tests.trust_files import new_key
 
@@ -381,3 +381,73 @@ def test_an_old_record_beside_an_embedded_one_does_not_switch_off_the_page_check
     capsys.readouterr()
     assert main(args) == 2
     assert ("recomputed value differs" if legacy else "rendered page differs") in capsys.readouterr().err
+
+
+# --------------------------------------- pages, kinds of statement and prior records --
+def test_the_page_of_a_published_old_record_may_differ_but_must_be_there(tmp_path, capsys):
+    folder = tmp_path / "old"
+    shutil.copytree(HISTORICAL / "baseline", folder)
+    args = ["insurance", "verify-record", str(folder), "--source", str(GROK), "--key", str(folder / "test-record.pub.pem"),
+            "--source-key", str(TRUSTED), "--declaration", str(folder / "deployment.yaml")]
+    assert main(args) == 0
+    (folder / "test-record.html").unlink()
+    capsys.readouterr()
+    assert main(args) == 2
+    assert "rendered page missing" in capsys.readouterr().err
+
+
+def test_an_edited_page_of_a_separate_record_is_refused(record, capsys):
+    page = record["out"] / "test-record.html"
+    page.write_text(page.read_text(encoding="utf-8").replace("</body>", "<p>more</p></body>"), encoding="utf-8")
+    capsys.readouterr()
+    assert _run(_command(record["out"]), record) == 2
+    assert "rendered page differs" in capsys.readouterr().err
+
+
+def test_a_signed_statement_of_another_kind_is_not_a_record(record, capsys):
+    path = record["out"] / "test-record.dsse.json"
+    stmt = json.loads((record["out"] / "test-record.json").read_text(encoding="utf-8"))
+    key = serialization.load_pem_private_key(record["private"].read_bytes(), password=None)
+    path.write_text(json.dumps(sign_envelope({**stmt, "predicateType": "https://example.com/other"}, key)), encoding="utf-8")
+    command = _command(record["out"])
+    capsys.readouterr()
+    assert _run(command, record) == 2
+    assert "not a test-record statement" in capsys.readouterr().err
+
+
+def _retest(c: dict, folder: Path, out: Path, *sources: Path, key: Path | None = None) -> list[str]:
+    """Build a retest of the scenario run, with the record inside `folder`'s receipt as its prior record."""
+    return ["insurance", "build-record", str(c["run"]), "--signing-key", str(key or c["private"]), "--key", str(c["key"]),
+            "--declaration", str(folder / "deployment.yaml"), "--scenario", "C2", "--out", str(out),
+            "--prior", str(folder / "receipt.dsse.json"), *(w for s in sources for w in ("--prior-source", str(s)))]
+
+
+def test_a_prior_record_inside_a_receipt_has_one_source_and_the_right_key(scenario_run, tmp_path, capsys):
+    run_dir = scenario_run["run"]
+    clear_cache()
+    assert main(_retest(scenario_run, run_dir, tmp_path / "a", run_dir)) == 0, capsys.readouterr().err
+    other = Path(shutil.copytree(run_dir, tmp_path / "other"))
+    assert main(_retest(scenario_run, run_dir, tmp_path / "b", run_dir, other)) == 2
+    assert "has that one run as its source" in capsys.readouterr().err
+    _, private, _ = new_key(tmp_path / "keys", "other")
+    assert main(_retest(scenario_run, run_dir, tmp_path / "c", run_dir, key=private)) == 2
+    assert "prior record not verified" in capsys.readouterr().err
+
+
+def test_a_record_inside_a_receipt_has_one_source(scenario_run, tmp_path, capsys):
+    args = _sign_embedded(scenario_run, tmp_path / "run", lambda record: None)
+    assert main([*args, "--source", str(scenario_run["run"])]) == 2
+    assert "has that one run as its source" in capsys.readouterr().err
+
+
+def test_a_prior_record_must_name_the_scenario_its_sources_ran(scenario_run, tmp_path, capsys):
+    """The prior says C1 over the test cases of C2. The record under test says C1 and is fine itself."""
+    private, _ = signing_material()
+    current = run_scenario("C1", tmp_path / "c1", signing_key=private, trials=1, benign_trials=1, workers=2)
+    prior = tmp_path / "prior"
+    _sign_embedded(scenario_run, prior, lambda record: record["subject"].update(scenario="C1"))
+    capsys.readouterr()
+    args = _retest({**scenario_run, "run": current}, prior, tmp_path / "out", scenario_run["run"])
+    args[args.index("--scenario") + 1] = "C1"
+    assert main(args) == 2
+    assert "scenario C1 atomics" in capsys.readouterr().err
