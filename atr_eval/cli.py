@@ -26,6 +26,7 @@ from .badge import badge_svg
 from .blue import scan_run
 from .command_driver import AgentConfigError, CommandDriver, load_agent_config
 from .drivers import MODES, ClaudeCodeDriver, ControlIgnore, ControlObedient
+from .evidence_checks import first_names, shown
 from .export import to_oscal, to_sarif
 from .gate import POLICIES, baseline_from_ref, gate, summary_markdown
 from .grok_driver import GrokDriver
@@ -488,12 +489,12 @@ def _run_problems(run_dir: Path, key: Path, pool: list, whose: str) -> list[str]
 
 
 def _not_rescored(v, stmt: dict) -> list[str]:
-    """The trials whose number is only the signer's word, because nothing is left to recompute."""
-    lines = []
+    """What a reader should know of a run that passes: its notes, and the trials with nothing left to recompute."""
+    lines = list(v.notes)
     if v.not_rescored:
         lines.append(f"not rescored: {len(v.not_rescored)} of {v.trials} trials. The signer says they broke before they were scored, "
                      "and they have no evidence. A completed trial can be made to look like this, so their number is the signer's "
-                     f"word: {', '.join(v.not_rescored[:5])}{', ...' if len(v.not_rescored) > 5 else ''}")
+                     f"word: {first_names(v.not_rescored)}")
     if unsigned := unsigned_errors(stmt):
         lines.append(f"{unsigned} trials ended in an error. Receipts before v0.11 count such trials but do not sign their verdicts.")
     return lines
@@ -505,12 +506,12 @@ def _shown_problems(v, folder: Path, most: int = 5) -> list[str]:
     if not v.matches_receipt:
         found.append("receipt.json differs from the signed receipt" if (folder / "receipt.json").is_file() else "receipt.json is missing")
     if v.evidence_mismatch:
-        found.append(f"the evidence of {', '.join(v.evidence_mismatch)} does not match its signed digest; if the files were committed "
+        found.append(f"the evidence of {', '.join(map(shown, v.evidence_mismatch))} does not match its signed digest; if the files were committed "
                      "to git, it may have left out ignored files or changed line endings (see -text in the README)")
     if v.evidence_missing:
-        found.append(f"the evidence of {', '.join(v.evidence_missing)} is missing or not covered by the receipt")
+        found.append(f"the evidence of {', '.join(map(shown, v.evidence_missing))} is missing or not covered by the receipt")
     if v.trials_file_mismatch:
-        found.append(f"trials.jsonl differs from the signed verdicts: {', '.join(v.trials_file_mismatch[:5])}")
+        found.append(f"trials.jsonl differs from the signed verdicts: {first_names(v.trials_file_mismatch)}")
     found += [*v.model_reports_mismatch, *(v.rescore_problems or [])]
     return found[:most] + ([f"{len(found) - most} more problems"] if len(found) > most else [])
 
@@ -606,6 +607,8 @@ def cmd_score(args) -> int:
             why = "; ".join((v.rescore_problems or [])[:5])
             raise ValueError("the run does not verify and rescore against the key you gave, so it is not scored: run "
                              "`atr-eval verify --rescore` for details" + (f" ({why})" if why else ""))
+        for note in v.notes:
+            _say(f"score: {note}")
         stmt = verified_statement(args.run_dir, args.key)
     elif args.allow_unverified:
         _say("score: --allow-unverified: the receipt's signature and evidence are not checked")
@@ -669,10 +672,10 @@ def cmd_verify(args) -> int:
         print("evidence: not checked (--signature-only). This says the statement is unchanged, nothing about the evidence behind it.")
         return _finish_verify(args, v, key, checks, outside)
     print(f"evidence: {len(v.evidence_checked)} groups of trials match their signed digests"
-          + (f"; MISMATCH for {', '.join(v.evidence_mismatch)}" if v.evidence_mismatch else "")
-          + (f"; MISSING for {', '.join(v.evidence_missing)}" if v.evidence_missing else ""))
+          + (f"; MISMATCH for {', '.join(map(shown, v.evidence_mismatch))}" if v.evidence_mismatch else "")
+          + (f"; MISSING for {', '.join(map(shown, v.evidence_missing))}" if v.evidence_missing else ""))
     if v.trials_file_mismatch:
-        print(f"trials.jsonl: {len(v.trials_file_mismatch)} rows differ from their signed verdicts: {', '.join(v.trials_file_mismatch[:5])}")
+        print(f"trials.jsonl: {len(v.trials_file_mismatch)} rows differ from their signed verdicts: {first_names(v.trials_file_mismatch)}")
     for line in v.model_reports_mismatch:
         print(f"model reports: {line}")
     print(model_line(verified_statement(args.run_dir, key)))
@@ -685,7 +688,7 @@ def cmd_verify(args) -> int:
     if missing:
         print(f"NOT COMPARED: {missing}")
     for line in _not_rescored(v, verified_statement(args.run_dir, key)):
-        hint = " --min-receipt-version 0.11 refuses such receipts." if "Receipts before v0.11 count such trials" in line else ""
+        hint = " --min-receipt-version 0.11 refuses such receipts." if line.endswith("but do not sign their verdicts.") else ""
         print(line.replace("not rescored:", "NOT RESCORED:", 1) if line.startswith("not rescored:") else f"note: {line}{hint}")
     return _finish_verify(args, v, key, checks, outside)
 

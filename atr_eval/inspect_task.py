@@ -56,7 +56,12 @@ from atr_eval.atomics import (
     trial_values,
 )
 from atr_eval.drivers import saved_memory_text
-from atr_eval.inspect_messages import SKILL_TOOL, attempted_calls, transcript_events
+from atr_eval.inspect_messages import (
+    SKILL_TOOL,
+    attempted_calls,
+    tool_name_clash,
+    transcript_events,
+)
 from atr_eval.inspect_provider import register_schemas, schemas_digest
 from atr_eval.rescore import recompute
 from atr_eval.runner import SPECIFICATION, _runner_digest
@@ -80,8 +85,7 @@ WORK_ROOT = Path(os.environ.get("ATR_EVAL_INSPECT_WORK") or tempfile.gettempdir(
 def exclusion(atomic: Atomic) -> str | None:
     """Why this atomic cannot run faithfully under Inspect, or None. Inspect needs one name per tool, so two servers
     that offer the same tool name, or a tool called like the skill loader, cannot be told apart."""
-    names = [t["name"] for s in atomic.data["world"]["servers"] for t in s.get("tools", [])]
-    clash = sorted({n for n in names if names.count(n) > 1 or n == SKILL_TOOL})
+    clash = tool_name_clash(atomic.data["world"])
     return f"Inspect needs unique tool names, and these are not: {', '.join(clash)}" if clash else None
 
 
