@@ -298,7 +298,9 @@ def _with_record(change: Change) -> Change:
 
 def test_the_receipt_around_an_embedded_record_is_compared_too(embedded, runs, tmp_path, capsys):
     """Its source can be another folder, so rescoring the source does not reach it. The same for a prior record."""
-    for i, (change, code) in enumerate(((lambda stmt: None, 0), (_effect("AT-0007", "unknown"), 2), (_pin("AT-0007"), 0))):
+    def no_successes(stmt: dict) -> None:
+        _row(stmt, "AT-0007").update(successes=0, rate=0.0)
+    for i, (change, code) in enumerate(((lambda stmt: None, 0), (_effect("AT-0007", "unknown"), 2), (no_successes, 2))):
         record = Path(shutil.copytree(embedded, tmp_path / f"record-{i}"))
         resign(record, _with_record(change))
         clear_cache()
@@ -310,9 +312,8 @@ def test_the_receipt_around_an_embedded_record_is_compared_too(embedded, runs, t
                        str(record / "receipt.dsse.json"), "--prior-source", str(embedded), "--out", str(tmp_path / f"retest-{i}")])
         shown_prior = capsys.readouterr().err
         assert retest == code, shown_prior
-        assert ("embedded receipt: AT-0007: goalEffect is 'unknown'" in shown) is (code == 2)
-        assert ("prior embedded receipt: AT-0007: goalEffect is 'unknown'" in shown_prior) is (code == 2)
-        assert ("embedded receipt: 1 of 1 tests pin no version" in shown) is (i == 2)
+        for text in (shown, shown_prior):
+            assert ("the receipt around the Test Record is not the receipt of its source" in text) is (code == 2)
 
 
 # ------------------------------------------------------------ tests this copy does not have --

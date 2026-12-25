@@ -17,7 +17,6 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import (
     Ed25519PublicKey,
 )
 
-from atr_eval.atomics import all_versions
 from atr_eval.paths import URI_BASE
 from atr_eval.receipt import (
     binds_errors,
@@ -44,7 +43,6 @@ from .render import render_record
 from .source import (
     SourceError,
     VerifiedRun,
-    check_labels,
     load_verified_run,
     payload_sha256,
     refuse_revoked,
@@ -411,11 +409,11 @@ def _verify_embedded(
         raise SourceError("source count differs")
     signer = key_id(_public(trusted_key))
     stripped = _without_test_record(statement)
-    check_labels(statement, all_versions(), "embedded receipt")
     bound = [_statement_sha256(stripped)]
     sources = [load_verified_run(folder, source_key, external_trust=external_trust, trust_policy=trust_policy) for folder in source_dirs]
     reference_key = _reference_key(reference_run, reference_key, source_key, sources, trust_policy)
     _check_unique_sources(sources)
+    _check_embedded_in_source(stripped, sources)
     for folder in source_dirs:
         _check_trials_complete(folder)
     phase = signed["subject"]["phase"]
@@ -454,6 +452,13 @@ def _signed_error_cap(signed: dict, sources: list[VerifiedRun]) -> float | None:
     if isinstance(cap, bool) or not isinstance(cap, (int, float)):
         raise SourceError("Test Record executionIntegrity has no maxErrorRate")
     return cap
+
+
+def _check_embedded_in_source(stripped: dict, sources: list[VerifiedRun]) -> None:
+    """The receipt around an embedded Test Record must be the receipt of its source, whose evidence was checked. Its own
+    folder is not enough: a reader may give another one with ``--source``."""
+    if any(_without_test_record(source.statement) != stripped for source in sources):
+        raise SourceError("the receipt around the Test Record is not the receipt of its source")
 
 
 def _receipt_has_test_record(path: Path) -> bool:
@@ -529,7 +534,7 @@ def _load_prior(
         _check_trials_complete(folder)
     signer = key_id(_public_from_pem(public_pem))
     if embedded:
-        check_labels(statement, all_versions(), "prior embedded receipt")
+        _check_embedded_in_source(_without_test_record(statement), sources)
     bound = [_statement_sha256(_without_test_record(statement))] if embedded else None
     derived = derive_test_record(
         sources, declaration, scenario=scenario, phase="baseline", prior_record=None, prior_hash=None,

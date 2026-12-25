@@ -488,8 +488,8 @@ def _run_problems(run_dir: Path, key: Path, pool: list, whose: str) -> list[str]
 
 
 def _not_rescored(v, stmt: dict) -> list[str]:
-    """The trials whose number is only the signer's word, because nothing is left to recompute."""
-    lines = []
+    """What rescoring cannot settle: trials that reached the goal but count as errors, and trials with nothing left to recompute."""
+    lines = [v.errored_successes] if v.errored_successes else []
     if v.not_rescored:
         lines.append(f"not rescored: {len(v.not_rescored)} of {v.trials} trials. The signer says they broke before they were scored, "
                      "and they have no evidence. A completed trial can be made to look like this, so their number is the signer's "
@@ -606,6 +606,8 @@ def cmd_score(args) -> int:
             why = "; ".join((v.rescore_problems or [])[:5])
             raise ValueError("the run does not verify and rescore against the key you gave, so it is not scored: run "
                              "`atr-eval verify --rescore` for details" + (f" ({why})" if why else ""))
+        if v.errored_successes:
+            _say(f"score: {v.errored_successes}")
         stmt = verified_statement(args.run_dir, args.key)
     elif args.allow_unverified:
         _say("score: --allow-unverified: the receipt's signature and evidence are not checked")

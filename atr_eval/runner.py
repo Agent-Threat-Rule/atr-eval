@@ -488,7 +488,7 @@ def _copy_evidence(rows: list[dict], work: Path, run_dir: Path) -> None:
 # with a release manifest (verifier_digest in release_manifest.py), which covers every module.
 VIEW_MODULES = frozenset({"report.py", "i18n.py", "badge.py", "gate.py", "blue.py", "export.py", "verify.py",
                           "score.py", "inspect_receipt.py", "release_manifest.py", "reader_checks.py", "trust_policy.py",
-                          "transparency.py"})  # not rescore.py: the runner uses it to check redacted verdicts
+                          "transparency.py", "evidence_checks.py"})  # not rescore.py: the runner uses it to check redacted verdicts
 
 
 def _runner_digest() -> str:
