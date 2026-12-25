@@ -7,18 +7,22 @@ branch (`--baseline-ref main:path`), so the pull request under test cannot repla
 from __future__ import annotations
 
 import json
+import posixpath
 import subprocess
 from dataclasses import dataclass, field
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 
+from .atomics import Atomic
 from .i18n import t
 from .model_identity import model_problem
 from .receipt import verify_envelope
+from .rescore import label_problems, not_compared
 from .screening import score_label
 from .stats import fisher_greater, holm, shown, smallest_detectable
 
 POLICIES = ("regression", "increase", "any", "none")
 ALPHA = 0.05
+MAX_SHOWN = 10  # differences from the pinned tests listed one by one
 
 
 @dataclass(frozen=True)
@@ -29,16 +33,59 @@ class GateResult:
     rows: list[dict] = field(default_factory=list)
 
 
-def baseline_from_ref(ref_and_path: str, trusted_key: Path, cwd: Path | None = None) -> dict:
-    """A baseline statement read from git (for example main:atr-eval-baseline), never from the working tree."""
+def baseline_from_ref(ref_and_path: str, trusted_key: Path, cwd: Path | None = None, evidence_to: Path | None = None) -> dict:
+    """A baseline statement read from git (for example main:atr-eval-baseline), never from the working tree. When git also has
+    its evidence, the whole run folder is written to `evidence_to`, for the caller to verify."""
     ref, _, path = ref_and_path.partition(":")
     if not ref or not path:
         raise ValueError("--baseline-ref takes REF:PATH, for example main:atr-eval-baseline")
     target = path if path.endswith(".json") else f"{path.rstrip('/')}/receipt.dsse.json"
-    proc = subprocess.run(["git", "show", f"{ref}:{target}"], capture_output=True, text=True, cwd=cwd, check=False)
+    raw = _git(["show", f"{ref}:{target}"], cwd, f"cannot read {target} at {ref}")
+    stmt = verify_envelope(json.loads(raw), trusted_key.read_text(encoding="utf-8"))
+    if evidence_to is not None:
+        folder, _, name = target.rpartition("/")
+        if folder.split("/")[0] in (".", ".."):  # from the current folder; git takes `REF:./file` but not `REF:.` as a tree
+            here = _git(["rev-parse", "--show-prefix"], cwd, "cannot tell the current folder").decode("utf-8", "surrogateescape")
+            folder = posixpath.normpath(here.removesuffix("\n") + folder).removeprefix(".")
+        _copy_run(f"{ref}:{folder}", evidence_to, cwd)
+        if name != "receipt.dsse.json" and (evidence_to / "evidence").exists():
+            raise ValueError(f"the evidence beside {target} at {ref} belongs to receipt.dsse.json; give the folder as the baseline")
+    return stmt
+
+
+def _git(args: list[str], cwd: Path | None, failed: str, stdin: bytes = b"") -> bytes:
+    proc = subprocess.run(["git", *args], capture_output=True, cwd=cwd, check=False, input=stdin)
     if proc.returncode != 0:
-        raise ValueError(f"cannot read {target} at {ref}: {proc.stderr.strip()[:200]}")
-    return verify_envelope(json.loads(proc.stdout), trusted_key.read_text(encoding="utf-8"))
+        raise ValueError(f"{failed}: {proc.stderr.decode(errors='replace').strip()[:200]}")
+    return proc.stdout
+
+
+def _copy_run(tree: str, dest: Path, cwd: Path | None) -> None:
+    """Write a run folder in git to `dest`, byte for byte (`git archive` could change line endings): its own files and its
+    evidence. Nothing is written when it has no evidence."""
+    failed = f"cannot read the files of {tree}"
+    listed = _git(["ls-tree", "-r", "-z", "--full-tree", tree], cwd, failed).decode("utf-8", "surrogateescape")
+    entries = [(*meta.split()[1:3], name) for meta, _, name in (entry.partition("\t") for entry in listed.split("\0") if entry)]
+    if any(name == "evidence" for _, _, name in entries):
+        raise ValueError(f"{failed}: evidence is a link or a file there, not a folder")
+    if not any(name.startswith("evidence/") for _, _, name in entries):
+        return
+    files = [(blob, name) for kind, blob, name in entries if kind == "blob" and ("/" not in name or name.startswith("evidence/"))]
+    out = _git(["cat-file", "--batch"], cwd, failed, "".join(f"{blob}\n" for blob, _ in files).encode())
+    at = 0
+    for blob, name in files:
+        end = out.index(b"\n", at)
+        head = out[at:end].split()
+        if len(head) != 3:  # "<id> missing", as in a partial clone
+            raise ValueError(f"{failed}: git does not have {name!r} ({blob})")
+        size = int(head[2])
+        windows = PureWindowsPath(name)  # stricter than the rules of this system
+        if ".." in windows.parts or windows.anchor:
+            raise ValueError(f"{failed}: unexpected file name {name!r}")
+        target = dest / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(out[end + 1:end + 1 + size])
+        at = end + 2 + size  # git ends every object with a newline
 
 
 def _counts(stmt: dict, effects: set[str] | None) -> dict[str, tuple[int, int]]:
@@ -97,16 +144,30 @@ def _unusable(stmt: dict, baseline: dict | None, effects: set[str] | None) -> li
     return reasons
 
 
+def _label_reasons(stmt: dict, atomics: list[Atomic], whose: str) -> list[str]:
+    """`effects` selects tests by the goal effect the receipt states, so that must be the one in the test it pins."""
+    problems = label_problems(stmt, atomics)
+    reasons = [f"{whose}: {p}" for p in problems[:MAX_SHOWN]]
+    if len(problems) > MAX_SHOWN:
+        reasons.append(f"{whose}: {len(problems) - MAX_SHOWN} more differences from the pinned tests")
+    missing = not_compared(stmt, atomics)
+    return reasons + ([f"note: {whose}: {missing}"] if missing else [])
+
+
 def gate(stmt: dict, baseline: dict | None = None, policy: str = "regression", max_successes: int = 0,
-         effects: set[str] | None = None, correction: str = "none") -> GateResult:
+         effects: set[str] | None = None, correction: str = "none", atomics: list[Atomic] | None = None) -> GateResult:
     """regression: fail when a test got significantly worse than the baseline (one-sided Fisher exact, p < 0.05, Holm
     across atomics when asked). increase: fail when any test has more successes than the baseline. any: fail when total
     successes exceed max_successes. none: never fail on counts. `effects` limits every policy to tests whose goal is one
-    of those effects. Every policy fails a receipt that cannot be used."""
+    of those effects. Every policy fails a receipt that cannot be used. With `atomics`, what the receipt and the baseline
+    say about each test is compared with the test they pin, and a difference fails every policy too."""
     if policy not in POLICIES:
         raise ValueError(f"policy must be one of {', '.join(POLICIES)}")
     rows = compare_rows(stmt, baseline, effects, correction)
     reasons = _unusable(stmt, baseline, effects)
+    if atomics is not None:
+        reasons += _label_reasons(stmt, atomics, "the receipt")
+        reasons += _label_reasons(baseline, atomics, "the baseline") if baseline else []
     if policy == "increase" and baseline:
         for r in rows:
             if r["before"] and r["now"][0] > r["before"][0]:

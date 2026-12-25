@@ -63,6 +63,37 @@
   leaves them out. This does not change the exit code. Neither the numbers nor the list can show that no run was left
   out.
 
+### What a receipt says about its tests
+
+- A signer could change the goal effect, the techniques or the version of a test in a receipt, or list a test twice, and
+  sign it again; every command accepted it. With a goal effect of `unknown`, the successes of a test were left out of the
+  consequence rows of a Test Record and of `gate --effects`.
+- `verify --rescore`, `score`, `share`, `gate` (receipt and baseline), `export`, `report`, `insurance build-record` and
+  `insurance verify-record` (also for prior records, reference runs and the receipt around an embedded Test Record) now
+  compare these fields of every result with the test the receipt pins, and refuse a difference or a repeated test.
+  `--allow-unverified` does not switch this off.
+- `verify` no longer ends in a traceback when a test in a v0.9 receipt has a missing or malformed digest. The test counts as
+  one this copy does not have.
+- A test this copy does not have cannot be compared. The commands say so. `score`, `gate`, `export` and `report` take the
+  folder of your own tests with `--atomics`.
+- `verify` without `--rescore` does not compare these fields. Other fields of a receipt are not covered by this change.
+
+### `gate`, `export` and `report` recompute the numbers
+
+- They checked the signature and the evidence digests, but took the counts and verdicts as signed. A signer could write 0
+  successes and pass `gate --fail-on any`, or get a report and badge with 0. They now recompute the verdicts and
+  the numbers of trials, successes and errors from the evidence, as `verify --rescore` does. `gate` fails when one differs, and `export` and `report` write nothing.
+- `gate` does the same with a baseline that has its `evidence` folder, also one read from git with `--baseline-ref`. When only
+  the receipt is kept, `gate` notes that the baseline's numbers are only what its signer states. This does not change the exit
+  code. In git, `evidence` that is a link or a file is an error, and so is another receipt file in a folder with evidence.
+- `gate`, `export` and `report` name the trials that could not be recomputed because the signer says they broke before they
+  were scored, and `gate` says what differs in a run it refuses. `gate --baseline FOLDER/FILE` with a file other than the
+  receipt is an error; before, the receipt beside it was used without a word.
+- `--atomics` with a folder that holds no tests is an error, also for `score` and `verify --rescore`.
+- **Runs that did not pass `verify --rescore` no longer pass these commands.** That includes the archived runs with library
+  0.9.0, and runs of your own tests unless their folder is given with the new `--atomics`.
+- `--allow-unverified` still reads the numbers as they are, and says so.
+
 ### Reference run key
 
 - `insurance build-record` and `verify-record` checked `--reference-run` with the `signer.pub.pem` inside the source folder,
