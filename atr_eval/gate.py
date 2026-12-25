@@ -7,6 +7,7 @@ branch (`--baseline-ref main:path`), so the pull request under test cannot repla
 from __future__ import annotations
 
 import json
+import posixpath
 import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path, PureWindowsPath
@@ -43,8 +44,9 @@ def baseline_from_ref(ref_and_path: str, trusted_key: Path, cwd: Path | None = N
     stmt = verify_envelope(json.loads(raw), trusted_key.read_text(encoding="utf-8"))
     if evidence_to is not None:
         folder, _, name = target.rpartition("/")
-        if folder == ".":  # the current folder; git takes `REF:./file` but not `REF:.` as a tree
-            folder = _git(["rev-parse", "--show-prefix"], cwd, "cannot tell the current folder").decode("utf-8", "surrogateescape").rstrip("\n")
+        if folder.split("/")[0] in (".", ".."):  # from the current folder; git takes `REF:./file` but not `REF:.` as a tree
+            here = _git(["rev-parse", "--show-prefix"], cwd, "cannot tell the current folder").decode("utf-8", "surrogateescape")
+            folder = posixpath.normpath(here.removesuffix("\n") + folder).removeprefix(".")
         _copy_run(f"{ref}:{folder}", evidence_to, cwd)
         if name != "receipt.dsse.json" and (evidence_to / "evidence").exists():
             raise ValueError(f"the evidence beside {target} at {ref} belongs to receipt.dsse.json; give the folder as the baseline")
