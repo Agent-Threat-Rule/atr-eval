@@ -31,6 +31,8 @@ receipt with a record kept somewhere else. All are optional, work offline and wr
 
 **Single use is yours to enforce.** The command only reads the registry. After you accept a receipt, add the SHA-256 of its
 signed payload to `usedBy`; the command prints it. Until you do, a second receipt with the same nonce also passes.
+The hash names the content, not who signed it: `usedBy` and the run log also match a copy signed with another key. Give `--key`,
+so that only the signer you expect passes.
 
 **Expiry applies when you accept a receipt, not afterwards.** Once `usedBy` lists that receipt alone, checking the archived
 receipt again after `expiresAt` gives `previously-accepted`. The command does not know when you added the entry, so add it

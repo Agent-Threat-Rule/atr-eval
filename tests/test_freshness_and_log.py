@@ -805,8 +805,9 @@ def test_runs_under_the_plan_of_any_receipt_are_listed(tmp_path, monkeypatch, ca
 def test_a_receipt_keeps_its_name_when_only_its_file_changes(tmp_path, monkeypatch, capsys, change):
     """The run log, usedBy and the proof all name the signed payload, not the bytes of the file."""
     log = _use_plan(tmp_path, monkeypatch)
-    run_dir = run_flaky(tmp_path / "a", ControlObedient(), trials=1)
+    run_dir = _challenged(tmp_path, "a")
     before = _sha(run_dir)
+    used = _registry(tmp_path, expiresAt=_iso(-1, dt.datetime.now(dt.UTC)), usedBy=[before])
     leaves = _json(tmp_path / "proof.json", {"byReceiptPayloadSha256": {before: proof(0, [_payload(run_dir), b"x"])}})
     root = proof(0, [_payload(run_dir), b"x"])["rootHash"]
     file = run_dir / "receipt.dsse.json"
@@ -821,9 +822,10 @@ def test_a_receipt_keeps_its_name_when_only_its_file_changes(tmp_path, monkeypat
         (run_dir / "signer.pub.pem").write_text(public_key_pem(key), encoding="utf-8")
     assert _sha(run_dir) == before
     capsys.readouterr()
-    assert main(["verify", str(run_dir), "--signature-only", "--local-manifest", str(log), "--log-proof", str(leaves), "--log-root", root]) == 0
+    assert main(["verify", str(run_dir), "--signature-only", "--local-manifest", str(log), "--log-proof", str(leaves), "--log-root", root,
+                 "--challenge-registry", used]) == 0
     out = capsys.readouterr().out
-    assert "run log: local-chain-only" in out and "log proof: logged" in out
+    assert "run log: local-chain-only" in out and "log proof: logged" in out and "challenge: previously-accepted" in out
     stmt = json.loads(_payload(run_dir))
     assert before == manifest_entries(log)[-1]["receiptPayloadSha256"]
     assert stmt["predicate"]["preregHash"] == manifest_entries(log)[-1]["preregHash"]
