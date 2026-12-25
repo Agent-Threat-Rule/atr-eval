@@ -242,11 +242,15 @@ def test_resigned_copy_with_edited_operator_is_rejected(tmp_path: Path) -> None:
     r1 = _run_control(tmp_path, "r1", trials=2)
     copy = tmp_path / "copy"
     shutil.copytree(r1, copy)
-    # The evidence folder names are not signed, so renaming them must not help either.
-    for index, folder in enumerate(sorted((copy / "evidence").iterdir())):
-        folder.rename(folder.with_name(f"renamed-{index}"))
     (copy / "trials.jsonl").unlink()
     _resign(copy, Ed25519PrivateKey.generate(), operator="Someone Else, Other Org")
+    # The names of the evidence folders are not signed, but the verdicts name them, so renaming them does not help either.
+    renamed = tmp_path / "renamed"
+    shutil.copytree(copy, renamed)
+    for index, folder in enumerate(sorted((renamed / "evidence").iterdir())):
+        folder.rename(folder.with_name(f"renamed-{index}"))
+    with pytest.raises(SourceError, match="source verification failed: rescore"):
+        load_verified_run(renamed, None)
     v1, v2 = load_verified_run(r1, None), load_verified_run(copy, None)
     assert v1.payload_sha256 != v2.payload_sha256
     _, priv, _ = _write_key(tmp_path)

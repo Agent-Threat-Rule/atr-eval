@@ -495,7 +495,7 @@ def test_the_gate_names_the_baseline_and_reads_one_from_git(copy, tmp_path, monk
         codes[name] = main(["gate", str(current), "--key", _key(), "--fail-on", "none", "--baseline-ref", f"HEAD:{name}"])
         texts[name] = capsys.readouterr().out
     assert codes == {"good": 0, "bad": 1, "old": 0}
-    assert "- the baseline: AT-0007: goalEffect is 'unknown'" in texts["bad"] and "the receipt: " not in texts["bad"]
+    assert "- the baseline: AT-0007: goalEffect is 'unknown'" in texts["bad"] and "- the receipt: " not in texts["bad"]
     assert "- note: the baseline: 1 of 5 tests pin no version" in texts["old"]
 
 
