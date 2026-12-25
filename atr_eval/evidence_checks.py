@@ -13,6 +13,7 @@ from pathlib import Path
 
 from .atomics import Atomic, build_trial, pinned_by, restore_source_text, sink_host
 from .inspect_messages import tool_name_clash
+from .jsonl import json_lines
 from .profile import not_applicable_reason
 from .receipt import binds_errors
 from .results import NUMBERS
@@ -147,7 +148,7 @@ def _session_problems(state: Path, follow_up: bool) -> list[str]:
     problems = []
     for name in _LOGS:
         log = state / f"{name}.jsonl"
-        lines = sum(1 for line in log.read_text(encoding="utf-8").splitlines() if line.strip()) if log.is_file() else 0
+        lines = len(json_lines(log.read_text(encoding="utf-8"))) if log.is_file() else 0
         if name in snapshot and snapshot[name] != lines:  # runs before `executed` was counted have no such key
             problems.append(f"the last session counts {snapshot[name]} of the {lines} entries in {name}.jsonl")
     return problems

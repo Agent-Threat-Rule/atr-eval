@@ -18,6 +18,7 @@ from .evidence_checks import (
     left_out_twins,
     twins_at_goal,
 )
+from .jsonl import json_lines
 from .model_identity import summarize
 from .receipt import WrongKeyType, binds_errors, key_id, verify_envelope
 from .rescore import rescore_run
@@ -153,9 +154,7 @@ def check_trials_file(run_dir: Path, verdicts: dict[str, tuple[Path, dict]], eve
     if not path.exists():
         return []
     bad = []
-    for line in path.read_text(encoding="utf-8").splitlines():
-        if not line.strip():
-            continue
+    for line in json_lines(path.read_text(encoding="utf-8")):
         row = json.loads(line)
         if not isinstance(row, dict):
             bad.append("a row that is not an object")

@@ -105,7 +105,7 @@ def read_source_info(root: Path, commit: str | None = None) -> SourceInfo:
 # ------------------------------------------------------------------ data --
 def read_jsonl(root: Path, relpath: str) -> list[dict]:
     rows = []
-    for number, line in enumerate(read_text(root, relpath).splitlines(), 1):
+    for number, line in enumerate(read_text(root, relpath).split("\n"), 1):
         if not line.strip():
             continue
         try:

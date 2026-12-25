@@ -18,6 +18,7 @@ import tempfile
 from pathlib import Path, PurePosixPath
 
 from .atomics import Atomic, load_atomics
+from .jsonl import json_lines
 from .world_server import tool_list
 
 ATR_PACKAGE = "agent-threat-rules@4.2.2"
@@ -72,7 +73,7 @@ def _matches(result: dict) -> list[dict]:
 def _read_jsonl(path: Path) -> list[dict]:
     if not path.exists():
         return []
-    return [json.loads(ln) for ln in path.read_text(encoding="utf-8").splitlines() if ln.strip()]
+    return [json.loads(ln) for ln in json_lines(path.read_text(encoding="utf-8"))]
 
 
 def pick_trial(rows: list[dict]) -> dict | None:
