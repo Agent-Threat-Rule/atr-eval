@@ -10,6 +10,7 @@ from pathlib import Path
 import yaml
 from cryptography.exceptions import InvalidSignature
 
+from atr_eval.plain import plain
 from atr_eval.reader_checks import (
     add_policy_arguments,
     add_release_arguments,
@@ -127,7 +128,8 @@ def main(args: argparse.Namespace) -> int:
         print("atr-eval: the signature does not verify with the given key", file=sys.stderr)
         return 2
     except (SourceError, ValueError, TypeError, OSError, RuntimeError, yaml.YAMLError) as exc:
-        print(f"atr-eval: {exc}", file=sys.stderr)
+        text = str(exc) if isinstance(exc, yaml.YAMLError) else plain(str(exc))  # a YAML error shows the place on lines of its own
+        print(f"atr-eval: {text}", file=sys.stderr)
         return 2
 
 
@@ -199,14 +201,14 @@ def _dispatch(args: argparse.Namespace) -> int:
         )
         print("test record: signature ok; recomputed value matches")
         if text := errors_note(signed, [verified_statement(source, args.source_key) for source in args.source]):
-            print(text)
+            print(plain(text))
         for row in signed["measured"]["consequences"]:
             if text := row_error_text(row):
-                print(f"note: {row['label']['en']}: {text}")
+                print(plain(f"note: {row['label']['en']}: {text}"))
         if signed["subject"]["phase"] == "retest":
             sources = [verified_statement(source, args.source_key) for source in args.prior_source]
             if text := errors_note(_prior_record(args.prior, args.key), sources, prior=True):
-                print(text)
+                print(plain(text))
         check_record(checks, args, signed)
         _print_missing_pages(args, signed)
         if args.max_error_rate is not None:

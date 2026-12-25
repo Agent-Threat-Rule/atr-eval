@@ -15,6 +15,7 @@ from pathlib import Path, PureWindowsPath
 from .atomics import Atomic
 from .i18n import t
 from .model_identity import model_problem
+from .plain import markdown_line
 from .receipt import verify_envelope
 from .rescore import label_problems, not_compared
 from .screening import score_label
@@ -229,4 +230,4 @@ def summary_markdown(stmt: dict, result: GateResult | None = None, lang: str = "
     if result:
         lines += ["", t(lang, "gate", policy=result.policy, verdict=t(lang, "pass" if result.ok else "fail"))]
         lines += [f"- {x}" for x in result.reasons]
-    return "\n".join(lines) + "\n"
+    return "\n".join(map(markdown_line, lines)) + "\n"
