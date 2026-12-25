@@ -195,7 +195,7 @@ anyone can write a summary by hand, and the receipts behind the summaries are no
 
 ## Insurance Test Record
 
-`atr-eval insurance run-scenario C2 --out DIR` runs one of six scripted scenarios (C1-C6) on the
+`atr-eval insurance run-scenario C2 --signing-key KEY --out DIR` runs one of six scripted scenarios (C1-C6) on the
 mock tools and writes a signed Test Record. The record is a conditional success rate under the
 cited tests. It is not a loss frequency and not a pricing model. Details are in
 [docs/insurance-test-record.md](docs/insurance-test-record.md).

@@ -908,7 +908,7 @@ def _parser() -> argparse.ArgumentParser:
     sc.add_argument("--key", type=Path, help="the public key you trust (PEM)")
     sc.add_argument("--allow-unverified", action="store_true", help="read unsigned files without checking them")
     sc.add_argument("--atomics", type=Path, help=_EXTRA_ATOMICS)
-    sc.add_argument("--table", type=Path, help="AIVSS lookup table (default: spec/aivss-mapping.yaml)")
+    sc.add_argument("--table", type=Path, help="AIVSS lookup table (default: the one shipped with atr-eval, the same as spec/aivss-mapping.yaml)")
     sc.add_argument("--json", action="store_true", help="print the whole tree as JSON")
     sc.add_argument("--allow-superseded", action="store_true",
                     help="score a receipt that started after an atomic it pins was superseded")
