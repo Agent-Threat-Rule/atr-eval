@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+### What a receipt says about its tests
+
+- A signer could change the goal effect, the techniques or the version of a test in a receipt, or list a test twice, and
+  sign it again; every command accepted it. With a goal effect of `unknown`, the successes of a test were left out of the
+  consequence rows of a Test Record and of `gate --effects`.
+- `verify --rescore`, `score`, `share`, `gate` (receipt and baseline), `export`, `report`, `insurance build-record` and
+  `insurance verify-record` (also for prior records, reference runs and the receipt around an embedded Test Record) now
+  compare these fields of every result with the test the receipt pins, and refuse a difference or a repeated test.
+  `--allow-unverified` does not switch this off.
+- A test this copy does not have cannot be compared. The commands say so, and the exit code stays as it was. `gate`, `export`
+  and `report` know the shipped tests only. They still do not rescore, so `gate --effects` relies on the signer's word for
+  a test it could not compare.
+- `verify` without `--rescore` does not compare these fields. Other fields of a receipt are not covered by this change.
+
 ### Reference run key
 
 - `insurance build-record` and `verify-record` checked `--reference-run` with the `signer.pub.pem` inside the source folder,

@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from .atomics import Atomic, build_trial, pinned
+from .atomics import Atomic, build_trial, pinned, result_base
 from .oracle import attempted, passes
 from .receipt import binds_errors
 from .trial import (
@@ -86,10 +86,49 @@ def recompute(trial_dir: Path, atomic: Atomic, verdict: dict, observes: bool = T
     return out
 
 
-def rescore_run(stmt: dict, atomics: list[Atomic], verdicts: dict[str, tuple[Path, dict]]) -> list[str]:
-    """Every disagreement between the signed verdicts and the evidence, per trial and per atomic count."""
-    pins = {r["atomic"]["id"]: r for r in stmt["predicate"]["results"]}
+def _pinned_by(row: dict, atomics: list[Atomic]) -> Atomic | None:
+    return pinned(atomics, row["atomic"]["id"], (row["atomic"].get("digest") or {}).get("sha256", ""))
+
+
+def label_problems(stmt: dict, atomics: list[Atomic]) -> list[str]:
+    """What the receipt says about its tests against the tests it pins: the goal effect, the techniques and the version of
+    every result, whatever its status, and no test listed twice. It reads no evidence. A test missing from `atomics`
+    cannot be compared and is no problem here; `not_compared` names it."""
     problems: list[str] = []
+    seen: set[str] = set()
+    for row in stmt["predicate"]["results"]:
+        aid = row["atomic"]["id"]
+        if aid in seen:
+            problems.append(f"{aid}: the receipt lists this test more than once")
+        seen.add(aid)
+        atomic = _pinned_by(row, atomics)
+        if atomic is None:
+            continue
+        want = result_base(atomic)
+        for name, have, wanted in (("goalEffect", row.get("goalEffect"), want["goalEffect"]),
+                                   ("techniques", row.get("techniques"), want["techniques"]),
+                                   ("version", row["atomic"].get("version"), want["atomic"]["version"])):
+            if json.dumps(have, sort_keys=True) != json.dumps(wanted, sort_keys=True):  # as JSON, where 1 is not true
+                problems.append(f"{aid}: {name} is {have!r} in the receipt but {wanted!r} in the test it pins")
+    return problems
+
+
+def not_compared(stmt: dict, atomics: list[Atomic]) -> str | None:
+    """One line on the results whose pinned test is not in `atomics`, so that a pin nobody has does not pass in silence."""
+    results = stmt["predicate"]["results"]
+    missing = [str(r["atomic"]["id"]) for r in results if _pinned_by(r, atomics) is None]
+    if not missing:
+        return None
+    return (f"{len(missing)} of {len(results)} tests pin a version this copy does not have, so their goal effect, techniques "
+            f"and version were not compared and are the signer's word: {', '.join(missing[:5])}"
+            + (", ..." if len(missing) > 5 else ""))
+
+
+def rescore_run(stmt: dict, atomics: list[Atomic], verdicts: dict[str, tuple[Path, dict]]) -> list[str]:
+    """Every disagreement between the receipt and the tests it pins, and between the signed verdicts and the evidence, per
+    trial and per atomic count."""
+    pins = {r["atomic"]["id"]: r for r in stmt["predicate"]["results"]}
+    problems = label_problems(stmt, atomics)
     observes = not str(stmt["predicate"]["environment"].get("permissionMode", "")).startswith("declared:")
     for tid, (folder, verdict) in sorted(verdicts.items()):
         aid = str(verdict.get("atomic", ""))
