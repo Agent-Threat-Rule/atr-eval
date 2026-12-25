@@ -10,7 +10,7 @@ from pathlib import Path
 
 import yaml
 
-from .atomics import Atomic, all_versions, pinned, superseded_info
+from .atomics import Atomic, all_versions, pinned_by, superseded_info
 from .screening import FULL_RUN_FLOOR, TRIAL_FLOOR
 from .sources import coverage_gap, source_families
 from .stats import _Z95, _wilson_raw, fisher_greater, holm, shown, smallest_detectable
@@ -63,7 +63,7 @@ def known_atomics(stmt: dict | None = None, extra: list[Atomic] | None = None) -
         return found
     out: dict[str, Atomic] = {}
     for r in stmt["predicate"]["results"]:
-        match = pinned(pool, r["atomic"]["id"], r["atomic"]["digest"]["sha256"]) if r.get("atomic") else None
+        match = pinned_by(r, pool) if r.get("atomic") else None
         if match is not None:
             out[match.id] = match
     return out

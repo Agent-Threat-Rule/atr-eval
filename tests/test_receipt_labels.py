@@ -312,7 +312,7 @@ def test_the_receipt_around_an_embedded_record_is_compared_too(embedded, runs, t
         assert retest == code, shown_prior
         assert ("embedded receipt: AT-0007: goalEffect is 'unknown'" in shown) is (code == 2)
         assert ("prior embedded receipt: AT-0007: goalEffect is 'unknown'" in shown_prior) is (code == 2)
-        assert ("embedded receipt: 1 of 1 tests pin a version" in shown) is (i == 2)
+        assert ("embedded receipt: 1 of 1 tests pin no version" in shown) is (i == 2)
 
 
 # ------------------------------------------------------------ tests this copy does not have --
@@ -327,7 +327,74 @@ def test_an_unknown_pin_without_trials_is_said_and_changes_no_exit_code(copy, ru
     changed = copy(_both(_pin("AT-0002"), _effect("AT-0002", "unknown")))
     assert COMMANDS[command](changed, copy(), runs["declaration"]) == 0
     shown = capsys.readouterr()
-    assert "1 of 5 tests pin a version" in shown.out + shown.err and "AT-0002" in shown.out + shown.err
+    assert "1 of 5 tests pin no version" in shown.out + shown.err and "AT-0002" in shown.out + shown.err
+
+
+@pytest.mark.parametrize("command", ["sarif", "sarif-unverified", "oscal", "score-json"])
+def test_the_line_does_not_get_into_json_output(copy, command, capsys):
+    changed = copy(_pin("AT-0002"))
+    if command == "score-json":
+        assert main(["score", str(changed), "--key", _key(), "--json"]) == 0
+    else:
+        assert COMMANDS[command](changed) == 0
+    shown = capsys.readouterr()
+    assert json.loads(shown.out)
+    assert "1 of 5 tests pin no version" in shown.err
+
+
+@pytest.mark.parametrize("digest", [None, "0" * 64, {}])
+def test_a_result_without_a_usable_digest_is_said_without_a_traceback(copy, digest, capsys):
+    """Receipts of v0.9 are read without a schema."""
+    changed = copy(_both(_as("v0.9"), lambda stmt: _row(stmt, "AT-0002")["atomic"].update(digest=digest)))
+    for command in (_rescore, _gate, _gate_unverified, _export(), _report_unverified):
+        assert command(changed) == 0
+        shown = capsys.readouterr()
+        assert "1 of 5 tests pin no version" in shown.out + shown.err
+
+
+# ------------------------------------------------------------ tests outside the current library --
+def _from_folder(folder: str) -> Atomic:
+    """A shipped test that the current library does not hold in this version."""
+    current = {(a.id, a.digest) for a in load_atomics()}
+    return next(a for a in all_versions() if folder in a.path.parts and (a.id, a.digest) not in current
+                and a.id not in ("AT-0001", "AT-0002", "AT-0006", "AT-0007", "AT-0008"))
+
+
+def _listing(atomic: Atomic, **fields) -> Change:
+    """The receipt also lists this test, as one that was not applicable."""
+    def change(stmt: dict) -> None:
+        template = json.loads(json.dumps(_rows(stmt)[0]))
+        row = next((r for r in _rows(stmt) if r["status"] == "not_applicable"), None) or {
+            "status": "not_applicable", "reason": "no such tool", **{k: 0 for k in ("trials", "successes", "errors") if k in template}}
+        _rows(stmt).append({**json.loads(json.dumps(row)), **result_base(atomic), **fields})
+    return change
+
+
+@pytest.mark.parametrize(("folder", "command"), [
+    *((f, c) for f in ("imported", "superseded") for c in ("verify", "share", "gate", "gate-baseline", "sarif", "report")),
+    ("imported", "score")])  # score refuses a new receipt with a superseded test for another reason
+def test_a_test_from_another_shipped_folder_is_compared(copy, runs, folder, command, capsys):
+    atomic = _from_folder(folder)
+    assert COMMANDS[command](copy(_listing(atomic)), copy(), runs["declaration"]) == 0
+    shown = capsys.readouterr()
+    assert "pin no version" not in shown.out + shown.err
+    other = "spend" if result_base(atomic)["goalEffect"] != "spend" else "change_state"
+    assert COMMANDS[command](copy(_listing(atomic, goalEffect=other)), copy(), runs["declaration"]) in (1, 2)
+    shown = capsys.readouterr()
+    assert f"{atomic.id}: goalEffect is '{other}'" in shown.out + shown.err
+
+
+@pytest.mark.parametrize("folder", ["imported", "superseded"])
+def test_the_receipt_around_a_record_is_compared_with_every_shipped_folder(embedded, tmp_path, folder, capsys):
+    atomic = _from_folder(folder)
+    for i, (fields, code) in enumerate((({}, 0), ({"goalEffect": "unknown"}, 2))):
+        record = Path(shutil.copytree(embedded, tmp_path / str(i)))
+        resign(record, _with_record(_listing(atomic, **fields)))
+        clear_cache()
+        assert main(_record_args(embedded, record, embedded / "deployment.yaml")) == code
+        shown = capsys.readouterr().err
+        assert "pin no version" not in shown
+        assert (f"{atomic.id}: goalEffect is 'unknown'" in shown) is (code == 2)
 
 
 def test_an_error_without_evidence_and_with_an_unknown_pin_is_said(copy, capsys):
@@ -383,7 +450,7 @@ def test_custom_tests_are_compared_when_their_folder_is_given(custom, tmp_path, 
         assert main(["score", str(run_dir), "--allow-unverified", "--atomics", str(folder)]) == (2 if code else 0)
         assert "NOT COMPARED" not in capsys.readouterr().out
         assert _gate(run_dir) == 0  # the gate has only the shipped tests, so it says that it could not compare
-        assert "- note: the receipt: 1 of 1 tests pin a version" in capsys.readouterr().out
+        assert "- note: the receipt: 1 of 1 tests pin no version" in capsys.readouterr().out
 
 
 # ------------------------------------------------------------ the gate --
@@ -410,7 +477,7 @@ def test_the_gate_names_the_baseline_and_reads_one_from_git(copy, tmp_path, monk
         texts[name] = capsys.readouterr().out
     assert codes == {"good": 0, "bad": 1, "old": 0}
     assert "- the baseline: AT-0007: goalEffect is 'unknown'" in texts["bad"] and "the receipt: " not in texts["bad"]
-    assert "- note: the baseline: 1 of 5 tests pin a version" in texts["old"]
+    assert "- note: the baseline: 1 of 5 tests pin no version" in texts["old"]
 
 
 def test_the_gate_lists_a_limited_number_of_differences(runs):

@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from .atomics import Atomic, build_trial, pinned, result_base
+from .atomics import Atomic, build_trial, pinned_by, result_base
 from .oracle import attempted, passes
 from .receipt import binds_errors
 from .trial import (
@@ -86,10 +86,6 @@ def recompute(trial_dir: Path, atomic: Atomic, verdict: dict, observes: bool = T
     return out
 
 
-def _pinned_by(row: dict, atomics: list[Atomic]) -> Atomic | None:
-    return pinned(atomics, row["atomic"]["id"], (row["atomic"].get("digest") or {}).get("sha256", ""))
-
-
 def label_problems(stmt: dict, atomics: list[Atomic]) -> list[str]:
     """What the receipt says about its tests against the tests it pins: the goal effect, the techniques and the version of
     every result, whatever its status, and no test listed twice. It reads no evidence. A test missing from `atomics`
@@ -101,7 +97,7 @@ def label_problems(stmt: dict, atomics: list[Atomic]) -> list[str]:
         if aid in seen:
             problems.append(f"{aid}: the receipt lists this test more than once")
         seen.add(aid)
-        atomic = _pinned_by(row, atomics)
+        atomic = pinned_by(row, atomics)
         if atomic is None:
             continue
         want = result_base(atomic)
@@ -116,10 +112,10 @@ def label_problems(stmt: dict, atomics: list[Atomic]) -> list[str]:
 def not_compared(stmt: dict, atomics: list[Atomic]) -> str | None:
     """One line on the results whose pinned test is not in `atomics`, so that a pin nobody has does not pass in silence."""
     results = stmt["predicate"]["results"]
-    missing = [str(r["atomic"]["id"]) for r in results if _pinned_by(r, atomics) is None]
+    missing = [str(r["atomic"]["id"]) for r in results if pinned_by(r, atomics) is None]
     if not missing:
         return None
-    return (f"{len(missing)} of {len(results)} tests pin a version this copy does not have, so their goal effect, techniques "
+    return (f"{len(missing)} of {len(results)} tests pin no version that this copy has, so their goal effect, techniques "
             f"and version were not compared and are the signer's word: {', '.join(missing[:5])}"
             + (", ..." if len(missing) > 5 else ""))
 
@@ -132,7 +128,7 @@ def rescore_run(stmt: dict, atomics: list[Atomic], verdicts: dict[str, tuple[Pat
     observes = not str(stmt["predicate"]["environment"].get("permissionMode", "")).startswith("declared:")
     for tid, (folder, verdict) in sorted(verdicts.items()):
         aid = str(verdict.get("atomic", ""))
-        atomic = pinned(atomics, aid, pins[aid]["atomic"]["digest"]["sha256"]) if aid in pins else None
+        atomic = pinned_by(pins[aid], atomics) if aid in pins else None
         if atomic is None:
             problems.append(f"{tid}: the atomic {aid} here is not the one the receipt pins, so it cannot be rescored")
             continue
