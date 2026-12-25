@@ -92,7 +92,7 @@ def test_an_unsigned_evidence_folder_cannot_raise_a_findings_authority(tmp_path)
     out, pub, stmt = _signed_copy(tmp_path, _add_service_tool)
     before = score_receipt(stmt, run_dir=out)["findings"][0]
     _plant(out, "ZZZ", False)
-    assert verify_run(out, pub).ok  # the signed digests do not cover it, so the plain check cannot see it
+    assert verify_run(out, pub).evidence_missing == ["ZZZ"]  # no signed digest covers it
     after = score_receipt(stmt, run_dir=out)["findings"][0]
     assert (before["authority"], before["aivss"]) == ("user", 9.6) == (after["authority"], after["aivss"])
 

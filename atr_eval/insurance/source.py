@@ -12,6 +12,7 @@ from pathlib import Path
 from cryptography.exceptions import InvalidSignature
 
 from atr_eval.atomics import Atomic, all_versions
+from atr_eval.plain import plain
 from atr_eval.receipt import verify_envelope
 from atr_eval.rescore import label_problems, not_compared
 from atr_eval.verify import verify_run
@@ -93,6 +94,8 @@ def load_verified_run(
     statement = verify_envelope(envelope, pem)
     if atomics is not None:
         check_labels(statement, atomics, run_dir.name)
+    for note in verdict.notes:
+        print(plain(f"atr-eval: {run_dir.name}: {note}"), file=sys.stderr)
     from atr_eval.verify import same_public_key
     folder_key = run_dir / "signer.pub.pem"
     external = bool(external_trust) and trusted_key is not None and not same_public_key(Path(trusted_key), folder_key)
@@ -113,13 +116,13 @@ def load_verified_run(
 
 def check_labels(statement: dict, atomics: list[Atomic], where: str) -> None:
     """Refuse a receipt that disagrees with the tests it pins, and say which tests could not be compared. A source is
-    rescored, which includes this; the receipt around an embedded Test Record may be in no source folder."""
+    rescored, which includes this."""
     problems = label_problems(statement, atomics)
     if problems:
         raise SourceError(f"{where}: {problems[0]}")
     missing = not_compared(statement, atomics)
     if missing:
-        print(f"atr-eval: {where}: {missing}", file=sys.stderr)
+        print(plain(f"atr-eval: {where}: {missing}"), file=sys.stderr)
 
 
 def refuse_revoked(policy: TrustPolicy | None, key: Path | str, whose: str) -> TrustEvaluation:
